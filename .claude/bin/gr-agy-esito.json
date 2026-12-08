@@ -1,0 +1,13 @@
+{
+  "title": "gr-agy-esito (gestito da gr-workflow-init)",
+  "type": "object",
+  "properties": {
+    "esito": { "type": "string", "enum": ["FATTO", "DEVIAZIONE", "BLOCCATO"] },
+    "file_toccati": { "type": "array", "items": { "type": "string" } },
+    "comando_test": { "type": "string" },
+    "risultato_test": { "type": "string" },
+    "deviazione": { "type": "string" },
+    "motivo_blocco": { "type": "string" }
+  },
+  "required": ["esito", "file_toccati", "comando_test", "risultato_test", "deviazione", "motivo_blocco"]
+}

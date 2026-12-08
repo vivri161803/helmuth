@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+GR_WORKFLOW_MANAGED=1
+task="$1"
+out="$2"
+agent="${3:-gr-implementer}"
+bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$(git rev-parse --show-toplevel)"
+args=(
+  -p "Leggi il file $task ed esegui il task che descrive. Rispondi solo con il JSON richiesto dallo schema."
+  --agent "$agent"
+  --output-format json
+  --json-schema "$bin_dir/gr-agy-esito.json"
+  --sandbox
+  --print-timeout "${AGY_TIMEOUT:-40m}"
+)
+if [ -n "${AGY_MODEL:-}" ]; then args+=(--model "$AGY_MODEL"); fi
+if [ -n "${AGY_CONV:-}" ]; then args+=(--conversation "$AGY_CONV"); fi
+agy "${args[@]}" >"$out" 2>"${out%.json}.stderr"
