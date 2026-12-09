@@ -11,7 +11,7 @@ Riferimenti: «Piano, file N» rimanda al file N di «Target Files to Create/Mod
 
 ---
 
-## T0 · Fondamenta del progetto e verifiche del giorno 1   [todo]
+## T0 · Fondamenta del progetto e verifiche del giorno 1   [attesa-umano]
 Tipo: setup
 Fonte: Decisioni (D10, D14, D15, D25); Piano, introduzione, file 2–5, 16, 18; Piano, fase 1
 Dipende da: —
@@ -23,7 +23,23 @@ Accettazione:
 - T0-A2 — Dato il backend deployato su Fly con il database Neon, quando la pagina Helmuth del progetto Jira di sviluppo chiama `GET /health` con `invokeRemote`, allora riceve 200 e il backend ha verificato il token di invocazione Forge (FIT).
 - T0-A3 — Dato l'elenco delle verifiche della fase 1 del piano, quando ognuna è stata provata, allora il Registro riporta per ciascuna l'esito (funziona / non funziona / alternativa scelta), e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED` sono fissati di conseguenza.
 Fuori scope: tabelle del database, logica di dominio, interfaccia oltre alla pagina di prova.
-Registro: —
+Registro:
+- base: aa8447e
+- Ambiente: Forge CLI e flyctl non installati, nessun login Atlassian/Fly; demone Docker spento. A2 e A3 richiedono gli account dell'utente.
+- test congelati: 5c0da79 — backend/tests/conftest.py, backend/tests/unit/test_fit.py, backend/tests/unit/test_health.py, backend/tests/unit/test_scaffold.py
+- Non testabili in automatico: A2 end-to-end (sito Atlassian reale, Fly, Neon) e A3 (verifiche manuali del giorno 1); coperte da test solo le parti del backend di A2 (`/health`, `verify_fit`).
+- esecutore: claude — commit 219f041
+- Verificato in locale: `uv run pytest tests/unit` (32 passati), `ruff check`, `mypy helmuth`, `export_openapi` senza differenze, `npm run build`, `npm test` (zero test), `npm run lint`, `check:api`, `docker build` e `/health` nel container (200 senza FIT, 401 `invalid_fit` con FIT non valido).
+- Non verificabile qui: `forge lint` (chiede `forge login`); la copertura del Verification Plan si potrà misurare solo quando esisteranno i moduli che elenca.
+- Scelte locali: `GET /health` risponde 200 senza autenticazione (Fly, uptime) e, se arriva l'header `authorization`, verifica il FIT e risponde `fit: valid` oppure 401 `invalid_fit`: così A2 si prova sul sito. `release_command = "alembic upgrade head"` non è ancora in `fly.toml` perché Alembic e le tabelle sono fuori scope: entra con la prima migrazione (T1). TypeScript fissato alla serie 5 per compatibilità con typescript-eslint. `manifest.yml` ha un id app segnaposto finché non si esegue `forge register`.
+- review: correttezza e conformità. IMPORTANTI corretti nel giro di fix (commit 176d915): `.pyc` tolti dall'indice, cartella `tests/integration` che esce con 0 senza test, test di `/health` con FIT valido e non valido (`test_health_fit.py`).
+- Verifica del fix: il nuovo `tests/integration/conftest.py` ha lo stesso nome di modulo di `tests/conftest.py`, quindi `uv run pytest` lanciato su tutta la cartella `tests` (anche con `--cov`) si ferma con un errore di import in `test_fit.py`. `tests/unit` e `tests/integration` lanciati separatamente passano. Secondo giro non ammesso.
+- MINORI: il JWKS si riscarica a ogni `kid` sconosciuto, senza un intervallo minimo; una risposta JWKS non JSON produce un 500 invece di `invalid_fit`.
+- Nota: durante la verifica un revisore ha eseguito per errore `git checkout 219f041` e poi è tornato su `feat/helmuth`; stato controllato, nessun file cambiato.
+
+**In attesa dell'utente:**
+1. *Errore sul comando `pytest` completo.* Opzioni: (a) mi autorizzi a correggerlo aggiungendo `backend/tests/integration/__init__.py` (una riga, i test congelati non cambiano); (b) dai altre istruzioni.
+2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
 
 ## T1 · Collegare un repository e vedere la board con le 7 tile   [todo]
 Tipo: tracer bullet
