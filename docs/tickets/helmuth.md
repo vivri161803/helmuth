@@ -65,13 +65,13 @@ Registro:
 - **Esiti finali delle verifiche della fase 1 (T0-A3), 2026-12-09.** Rotte di prova temporanee (`/probe/*`, pagina `Probe.tsx`) usate sul sito e poi tolte (commit cf29f9e).
   1. `invokeRemote` dalla pagina di progetto con FIT valido: **funziona**.
   2. Teamwork Graph (D14): **raggiungibile, traversata non verificata.** Dalla pagina, `requestTeamworkGraph` di `@forge/bridge` con il token dell'utente risponde; la query di prova è rifiutata perché serve un nome di operazione nella forma `azienda_operazione` (es. `query helmuth_echo { … }`). Documentazione: API in Preview, chiamabile da `requestTeamworkGraph` di `@forge/bridge` o da `api.asUser()`, query curate o Cypher persistite (Cypher libero non disponibile alle app nuove); la chiamata da un remote con il token utente non è documentata. **Alternativa scelta** come da D14: `link_map` dagli identificativi nei payload e dai link remoti; documenti di spec indicati a mano; la prova sul Teamwork Graph si rifà in T20. Scope `read:graph:issue:jira` e `read:graph:page:confluence` già nel manifest.
-  3. Token del repository Bitbucket (D15): **funziona** per repository, commit, diff, diffstat, file ed elenco, commit, diffstat e diff delle PR; scrittura rifiutata. Servono gli scope `repository` e `pullrequest` (il wizard deve dirlo). Commenti delle PR: endpoint 200, ma la PR di prova non ha commenti pubblicati (`comment_count: 0`): contenuto da rivedere in T9. Token disponibile sul piano gratuito: **sì**.
+  3. Token del repository Bitbucket (D15): **funziona** per repository, commit, diff, diffstat, file ed elenco, commit, diffstat e diff delle PR; scrittura rifiutata. Servono gli scope `repository` e `pullrequest` (il wizard deve dirlo). Commenti delle PR: endpoint 200, ma la PR di prova non ha commenti pubblicati (`comment_count: 0`): contenuto **rinviato a T9** (deviazione D4, accettata). Token disponibile sul piano gratuito: **sì**.
   4. `baseUrl` per ambiente: la documentazione dei remotes ammette solo una stringa o una mappa per regione; **alternativa scelta**: copia del manifest generata dallo script `deploy` per la produzione, in T21.
   5. Evento di disinstallazione: **non esiste** (documentazione: nessun evento dopo la disinstallazione, FRGE-1246; `avi:forge:uninstalled:app` non è un evento reale, lo schema del manifest non controlla i nomi). **Alternativa**: modulo `preUninstall` con `endpoint`, provato disinstallando e reinstallando su Jira: il backend riceve `POST /forge/uninstalled` con FIT valido, `app.installation.id`, corpo `{}`, senza utente. Vedi deviazione D2.
   6. Token di sistema e Confluence (D25): **funziona** lettura degli spazi, creazione, lettura e aggiornamento di una pagina, scrittura e lettura della proprietà `helmuth.demo_date`. La cancellazione è rifiutata (manca lo scope di cancellazione; non serve all'app). La pagina «Helmuth probe …» è rimasta nello spazio personale dell'utente. La base delle API Confluence è `https://api.atlassian.com/ex/confluence/<cloudId>`: il FIT di una pagina Jira ha solo il contesto `jira`, e il token di sistema dell'installazione Jira funziona anche su Confluence.
   7. Parametro di OpenRouter `provider.data_collection: deny` (con `require_parameters: true`): **funziona**.
   8. Reporting dei dati personali: `POST https://api.atlassian.com/app/report-accounts/` con il token di sistema → 401 (manca lo scope `report:personal-data`); con il token dell'utente → 204, **funziona**. Alternativa già prevista dal file 35c: reporting con il token dell'utente nel replay.
-  9. `invokeRemote` con `path` completo: **funziona**. Forma del payload delle action Rovo: **non verificata** (i moduli Rovo non sono nel manifest); si verifica in T15.
+  9. `invokeRemote` con `path` completo: **funziona**. Forma del payload delle action Rovo: **rinviata a T15** (deviazione D4, accettata).
   10. Modello per `JUDGE_MODEL` con schema stretto e `deny`: **`google/gemini-3.1-flash-lite`**, scelto dall'utente.
   11. Timeout di Forge Remote: documentato a 25 secondi per i moduli UI, 5 secondi per eventi e trigger. Misurato dalla pagina: 10 secondi **risponde** (10,5 s); 20 secondi **non funziona**: il backend risponde 200 dopo 20 s, ma la pagina non riceve la risposta e resta appesa (errore «Failed to fetch» dopo oltre 6 minuti, al deploy successivo). Vedi deviazione D3. 24 e 27 secondi non misurati (rotte già tolte, 404).
   12. Token di accesso al repository sul piano gratuito di Bitbucket: **disponibile**.
@@ -466,11 +466,18 @@ La realtà: il piano Free di Fly include 5 USD al mese; due macchine sempre acce
 Proposta: `helmuth-dev` con 256 MB, `auto_stop_machines = "stop"`, `min_machines_running = 0` e 256 MB di swap; `helmuth-prod` con 512 MB sempre accesa, creata in T21. Limite: in sviluppo un job lungo si può interrompere se la macchina si spegne.
 Impatto: file 16 (`fly.toml`, un file per ambiente), T21. Decisione dell'utente del 2026-12-09: accettata. Il design doc va aggiornato.
 
-### D2 · T0 · Disinstallazione con `preUninstall` invece del trigger   [aperta]
+### D2 · T0 · Disinstallazione con `preUninstall` invece del trigger   [accettata]
 Il design dice: trigger sull'evento di disinstallazione dell'app verso `/forge/uninstalled`; se l'evento non c'è, il modulo si toglie e vale la pulizia dei siti inattivi (file 3, file 35d, DI44).
 La realtà: l'evento di disinstallazione non esiste (documentazione Forge, FRGE-1246). Esiste il modulo `preUninstall`, che con un `endpoint` chiama il remote prima della disinstallazione, con FIT valido e `app.installation.id`; provato sul sito di sviluppo. Non blocca la disinstallazione: se il backend è giù in quel momento, i dati restano.
 Proposta: tenere `preUninstall` (già nel manifest) come via principale per cancellare i dati del sito in T19, con `PURGE_INACTIVE_ENABLED=false`; valutare in T19 se accendere comunque la pulizia dei siti inattivi come rete di sicurezza.
 Impatto: file 3, file 35 (`lifecycle.py`), file 35d, DI44, T19. T0 non ne dipende.
+Decisione dell'utente del 2026-12-09: accettata; `preUninstall` e `PURGE_INACTIVE_ENABLED=false`; in T19 si valuta se accendere anche la pulizia come rete di sicurezza. Il design doc va aggiornato.
+
+### D4 · T0 · Due verifiche del giorno 1 rinviate ai ticket che le usano   [accettata]
+Il design dice: alla fase 1 si verificano anche la forma del payload delle action Rovo e la lettura dei commenti delle PR con il token del repository (fase 1, file 3, D15).
+La realtà: il payload Rovo richiede i moduli `rovo:action` e una domanda all'agente; la PR di prova non ha commenti pubblicati. Gli endpoint rispondono (path completo di `invokeRemote` funziona; `/pullrequests/{id}/comments` risponde 200).
+Proposta: verificare il payload Rovo all'inizio di T15 e il contenuto dei commenti delle PR all'inizio di T9.
+Impatto: T9, T15. Decisione dell'utente del 2026-12-09: accettata.
 
 ### D3 · T0 · Scadenza delle richieste sincrone sotto i 20 secondi   [aperta]
 Il design dice: nelle richieste sincrone le chiamate ai modelli hanno una scadenza complessiva di 20 secondi, sotto il timeout di Forge Remote, stimato intorno ai 25 (DI43, «API del backend»).
