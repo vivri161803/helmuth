@@ -565,3 +565,10 @@ Proposta: togliere `bridgeMock` dall'import alla riga 3 dei tre file.
 Impatto: solo T4.
 Decisione dell'utente del 2026-12-09: accettata; tenere il codice di Antigravity e rimandarlo una volta a correggere l'errore di lint in `PawnPanel.tsx`.
 
+### D8 · T5 · Stile del test congelato dello scenario   [accettata]
+Il design dice: `ruff check` del backend deve passare (Verification Plan).
+La realtà: `backend/tests/unit/test_scenario.py` (congelato in c140dda) usa `dt.timezone.utc`, che ruff segnala (UP017).
+Proposta: sostituire con `dt.UTC`; il comportamento non cambia.
+Impatto: solo T5.
+Decisione dell'utente del 2026-12-09: accettata.
+
