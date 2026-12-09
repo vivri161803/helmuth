@@ -10,3 +10,8 @@ eval/results/
 .env.local
 .neon
 .coverage
+.claude/skills/
+.gemini/
+.github/
+.mcp.json
+.vscode/
