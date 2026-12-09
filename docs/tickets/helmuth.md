@@ -245,7 +245,7 @@ Registro:
 - MINORI: (1) se l'accodamento di `build_baseline` fallisce dopo il commit della board, la board resta in bozza senza estrazione (si può avviare con «Extract decisions»); (2) se una transizione manca, le successive della stessa issue non si tentano (c'è l'avviso); (3) dopo un caricamento fallito a metà, le issue e le pagine già create restano e un nuovo tentativo le duplica (il wizard lo dice); (4) un segnaposto verso una issue non ancora creata resterebbe letterale nella descrizione (lo scenario attuale non ne ha); (5) con zero spazi Confluence il wizard mostra un elenco vuoto senza spiegazione.
 - **Chiusura (2026-12-09):** sha finale 700df97. A1–A5 soddisfatti. Deviazione D9 accettata, design doc aggiornato.
 
-## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [todo]
+## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 2; G3, G4; Technical Plan, «Flusso della pipeline B (replay)»; Riferimento di dominio, «Pipeline B», «Classificazione della relazione», «Regole trasversali»; Decisioni (D1, D16, D20, D21); Piano, file 14 (banner), 22 (aggregazione, «Da verdetto a fatti»), 24 (ripartenza, errori dei modelli), 26 (Jira), 29, 31 (retrieval, classify, commitment), 33 (sola lettura), DI3, DI5, DI7, DI9, DI23, DI26, DI27, DI32–DI35, DI38, DI39, DI41
 Dipende da: T3
@@ -259,7 +259,8 @@ Accettazione:
 - T7-A4 — Dato un replay interrotto (riavvio durante l'elaborazione o modello non disponibile), quando riparte o l'utente preme di nuovo «Aggiorna», allora riprende dal primo evento non elaborato; se l'interruzione era durante il download, la board chiede di premere di nuovo «Aggiorna».
 - T7-A5 — Dato commenti e cambi di stato precedenti al tempo zero, o issue create da Helmuth con il marcatore, quando il replay li legge, allora non producono transizioni.
 Fuori scope: Confluence e Bitbucket (T9), decisioni nuove e primo contatto (T10), conferma (T8).
-Registro: —
+Registro:
+- base: 229c4cb
 
 ## T8 · Confermare o correggere una transizione   [todo]
 Tipo: fetta verticale
