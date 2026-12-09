@@ -163,7 +163,7 @@ Registro:
 - MINORI: (1) se `boards.time_zero` è nullo (conferma senza estrazione o senza documenti datati) la conferma usa l'ora corrente invece di rifiutare: per D20 andrebbe un 409 `invalid_state`; (2) `POST /api/baseline/review` non rifiuta la conferma mentre un `build_baseline` è in coda o in corso (la UI nasconde il pulsante, l'API no); (3) `layout.slot_capacity` non è ancora usata (servirà in T4); (4) `decisions[]` di `GET /api/board` non porta `created_at`, `tenant_id`, `board_id` (il design dice «le colonne tranne `embedding`»); (5) i test della revisione stanno in `BaselineConfirm.test.tsx` invece che in `BaselineReview.test.tsx` (file 15), perché quest'ultimo era già congelato da T2; (6) «Accept» su una bozza già spostata non cambia nulla (lo spostamento vale già come accettazione).
 - **Chiusura (2026-12-09):** sha finale d5df67b. A1–A4 soddisfatti.
 
-## T4 · Board esagonale con pedine, stati e spostamento manuale   [in-corso]
+## T4 · Board esagonale con pedine, stati e spostamento manuale   [fatto]
 Tipo: fetta verticale
 Fonte: G5; CUJ 8 (spostamento); Riferimento di dominio, «Board e UX»; Decisioni (D19); Piano, file 9, 10, 13 (parte di lettura), 15 (`Pawn`, `HexBoard`), 22 (`layout`), `POST /api/decisions/{id}/move`, `GET /api/decisions/{id}/history`; DI17
 Dipende da: T3
@@ -181,6 +181,22 @@ Registro:
 - test congelati: 529fe32 — backend/tests/integration/baseline/test_move.py, backend/tests/unit/test_layout_slots.py, forge-app/static/board/src/board/HexBoard.test.tsx, forge-app/static/board/src/board/Pawn.test.tsx, forge-app/static/board/src/board/boardFixture.ts, forge-app/static/board/src/panel/PawnPanel.test.tsx. Attributi della UI fissati dai test: pedina `data-testid=pawn` con `data-state`, `data-accent`, `data-provisional`, `data-ruin`, `data-tile-id`, `data-slot`; rovina d'origine `data-testid=ruin`; tile `.hex-tile` con `data-tile-id` e `data-slot-count`; panchina `data-testid=bench` («Other»); pannello `role=dialog` con combobox «Move».
 - agy: tentativo 1 avviato
 - agy: conversation 8b45b929-5017-4f05-aff7-1e49349c0986, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D6.
+- D6 accettata dall'utente: test corretto nel commit 9fbd617. **Test congelati ora: 9fbd617** (stessi file).
+- agy: tentativo 2 avviato
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito DEVIAZIONE: codice scritto, test verdi, lint e build bloccati dall'import inutilizzato nei test (D7, accettata) e da un errore di lint suo in `PawnPanel.tsx` (non dichiarato).
+- agy: tentativo 3 avviato (correzioni richieste: lint di `PawnPanel.tsx`)
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito FATTO.
+- Verifica del master: HEAD invariato, solo file di produzione, backend 81 passati, frontend 34 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti rispetto a 7c2da9c, nessun commento né `eslint-disable`.
+- esecutore: agy (tentativi 3: il primo fermato da D6, il secondo da D7 più un errore di lint suo) — commit cabe0c6
+- review: correttezza OK; conformità DA SISTEMARE con 3 IMPORTANTI: (1) il pixel d'accento non lampeggia; (2) spostamento e cronologia in `services/decisions.py` invece di `services/tiles.py`, `services/drift.py` (`get_decision_history`) e `board_read.py`, con prove senza `source`/`url`/`excerpt` e senza `board_url`; (3) `decision_moved` non spegne `needs_reassign`. Giro di fix affidato ad Antigravity (rilievi nel task).
+- agy: tentativo 4 avviato (rilievi della review)
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito FATTO. Verifica del master: backend 83 passati, frontend 34, lint/build/`check:api` puliti, test congelati intatti, nessun commento. Commit ffdbbc7 (`fix(T4): review`).
+- Verifica del fix: correttezza OK (tre rilievi risolti). Conformità: tre rilievi risolti, ma un IMPORTANTE nuovo: `board_read.read_decision_history` restituisce sempre `pending: []`, mentre prima leggeva le anteprime `pending` da `realign_previews` e il design (file 35) chiede di unirle. Causa: l'istruzione del master nel task («`pending` (lista vuota per ora)»). Secondo giro non ammesso.
+- **Aperto per l'utente:** oggi non cambia nulla, perché le anteprime nascono solo con T12 e T13. Ma quando arriveranno, il pannello non le mostrerà e nessun test se ne accorgerà. Opzioni: (a) accettare così e rimettere la query in T12; (b) autorizzare la correzione adesso (una query su `realign_previews` filtrata per tenant e decisione, più un test); (c) rimandare a un ticket nuovo.
+- Decisione dell'utente (2026-12-09): correggere ora. Il master ha rimesso la query su `realign_previews` (tenant, decisione, `status = pending`, ordinata per `created_at`) e aggiunto `backend/tests/integration/baseline/test_history_pending.py`; commit f208682. Backend 84 passati, frontend 34.
+- Verifica sul punto aperto: correttezza OK, conformità OK (query filtrata per tenant e decisione, solo `pending`; il test lo verifica davvero).
+- MINORI: (1) `move_decision` legge la decisione prima del lock sulla board: con due spostamenti concorrenti `from_tile` può essere vecchio; (2) spostare nella stessa tile (o in «Altro» se è già lì) scrive comunque `decision_moved` e un esempio etichettato (la UI lo evita, l'API no); (3) `move` non rifiuta decisioni con `dismissed_at`; (4) in panchina le pedine usano set e colore fissi; (5) il test delle anteprime non prova l'isolamento tra tenant (il filtro c'è nel codice).
+- **Chiusura (2026-12-09):** sha finale f208682. A1–A4 soddisfatti. Deviazioni D6 e D7 accettate (due correzioni ai test congelati).
 
 ## T5 · Scenario del progetto demo   [todo]
 Tipo: fetta verticale
@@ -537,4 +553,11 @@ La realtà: in `backend/tests/unit/test_layout_slots.py` (congelato in 529fe32) 
 Proposta: correggere quella riga in `slot_capacity(list(range(11))) == 15` (11 pedine → 15 slot) e aggiungere `slot_capacity(list(range(10))) == 10`.
 Impatto: solo T4.
 Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.
+
+### D7 · T4 · Import inutilizzato in tre test congelati   [accettata]
+Il design dice: lint e build (`npm run lint`, `npm run build` con `noUnusedLocals`) devono passare.
+La realtà: `HexBoard.test.tsx`, `Pawn.test.tsx` e `PawnPanel.test.tsx` (congelati in 529fe32) importano `bridgeMock` senza usarlo: lint e build falliscono qualunque sia il codice. Segnalato da Antigravity (tentativo 2, esito DEVIAZIONE), verificato dal master.
+Proposta: togliere `bridgeMock` dall'import alla riga 3 dei tre file.
+Impatto: solo T4.
+Decisione dell'utente del 2026-12-09: accettata; tenere il codice di Antigravity e rimandarlo una volta a correggere l'errore di lint in `PawnPanel.tsx`.
 
