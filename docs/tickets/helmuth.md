@@ -116,7 +116,7 @@ Registro:
 - MINORI: (1) le 7 tile sono in due copie (`domain/default_tiles.py` e `src/setup/defaultTiles.ts`) senza un test che le leghi: da sistemare in T2 o T6, con un endpoint che le serva o un controllo di coerenza; (2) `eventstore._load_state` filtra `boards` e `tiles` solo per `board_id` (protetto dall'`UPDATE … WHERE tenant_id` precedente, ma la regola vuole `tenant_id` in ogni query); (3) con 409 `board_exists` il wizard mostra l'errore ma non ricarica la pagina, quindi il rimando all'altro progetto compare solo dopo un ricaricamento; (4) un URL del repository con query string viene rifiutato come non valido.
 - **Chiusura (2026-12-09):** sha finale bc4de8f. A1–A5 soddisfatti. Deviazione D5 accettata (correzione di due test congelati).
 
-## T2 · Estrarre le decisioni dai documenti di specifica   [in-corso]
+## T2 · Estrarre le decisioni dai documenti di specifica   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 1; G2; Technical Plan, «Flusso della pipeline A (baseline)», «Livello modelli»; Riferimento di dominio, «Pipeline A», «Schema della decisione»; Decisioni (D3, D16, D18, D20); Piano, file 12 (sola lettura), 24, 25, 28 (Confluence e file del repository), 30, 32; Non-Functional Requirements (privacy, costi)
 Dipende da: T1
@@ -131,6 +131,13 @@ Accettazione:
 Fuori scope: revisione e conferma della baseline, replay, Teamwork Graph.
 Registro:
 - base: 9177b5e
+- test congelati: 89b7c3f — backend/tests/integration/baseline/__init__.py, backend/tests/integration/baseline/conftest.py, backend/tests/integration/baseline/test_extract.py, forge-app/static/board/src/review/BaselineReview.test.tsx. Interfacce fissate dai test: `helmuth.models.judge.call(schema, prompt)` e `helmuth.models.embeddings.embed(texts)` chiamati come attributi del modulo; `ModelUnavailable` e `BudgetExceeded` istanziabili senza argomenti; worker avviato nel `lifespan`; citazione evidenziata con `<mark>` nel testo del chunk.
+- esecutore: claude — commit 8473eef. Suite: backend 63 passati, frontend 8 passati; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
+- Scelte locali: (1) costo delle chiamate: si usa `usage.cost` restituito da OpenRouter quando c'è, altrimenti i prezzi in configurazione (la decisione rinviata a T2 dal Registro di T0); (2) il giudice e gli embedding addebitano la spesa al tenant del job tramite un contesto (`budget.scope`), perché la firma `judge.call(schema, prompt)` fissata dai test non porta il tenant; (3) oltre ai documenti indicati, il job aggiunge come documenti di specifica i README della radice e i file `.md`, `.markdown`, `.txt`, `.rst` sotto `docs/` (al massimo 50), come chiede «Pipeline A»; (4) i file del repository si leggono dal commit in testa al ramo principale, che dà anche `version_date` (se Bitbucket non lo dice, `HEAD` senza data); (5) i chunk senza testo, cioè quelli con il solo titolo, non si salvano; (6) la pagina mostra la bozza raggruppata per tile più «Other», con la citazione in `<mark>`; il pulsante è «Extract decisions», oppure «Retry extraction» dopo un job fallito.
+- Nota sui test congelati: in `BaselineReview.test.tsx` gli offset della citazione Kafka sono sbagliati (32 invece di 30). La pagina usa `quote_start`/`quote_end` solo se il testo in quel punto coincide con `quote`, altrimenti cerca la citazione nel chunk. Con i dati veri del backend le due vie danno lo stesso risultato.
+- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 63 test backend e 8 frontend passati, test congelati intatti rispetto a 89b7c3f, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
+- MINORI: (1) la registrazione del job `build_baseline` dipende da un import in `main.py` tenuto vivo con `JOB_MODULES`: meglio una registrazione esplicita; (2) i `repo_file` cancellati dal repository restano in `spec_documents` e producono solo un avviso; (3) con `MODEL_CONCURRENCY` > 1 il tetto si può superare di poco, perché il controllo avviene prima di ogni chiamata; (4) il wizard ignora un errore all'avvio dell'estrazione dopo la creazione (per esempio il 429 del tetto): l'utente lo vede solo premendo «Extract decisions»; (5) `run.report` aggiorna `jobs` dopo ogni documento e ogni chunk, mentre il file 24 dice «al massimo ogni 30 secondi»; (6) un `repo_file` saltato perché manca il token del repository non lascia un avviso.
+- **Chiusura (2026-12-09):** sha finale 8473eef. A1–A4 soddisfatti.
 
 ## T3 · Rivedere e confermare la baseline   [todo]
 Tipo: fetta verticale
