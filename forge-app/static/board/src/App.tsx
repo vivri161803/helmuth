@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, getHealth, type HealthResponse } from './api/client';
+import { Probe } from './Probe';
 
 type HealthState =
   | { kind: 'loading' }
@@ -28,8 +29,11 @@ export function App() {
   if (state.kind === 'loading') return <p>Helmuth: contacting the backend…</p>;
   if (state.kind === 'error') return <p>Helmuth backend error: {state.message}</p>;
   return (
-    <p>
-      Helmuth backend: {state.health.status}, invocation token {state.health.fit}
-    </p>
+    <div>
+      <p>
+        Helmuth backend: {state.health.status}, invocation token {state.health.fit}
+      </p>
+      <Probe />
+    </div>
   );
 }

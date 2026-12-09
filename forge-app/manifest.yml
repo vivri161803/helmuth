@@ -15,11 +15,9 @@ modules:
       title: Helmuth
       route: helmuth
       resource: space-link
-  trigger:
-    - key: helmuth-uninstalled-trigger
+  preUninstall:
+    - key: helmuth-pre-uninstall
       endpoint: helmuth-uninstalled
-      events:
-        - avi:forge:uninstalled:app
   endpoint:
     - key: helmuth-api
       remote: helmuth-backend
@@ -63,3 +61,5 @@ permissions:
     - write:content.property:confluence
     - read:app-system-token
     - read:app-user-token
+    - read:graph:issue:jira
+    - read:graph:page:confluence
