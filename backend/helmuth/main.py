@@ -3,17 +3,22 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from helmuth.api import board, health, setup
+from helmuth.api import baseline, board, health, jobs, setup
 from helmuth.api.errors import install_error_handlers
 from helmuth.db.engine import create_engine
+from helmuth.jobs import build_baseline as build_baseline_job
+from helmuth.jobs.worker import Worker
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.engine = create_engine()
+    worker = Worker(application.state.engine)
+    await worker.start()
     try:
         yield
     finally:
+        await worker.stop()
         await application.state.engine.dispose()
 
 
@@ -23,7 +28,11 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
     application.include_router(board.router)
     application.include_router(setup.router)
+    application.include_router(baseline.router)
+    application.include_router(jobs.router)
     return application
 
+
+JOB_MODULES = (build_baseline_job,)
 
 app = create_app()

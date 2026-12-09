@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   ApiError,
   createBoard,
+  startExtraction,
   verifyRepository,
   type RepositoryVerifyResponse,
 } from '../api/client';
@@ -66,6 +67,7 @@ export function SetupWizard({ projectKey, onBoardCreated }: Props) {
         spec_documents: [],
       });
       setToken('');
+      await startExtraction().catch(() => undefined);
       onBoardCreated();
     } catch (failure) {
       setError(describeError(failure));

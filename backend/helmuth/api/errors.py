@@ -5,6 +5,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from helmuth.models.budget import BudgetExceeded
+from helmuth.models.llm import ModelUnavailable
+
 logger = logging.getLogger(__name__)
 
 
@@ -37,6 +40,16 @@ async def _handle_validation_error(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=422, content=body)
 
 
+async def _handle_budget_exceeded(_: Request, exc: Exception) -> JSONResponse:
+    body = error_body("budget_exceeded", "The daily model spending limit has been reached")
+    return JSONResponse(status_code=429, content=body)
+
+
+async def _handle_model_unavailable(_: Request, exc: Exception) -> JSONResponse:
+    body = error_body("upstream_error", "The model provider did not answer")
+    return JSONResponse(status_code=502, content=body)
+
+
 async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
     logger.error("unhandled error: %s", type(exc).__name__)
     body = error_body("internal_error", "Unexpected error")
@@ -46,4 +59,6 @@ async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _handle_api_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(BudgetExceeded, _handle_budget_exceeded)
+    app.add_exception_handler(ModelUnavailable, _handle_model_unavailable)
     app.add_exception_handler(Exception, _handle_unexpected)

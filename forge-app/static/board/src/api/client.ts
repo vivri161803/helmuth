@@ -11,6 +11,11 @@ export type RepositoryVerifyRequest = Schemas['RepositoryVerifyRequest'];
 export type RepositoryVerifyResponse = Schemas['RepositoryVerifyResponse'];
 export type BoardSetupRequest = Schemas['BoardSetupRequest'];
 export type BoardSetupResponse = Schemas['BoardSetupResponse'];
+export type ExtractionResponse = Schemas['ExtractionResponse'];
+export type DraftItem = Schemas['DraftItem'];
+export type DraftResponse = Schemas['DraftResponse'];
+export type JobResponse = Schemas['JobResponse'];
+export type JobSummary = Schemas['JobSummary'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -56,4 +61,16 @@ export function verifyRepository(body: RepositoryVerifyRequest): Promise<Reposit
 
 export function createBoard(body: BoardSetupRequest): Promise<BoardSetupResponse> {
   return request<BoardSetupResponse>('POST', '/api/setup/board', body);
+}
+
+export function startExtraction(): Promise<ExtractionResponse> {
+  return request<ExtractionResponse>('POST', '/api/baseline/extract');
+}
+
+export function getDraft(): Promise<DraftResponse> {
+  return request<DraftResponse>('GET', '/api/baseline/draft');
+}
+
+export function getJob(jobId: string): Promise<JobResponse> {
+  return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`);
 }

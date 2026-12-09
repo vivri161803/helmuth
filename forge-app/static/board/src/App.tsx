@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { view } from '@forge/bridge';
 import { ApiError, getBoard, type BoardResponse } from './api/client';
 import { HexBoard } from './board/HexBoard';
+import { BaselineReview } from './review/BaselineReview';
 import { SetupWizard } from './setup/SetupWizard';
 
 type PageState =
@@ -52,9 +53,12 @@ export function App() {
       </p>
     );
   }
+  if (board.status === 'draft') {
+    return <BaselineReview board={board} onReload={refresh} />;
+  }
   return (
     <main>
-      <h1>Helmuth {board.status === 'draft' ? '(draft board)' : ''}</h1>
+      <h1>Helmuth</h1>
       <HexBoard tiles={board.tiles ?? []} />
     </main>
   );
