@@ -245,7 +245,7 @@ Registro:
 - MINORI: (1) se l'accodamento di `build_baseline` fallisce dopo il commit della board, la board resta in bozza senza estrazione (si può avviare con «Extract decisions»); (2) se una transizione manca, le successive della stessa issue non si tentano (c'è l'avviso); (3) dopo un caricamento fallito a metà, le issue e le pagine già create restano e un nuovo tentativo le duplica (il wizard lo dice); (4) un segnaposto verso una issue non ancora creata resterebbe letterale nella descrizione (lo scenario attuale non ne ha); (5) con zero spazi Confluence il wizard mostra un elenco vuoto senza spiegazione.
 - **Chiusura (2026-12-09):** sha finale 700df97. A1–A5 soddisfatti. Deviazione D9 accettata, design doc aggiornato.
 
-## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [in-corso]
+## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 2; G3, G4; Technical Plan, «Flusso della pipeline B (replay)»; Riferimento di dominio, «Pipeline B», «Classificazione della relazione», «Regole trasversali»; Decisioni (D1, D16, D20, D21); Piano, file 14 (banner), 22 (aggregazione, «Da verdetto a fatti»), 24 (ripartenza, errori dei modelli), 26 (Jira), 29, 31 (retrieval, classify, commitment), 33 (sola lettura), DI3, DI5, DI7, DI9, DI23, DI26, DI27, DI32–DI35, DI38, DI39, DI41
 Dipende da: T3
@@ -261,6 +261,21 @@ Accettazione:
 Fuori scope: Confluence e Bitbucket (T9), decisioni nuove e primo contatto (T10), conferma (T8).
 Registro:
 - base: 229c4cb
+- test congelati: 559dc95 — backend/tests/integration/replay/__init__.py, backend/tests/integration/replay/conftest.py (Jira finto e giudice finto), backend/tests/integration/replay/test_refresh.py, forge-app/static/board/src/pending/PendingBanner.test.tsx. Schema del giudice fissato dai test: `verdicts: list[RelationVerdict]` con `candidate` (indice nell'ordine del prompt), `nli`, `adds_detail`, `proposes_alternative`, `new_statement`, `rationale`, `confidence`.
+- esecutore: claude — commit a1160c5. Backend 152 passati, frontend 47; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
+- Scelte locali:
+  - (1) l'id della transizione è scelto da chi scrive il fatto `transition_proposed`, e l'event store lo usa come id dell'evento;
+  - (2) `evidence_added` porta il `to_state` ricalcolato con `aggregation.next_state` su tutte le prove della transizione aperta, così la proiezione resta pura;
+  - (3) in fase `process` i cambiamenti si elaborano in serie, estrazione compresa (il design la vorrebbe in parallelo): un errore del modello lascia scritti i cambiamenti precedenti;
+  - (4) a parità di istante gli eventi si ordinano per chiave della issue in ordine naturale e poi per tipo, in modo deterministico;
+  - (5) ogni riga di `raw_events` porta un'istantanea della issue (stato, categoria, risoluzione) al momento del download, e l'impegno usa l'istantanea più recente;
+  - (6) una prova per cambiamento, con tutti gli `raw_event_ids`;
+  - (7) gli eventi Confluence e Bitbucket (già presenti per la board demo) restano non elaborati fino a T9;
+  - (8) le decisioni nuove (tutti i candidati `unrelated`) si scartano fino a T10;
+  - (9) `transition_reviewed` gestisce per ora solo `confirmed` (lo stato provvisorio diventa definitivo); la correzione è di T8.
+- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix.
+- MINORI: (1) `_new_tile` chiama embedding e giudice dentro la transazione che tiene il lock sulla board: da spostare prima del lock (utile con T8); (2) `_transition_history` e `_snapshots` rileggono tutta la storia della board: da filtrare per decisione o transizione; (3) l'impegno usa l'istantanea più recente della issue (scelta locale 5); (4) il messaggio del banner per `budget_exceeded` dice che il replay riprende domani da solo, ma serve premere di nuovo «Refresh»; (5) il revisore di conformità chiede un test UI per `restart_during_download`, che però esiste già (`it.each` in `PendingBanner.test.tsx`).
+- **Chiusura (2026-12-09):** sha finale a1160c5. A1–A5 soddisfatti.
 
 ## T8 · Confermare o correggere una transizione   [todo]
 Tipo: fetta verticale
