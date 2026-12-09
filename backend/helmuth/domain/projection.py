@@ -9,6 +9,7 @@ from helmuth.domain.models import (
     BoardStep,
     Decision,
     DecisionCreated,
+    DecisionMoved,
     Fact,
     StoredEvent,
     Tile,
@@ -50,6 +51,19 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
             )
         placed = decision.model_copy(update={"slot": slot})
         decisions = {**state.decisions, placed.id: placed}
+        return state.model_copy(update={"decisions": decisions})
+    if isinstance(fact, DecisionMoved):
+        existing = state.decisions.get(fact.decision_id)
+        if existing is None:
+            raise ValueError(f"unknown decision: {fact.decision_id}")
+        if fact.to_tile is None:
+            slot = None
+        elif existing.tile_id == fact.to_tile and existing.slot is not None:
+            slot = existing.slot
+        else:
+            slot = layout.first_free_slot(fact.to_tile, _occupied_slots(state, fact.to_tile))
+        moved = existing.model_copy(update={"tile_id": fact.to_tile, "slot": slot})
+        decisions = {**state.decisions, moved.id: moved}
         return state.model_copy(update={"decisions": decisions})
     if isinstance(fact, BaselineConfirmed):
         return state.model_copy(update={"status": "active", "time_zero": fact.time_zero})

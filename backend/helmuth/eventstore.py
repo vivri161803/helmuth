@@ -16,6 +16,7 @@ from helmuth.domain.models import (
     BoardStep,
     Decision,
     DecisionCreated,
+    DecisionMoved,
     Fact,
     StoredEvent,
     Tile,
@@ -136,6 +137,8 @@ async def _save_decisions(
 def _event_decision_id(fact: Fact) -> UUID | None:
     if isinstance(fact, DecisionCreated):
         return fact.decision.id
+    if isinstance(fact, DecisionMoved):
+        return fact.decision_id
     return None
 
 

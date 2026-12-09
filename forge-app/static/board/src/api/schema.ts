@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions/{decision_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_decisions__decision_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{decision_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move */
+        post: operations["move_api_decisions__decision_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -299,6 +333,14 @@ export interface components {
             /** Tile Id */
             tile_id?: string | null;
         };
+        /** DecisionHistoryResponse */
+        DecisionHistoryResponse: {
+            decision: components["schemas"]["Decision"];
+            /** Facts */
+            facts: components["schemas"]["HistoryFact"][];
+            /** Pending */
+            pending?: components["schemas"]["RealignPreviewItem"][];
+        };
         /**
          * DecisionState
          * @enum {string}
@@ -359,6 +401,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["DraftItem"][];
         };
+        /** EvidenceItem */
+        EvidenceItem: {
+            /** Kind */
+            kind: string;
+            /** Quote */
+            quote?: string | null;
+            /** Ref */
+            ref: string;
+            /** Section */
+            section?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
         /** ExtractionResponse */
         ExtractionResponse: {
             /**
@@ -384,6 +441,24 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HistoryFact */
+        HistoryFact: {
+            /** Actor */
+            actor: string;
+            /** Evidence */
+            evidence?: components["schemas"]["EvidenceItem"][];
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Seq */
+            seq: number;
+            /** Summary */
+            summary: string;
+            /** Type */
+            type: string;
         };
         /** JobResponse */
         JobResponse: {
@@ -420,6 +495,29 @@ export interface components {
             status: string;
             /** Type */
             type: string;
+        };
+        /** MoveDecisionRequest */
+        MoveDecisionRequest: {
+            /** Tile Id */
+            tile_id?: string | null;
+        };
+        /** RealignPreviewItem */
+        RealignPreviewItem: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Suggested */
+            suggested: boolean;
         };
         /** RepositorySummary */
         RepositorySummary: {
@@ -672,6 +770,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_decisions__decision_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_decisions__decision_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardStep"];
                 };
             };
             /** @description Validation Error */

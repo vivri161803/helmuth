@@ -5,6 +5,14 @@ type Schemas = components['schemas'];
 
 export type HealthResponse = Schemas['HealthResponse'];
 export type BoardResponse = Schemas['BoardResponse'];
+export type BoardStep = Schemas['BoardStep'];
+export type Decision = Schemas['Decision'];
+export type DecisionState = Schemas['DecisionState'];
+export type DecisionHistoryResponse = Schemas['DecisionHistoryResponse'];
+export type HistoryFact = Schemas['HistoryFact'];
+export type EvidenceItem = Schemas['EvidenceItem'];
+export type RealignPreviewItem = Schemas['RealignPreviewItem'];
+export type MoveDecisionRequest = Schemas['MoveDecisionRequest'];
 export type Tile = Schemas['Tile'];
 export type TileSpec = Schemas['TileSpec'];
 export type RepositoryVerifyRequest = Schemas['RepositoryVerifyRequest'];
@@ -80,4 +88,16 @@ export function reviewBaseline(body: BaselineReviewRequest): Promise<BaselineRev
 
 export function getJob(jobId: string): Promise<JobResponse> {
   return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function moveDecision(decisionId: string, tileId: string | null): Promise<BoardStep> {
+  const body: MoveDecisionRequest = { tile_id: tileId };
+  return request<BoardStep>('POST', `/api/decisions/${encodeURIComponent(decisionId)}/move`, body);
+}
+
+export function getDecisionHistory(decisionId: string): Promise<DecisionHistoryResponse> {
+  return request<DecisionHistoryResponse>(
+    'GET',
+    `/api/decisions/${encodeURIComponent(decisionId)}/history`,
+  );
 }

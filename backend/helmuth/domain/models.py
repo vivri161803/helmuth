@@ -90,6 +90,14 @@ class DecisionCreated(BaseModel):
     decision: Decision
 
 
+class DecisionMoved(BaseModel):
+    type: Literal["decision_moved"] = "decision_moved"
+    decision_id: UUID
+    from_tile: UUID | None = None
+    to_tile: UUID | None = None
+    manual: bool = False
+
+
 class BaselineConfirmed(BaseModel):
     type: Literal["baseline_confirmed"] = "baseline_confirmed"
     decision_count: int
@@ -97,7 +105,7 @@ class BaselineConfirmed(BaseModel):
 
 
 Fact = Annotated[
-    BoardCreated | TileCreated | DecisionCreated | BaselineConfirmed,
+    BoardCreated | TileCreated | DecisionCreated | DecisionMoved | BaselineConfirmed,
     Field(discriminator="type"),
 ]
 

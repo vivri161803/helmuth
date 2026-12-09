@@ -15,5 +15,5 @@ def first_free_slot(tile_id: UUID | None, occupied: Iterable[int]) -> int | None
 
 
 def slot_capacity(occupied: Iterable[int]) -> int:
-    highest = max(occupied, default=-1)
-    return ((highest // SLOTS_PER_RING) + 1) * SLOTS_PER_RING
+    highest = max(occupied, default=0)
+    return ((max(highest, 0) // SLOTS_PER_RING) + 1) * SLOTS_PER_RING

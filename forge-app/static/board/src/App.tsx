@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { view } from '@forge/bridge';
-import { ApiError, getBoard, type BoardResponse } from './api/client';
+import { ApiError, getBoard, moveDecision, type BoardResponse, type Decision } from './api/client';
 import { HexBoard } from './board/HexBoard';
+import { UI_COLORS } from './board/sprites/palette';
+import { PawnPanel } from './panel/PawnPanel';
 import { BaselineReview } from './review/BaselineReview';
 import { SetupWizard } from './setup/SetupWizard';
 
@@ -25,6 +27,89 @@ function describeError(error: unknown): string {
   return 'Helmuth could not load the board.';
 }
 
+type ActiveBoardViewProps = {
+  projectKey: string;
+  board: BoardResponse;
+  onBoardUpdated: (board: BoardResponse) => void;
+};
+
+function ActiveBoardView({ projectKey, board, onBoardUpdated }: ActiveBoardViewProps) {
+  const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
+
+  const tiles = board.tiles ?? [];
+  const decisions = useMemo(() => board.decisions ?? [], [board.decisions]);
+  const selectedDecision = selectedDecisionId
+    ? (decisions.find((decision) => decision.id === selectedDecisionId) ?? null)
+    : null;
+
+  const handleSelectDecision = useCallback((decision: Decision) => {
+    setSelectedDecisionId(decision.id);
+    setMoveError(null);
+  }, []);
+
+  const handleMoveDecision = useCallback(
+    async (decisionId: string, tileId: string | null) => {
+      const current = decisions.find((decision) => decision.id === decisionId);
+      if (current && (current.tile_id ?? null) === tileId) return;
+      setMoving(true);
+      setMoveError(null);
+      try {
+        await moveDecision(decisionId, tileId);
+        const refreshed = await getBoard(projectKey);
+        onBoardUpdated(refreshed);
+        setHistoryVersion((version) => version + 1);
+      } catch (error: unknown) {
+        setMoveError(describeError(error));
+      } finally {
+        setMoving(false);
+      }
+    },
+    [decisions, projectKey, onBoardUpdated],
+  );
+
+  return (
+    <main
+      style={{
+        background: UI_COLORS.ivoryBg,
+        color: UI_COLORS.anthracite,
+        minHeight: '100vh',
+        padding: 16,
+        boxSizing: 'border-box',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+      }}
+    >
+      <h1 style={{ marginTop: 0, marginBottom: 12, fontSize: 20 }}>Helmuth</h1>
+      {moveError ? (
+        <p role="alert" style={{ color: UI_COLORS.terracotta, marginTop: 0 }}>
+          {moveError}
+        </p>
+      ) : null}
+      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <HexBoard
+          tiles={tiles}
+          decisions={decisions}
+          selectedDecisionId={selectedDecisionId}
+          onSelectDecision={handleSelectDecision}
+          onMoveDecision={handleMoveDecision}
+        />
+        {selectedDecision ? (
+          <PawnPanel
+            decision={selectedDecision}
+            tiles={tiles}
+            refreshVersion={historyVersion}
+            moving={moving}
+            onMove={handleMoveDecision}
+            onClose={() => setSelectedDecisionId(null)}
+          />
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
 export function App() {
   const [state, setState] = useState<PageState>({ kind: 'loading' });
 
@@ -37,6 +122,12 @@ export function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const handleBoardUpdated = useCallback((updated: BoardResponse) => {
+    setState((current) =>
+      current.kind === 'ready' ? { kind: 'ready', projectKey: current.projectKey, board: updated } : current,
+    );
+  }, []);
 
   if (state.kind === 'loading') return <p>Loading Helmuth…</p>;
   if (state.kind === 'error') return <p role="alert">{state.message}</p>;
@@ -57,9 +148,10 @@ export function App() {
     return <BaselineReview board={board} onReload={refresh} />;
   }
   return (
-    <main>
-      <h1>Helmuth</h1>
-      <HexBoard tiles={board.tiles ?? []} />
-    </main>
+    <ActiveBoardView
+      projectKey={projectKey}
+      board={board}
+      onBoardUpdated={handleBoardUpdated}
+    />
   );
 }
