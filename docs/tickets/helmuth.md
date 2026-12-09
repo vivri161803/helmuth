@@ -220,7 +220,7 @@ Registro:
 - MINORI: il classificatore della tile potrebbe lasciare il nuovo testo di DR13 in Data model, da controllare in T11. Lo script che genera lo scenario non è nel repository: le modifiche future si fanno direttamente sul YAML.
 - **Chiusura (2026-12-09):** sha finale 44f5cc8. A1–A3 soddisfatti. Deviazione D8 accettata.
 
-## T6 · «Carica progetto demo»   [todo]
+## T6 · «Carica progetto demo»   [in-corso]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Decisioni (D17, D18, D25); Piano, `POST /api/setup/demo`, `GET /api/setup/confluence-spaces`, file 11 (percorso demo), 27, 28 (scritture Jira e Confluence, `adf.py`), DI15, DI21, DI29, DI40
 Dipende da: T3, T5
@@ -234,7 +234,8 @@ Accettazione:
 - T6-A4 — Dato un progetto in cui l'app non ha il permesso di creare issue, quando l'utente preme il pulsante, allora il caricamento si ferma subito e il wizard spiega come dare accesso all'app o usare un altro progetto.
 - T6-A5 — Dato un workflow senza lo stato «Won't Do», quando lo scenario chiede di chiudere una issue come Won't Do, allora la issue finisce in Done con risoluzione o etichetta «Won't Do», e i casi non raggiungibili compaiono tra gli avvisi del caricamento.
 Fuori scope: primo replay (T7), sito di sviluppo con repository vero (T20).
-Registro: —
+Registro:
+- base: 504d9d0
 
 ## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [todo]
 Tipo: fetta verticale
