@@ -220,7 +220,7 @@ Registro:
 - MINORI: il classificatore della tile potrebbe lasciare il nuovo testo di DR13 in Data model, da controllare in T11. Lo script che genera lo scenario non è nel repository: le modifiche future si fanno direttamente sul YAML.
 - **Chiusura (2026-12-09):** sha finale 44f5cc8. A1–A3 soddisfatti. Deviazione D8 accettata.
 
-## T6 · «Carica progetto demo»   [in-corso]
+## T6 · «Carica progetto demo»   [fatto]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Decisioni (D17, D18, D25); Piano, `POST /api/setup/demo`, `GET /api/setup/confluence-spaces`, file 11 (percorso demo), 27, 28 (scritture Jira e Confluence, `adf.py`), DI15, DI21, DI29, DI40
 Dipende da: T3, T5
@@ -241,6 +241,9 @@ Registro:
 - Giro di fix (1df6397): transizione verso lo stato «Done» per nome, mai verso uno stato «Won't Do»; `expand=transitions.fields`.
 - esecutore: claude — commit 0fa3bab. Backend 129 passati, frontend 41; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
 - Scelte locali: (1) archi `person_*` degli autori non scritti: lo scenario non ha autori e l'account dell'app non è noto al backend; (2) URL del link remoto `<site_url>/wiki/pages/viewpage.action?pageId=<id>`; (3) testo delle pagine convertito in formato storage (titoli `#` → `<h1>`…, paragrafi → `<p>`); (4) `dependency_diff` solo per file di dipendenze o di configurazione, con il commit più recente della PR; (5) per la board demo `build_baseline` prende il README dallo scenario e la data della pagina di spec dalla proprietà `helmuth.demo_date`, così `time_zero` è la data simulata (D17); (6) `JobProgress` spostato in `src/jobs/` e usato sia per l'estrazione sia per il caricamento demo; (7) un permesso mancante diverso da `CREATE_ISSUES` finisce tra gli avvisi invece di fermare il job.
+- Verifica del fix: correttezza OK, conformità OK.
+- MINORI: (1) se l'accodamento di `build_baseline` fallisce dopo il commit della board, la board resta in bozza senza estrazione (si può avviare con «Extract decisions»); (2) se una transizione manca, le successive della stessa issue non si tentano (c'è l'avviso); (3) dopo un caricamento fallito a metà, le issue e le pagine già create restano e un nuovo tentativo le duplica (il wizard lo dice); (4) un segnaposto verso una issue non ancora creata resterebbe letterale nella descrizione (lo scenario attuale non ne ha); (5) con zero spazi Confluence il wizard mostra un elenco vuoto senza spiegazione.
+- **Chiusura (2026-12-09):** sha finale 700df97. A1–A5 soddisfatti. Deviazione D9 accettata, design doc aggiornato.
 
 ## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [todo]
 Tipo: fetta verticale
