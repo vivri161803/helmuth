@@ -7,3 +7,6 @@ dist/
 __pycache__/
 .env
 eval/results/
+.env.local
+.neon
+.coverage
