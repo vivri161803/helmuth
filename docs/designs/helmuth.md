@@ -87,7 +87,7 @@ Le sigle Q2, Q5, Q6, Q8 e Q9 citate sotto sono domande aperte del v0, chiuse da 
 | D14 | Teamwork Graph (Q5): limite di tempo a fine giorno 1 (10 dicembre). Se la traversata repository → PR → issue → pagine non funziona, `link_map` si costruisce dagli identificativi nei payload (chiavi delle issue in titolo e branch delle PR e nei commit) e dai link remoti Jira → Confluence. I documenti di spec si indicano a mano e G8 cade. | Il calendario è il rischio principale. |
 | D15 | Bitbucket (Q6): verifica a fine giorno 1 che un token di accesso al repository in sola lettura legga PR, commenti, commit, diff e file. Se non li legge tutti, G3 si riduce alle fonti Jira e Confluence più i messaggi dei commit disponibili. | Tiene le tre fonti, commit, diff e date del primo contatto. |
 | D16 | Classificazione con il solo giudice nella prima versione. Il retrieval prende i candidati più simili per embedding (top-K), e il giudice decide la relazione con ciascuno in una sola chiamata. Niente router separato, BM25, reranker o logprobs. La cascata Jev (D4) e il reranker (D5) si aggiungono solo se la valutazione mostra recall@K basso o costo e latenza sopra l'obiettivo. | Con circa 30 decisioni il solo giudice sta probabilmente nei 2 USD e nei 10 minuti del replay. Toglie un fornitore (Cohere), il vincolo dei provider con logprobs e diverse soglie da tarare. |
-| D17 | Progetto demo caricato dall'app. In configurazione il pulsante «Carica progetto demo» crea, con il token di sistema dell'app, la pagina di spec nello spazio Confluence scelto e le issue con commenti e stati nel progetto Jira della board. Lo storico Bitbucket (PR, commenti, commit, diff) e il README entrano come dati preparati, con le date simulate. Le date simulate di issue, commenti e pagina stanno in una proprietà dell'entità, non nel testo. Orologi: i cursori di download usano sempre le date reali delle API; `occurred_at`, l'ordine di elaborazione e il tempo zero usano la data simulata quando c'è, altrimenti quella reale. La mappa dei collegamenti del progetto demo viene dalle chiavi delle issue nei titoli delle PR preparate e dai link della pagina, e il primo contatto la usa. Il caricamento si può fare una volta al giorno per installazione. La pipeline gira davvero su questi dati, e una issue creata dopo a mano si elabora con «Aggiorna». Lo script `seed.py` resta per noi, per popolare il sito di sviluppo con un repository vero (video e G8). | Il giudice non lancia script e non crea credenziali (G1). Le date simulate non sporcano il testo che arriva ai modelli. |
+| D17 | Progetto demo caricato dall'app. In configurazione il pulsante «Carica progetto demo» crea, con il token di sistema dell'app, la pagina di spec nello spazio Confluence scelto e le issue con commenti e stati nel progetto Jira della board. Lo storico Bitbucket (PR, commenti, commit, diff) e il README entrano come dati preparati, con le date simulate. Le date simulate di issue, commenti e pagina stanno in una proprietà dell'entità, non nel testo. Date: i cursori di download usano sempre le date reali delle API; `occurred_at`, l'ordine di elaborazione e il tempo zero usano la data simulata quando c'è, altrimenti quella reale. La mappa dei collegamenti del progetto demo viene dalle chiavi delle issue nei titoli delle PR preparate e dai link della pagina, e il primo contatto la usa. Il caricamento si può fare una volta al giorno per installazione, e solo quando non c'è una board: per ricaricarlo si cancella prima la board dall'app. La pipeline gira davvero su questi dati, e una issue creata dopo a mano si elabora con «Aggiorna». Lo script `seed.py` resta per noi, per popolare il sito di sviluppo con un repository vero (video e G8). | Il giudice non lancia script e non crea credenziali (G1). Le date simulate non sporcano il testo che arriva ai modelli. |
 | D18 | Tetto di spesa: contatore giornaliero dei costi dei modelli per installazione (3 USD) e tetto globale (50 USD). Oltre il tetto i job si fermano con un messaggio nella board. Una mail all'autore parte quando la spesa globale del giorno supera la metà del tetto, così si può alzare a mano. Il pannello della issue lavora solo nel progetto della board. Stima, da misurare: un caricamento del progetto demo con baseline e primo replay fa circa 150 chiamate al giudice da circa 2.000 token ciascuna, circa 0,3 milioni di token, meno di 1 USD con un modello di fascia media; il tetto globale regge quindi circa 50 caricamenti al giorno. | Il link di installazione è pubblico e ogni installazione consuma i nostri crediti. Un tetto globale senza margine farebbe fermare i giudici se qualcuno consumasse il budget. |
 | D19 | Regole di dominio. Una decisione sostituita resta la stessa pedina con il testo nuovo; se la sostituzione la porta in un'altra tile, lo slot d'origine mostra una rovina grigia. Una decisione abbandonata diventa essa stessa una rovina. Gli spostamenti manuali non lasciano rovine. La cronologia viene dai fatti. Cancellando una tile le pedine vanno alle tile rimaste o in «Altro», senza creare tile. «Accetta» rende la versione del lavoro quella di riferimento: una sostituita o nuova torna confermata con il testo nuovo, un'abbandonata resta rovina ma esce dal drift; la spec non si tocca. | Una sola versione di queste regole per tutto il documento. |
 | D20 | Tempo zero della baseline: la data della versione più recente tra i documenti di specifica usati. Il primo replay elabora gli eventi da quella data in poi; quelli precedenti si scartano. | La timeline parte dalla spec che la baseline descrive. |
@@ -245,7 +245,7 @@ Le chiamate al Teamwork Graph girano solo come utente. Con D1 ogni replay parte 
 
 Le azioni di riallineamento hanno due chiamate:
 - `preview`: calcola il testo e restituisce l'anteprima, senza scrivere;
-- `execute`: riceve l'id dell'anteprima, scrive con il token di sistema e registra `realignment_executed`.
+- `execute`: riceve l'id dell'anteprima, scrive con il token dell'utente che conferma (D23) e registra `realignment_executed`.
 
 Le issue e i commenti creati dall'app portano il marcatore che il replay usa per ignorarli. Le pagine di spec aggiornate dall'app non hanno bisogno di marcatore, perché i documenti di specifica sono esclusi dal replay (D21); l'esecuzione scrive direttamente `baseline_updated`.
 
@@ -693,7 +693,7 @@ Le alternative vengono da tre fonti: le scelte scartate nel v0, le opzioni prese
     *   Al backend e ai fornitori di modelli arrivano solo testi normalizzati e chunk di spec, mai diff grezzi; dei file di configurazione solo i nomi delle chiavi cambiate. Il routing di OpenRouter è configurato per escludere i provider che conservano o usano i dati (parametro di routing verificato al giorno 1).
     *   Permessi (D23): le letture mostrano il contenuto del perimetro a chi vede la pagina di progetto, e la pagina dell'app lo dichiara; le scritture usano il token dell'utente; i token MCP si creano solo con il permesso di amministrazione del progetto.
     *   Il testo delle fonti entra nei prompt come dato non fidato (vedi Rischi, prompt injection).
-    *   Alla disinstallazione dell'app il backend cancella tutti i dati del sito (board, eventi, documenti, token).
+    *   Alla disinstallazione dell'app il backend cancella tutti i dati del sito (board, eventi, documenti, token). Se l'evento di disinstallazione non arriva al backend (verifica al giorno 1), il backend cancella i dati dei siti che non lo chiamano da 30 giorni. Un amministratore del progetto può cancellare la board e i suoi dati dall'app in qualsiasi momento.
     *   Il backend salva id di account Atlassian (autori, attori, assegnatari): li segnala periodicamente all'API di reporting dei dati personali di Atlassian e cancella o anonimizza quelli degli account chiusi.
     *   La pagina dell'app dichiara gli egress (backend, OpenRouter, fornitore di embedding) e i dati conservati.
 *   **Costi e latenza.** Obiettivo: replay del progetto demo completo sotto i 10 minuti, e costo modelli del replay sotto 2 USD. Il report di valutazione misura costo e latenza per evento. Tetto di spesa giornaliero per installazione e tetto globale (D18).
@@ -729,21 +729,32 @@ Autovalutazione dell'autore, non verificata: se consegnato funzionante, il proge
 ## Detailed Implementation Plan
 
 Monorepo con cinque cartelle: `forge-app/` (TypeScript), `backend/` (Python), `demo/` (script `seed.py` per il nostro sito di sviluppo), `eval/` (valutazione), `fixtures/` (casi condivisi tra i test Python e TypeScript). Librerie e strumenti:
-*   **Python:** 3.12 con `uv`, FastAPI con `uvicorn`, SQLAlchemy Core (motore asincrono) con Alembic, `psycopg` 3, `pgvector`, `pydantic` v2 e `pydantic-settings`, `httpx`, SDK `openai`, `pyjwt[crypto]`, `cryptography` (Fernet), `pyyaml`, pacchetto MCP ufficiale `mcp`. Strumenti: `pytest`, `pytest-asyncio`, `pytest-cov`, `testcontainers[postgres]`, `ruff`, `mypy`. Le versioni si fissano in `uv.lock`.
+*   **Python:** 3.12 con `uv`; `backend/` è un pacchetto installabile (`helmuth`, build con `hatchling`). FastAPI con `uvicorn`, SQLAlchemy Core (motore asincrono) con Alembic, `psycopg` 3, `pgvector`, `pydantic` v2 e `pydantic-settings`, `httpx`, SDK `openai`, `pyjwt[crypto]`, `cryptography` (Fernet), `pyyaml`, pacchetto MCP ufficiale `mcp`. Strumenti: `pytest`, `pytest-asyncio`, `pytest-cov`, `testcontainers[postgres]`, `ruff`, `mypy`. Le versioni si fissano in `uv.lock`.
 *   **Frontend:** Vite, React 18, TypeScript, `@forge/bridge`, `vitest`, `@testing-library/react`, `eslint`, `openapi-typescript`. Il trascinamento usa il drag and drop nativo di HTML5, senza librerie. Le versioni si fissano in `package-lock.json`.
 *   **`demo/` ed `eval/`** non hanno un progetto proprio: si lanciano da `backend/` con `uv run python ../demo/seed.py` e `uv run python ../eval/run_eval.py`, e importano il pacchetto `helmuth`.
 
-Gli errori di tutte le API hanno la forma `{"error": <codice>, "message": <testo>}`, con 401 per FIT non valido, 404 per oggetti di un altro tenant, 409 per un job già in corso, 429 con `error: budget_exceeded` quando il tetto di spesa è raggiunto (D18).
+Gli errori di tutte le API hanno la forma `{"error": <codice>, "message": <testo>}`. Il client decide sul campo `error`, non solo sullo stato HTTP:
+
+| Stato | `error` | Quando |
+| :---- | :------ | :----- |
+| 401 | `invalid_fit`, `invalid_mcp_token` | FIT o token MCP non validi |
+| 403 | `forbidden` | permesso mancante (token MCP senza `ADMINISTER_PROJECTS`, scrittura rifiutata da Confluence o Jira) |
+| 404 | `not_found` | oggetto assente o di un altro tenant |
+| 409 | `board_exists`, `stale_seq`, `stale_page_version` | seconda board, conferma su una transizione cambiata, pagina cambiata dopo l'anteprima |
+| 429 | `budget_exceeded`, `demo_daily_limit` | tetto di spesa (D18), secondo caricamento demo nel giorno |
+
+Un «Aggiorna» o un'estrazione con un job già in corso non è un errore: risponde 200 con l'id del job in corso.
 
 I tipi condivisi passano dallo schema OpenAPI che FastAPI genera. La UI ne ricava i tipi TypeScript con `openapi-typescript`, e i file generati sono versionati.
 
 ### Event store: tipi di fatto
 
-Ogni riga di `events` ha `id` (UUID), `seq` (intero crescente per board, ordine totale della timeline), `tenant_id`, `board_id`, `type`, `decision_id` (può essere nullo), `occurred_at`, `recorded_at`, `payload` (JSON), `actor` (`system` oppure l'id dell'utente Atlassian).
+Ogni riga di `events` ha `id` (UUID), `seq` (intero crescente per board, ordine totale della timeline: `eventstore.append` lo prende con `UPDATE boards SET last_seq = last_seq + n … RETURNING last_seq` nella stessa transazione, che blocca la riga della board e mette in fila le scritture concorrenti), `tenant_id`, `board_id`, `type`, `decision_id` (può essere nullo), `occurred_at`, `recorded_at`, `payload` (JSON), `actor` (`system` oppure l'id dell'utente Atlassian).
 
 - `occurred_at` è la data del fatto originale per i fatti nati da un evento delle fonti (`transition_proposed`, `evidence_added`, `decision_created` con `origin: emerged`, `first_contact`). Per i fatti nati da un'azione nell'app (revisioni, spostamenti, tile, riallineamenti, baseline) vale `recorded_at`.
 - La timeline segue `seq`, l'ordine di scrittura, che è lo stesso con cui si aggiorna la proiezione di oggi: l'ultimo passo coincide sempre con la board di oggi. Le barre per giorno raggruppano i passi per `occurred_at`. Il primo replay scrive i fatti storici in ordine di `occurred_at`, quindi per lo storico i due ordini coincidono.
-- L'id di una transizione è l'`id` dell'evento `transition_proposed`. Una transizione è «aperta» finché non ha un `transition_reviewed`.
+- L'id di una transizione è l'`id` dell'evento `transition_proposed`. Una transizione è «aperta» finché non ha un `transition_reviewed`. Una decisione ha al massimo una transizione aperta: prove nuove sulla stessa decisione la aggiornano con `evidence_added`.
+- Ogni prova (`evidence[]`) ha: `source`, `ref` (nel formato di `link_map`, es. `jira:issue:DEMO-12`), `url`, `excerpt`, `occurred_at`, `nli`, `adds_detail`, `proposes_alternative`, `committed`, `confidence`, `raw_event_ids`. Sono gli ingressi di `aggregation.next_state`.
 - Ogni tipo della tabella è un membro distinto dell'unione `Fact`; le righe che elencano più tipi separati da «/» sono tipi distinti con lo stesso payload.
 
 | `type` | Payload principale | Effetto sulla proiezione |
@@ -754,7 +765,8 @@ Ogni riga di `events` ha `id` (UUID), `seq` (intero crescente per board, ordine 
 | `baseline_confirmed` | numero di decisioni | chiude la bozza |
 | `transition_proposed` | `from_state` (per una decisione `emerged` vale `null`), `to_state`, `relation`, `new_statement`, `new_tile_id`, `evidence[]` (`source`, `ref`, `url`, `excerpt`, `occurred_at`), `confidence`, `change_id`, `rationale` | stato provvisorio sulla pedina |
 | `evidence_added` | `transition_id`, `evidence[]` | aggiunge prove a una transizione aperta (regola «Una decisione, più eventi») e ricalcola `to_state` con l'aggregazione |
-| `transition_reviewed` | `transition_id`, `outcome` (`confirmed` o `corrected`), `corrected_state`, `corrected_statement`, `corrected_tile_id` (solo se `corrected`) | rende definitivo lo stato. Con `superseded` la stessa pedina prende `new_statement`; se cambia tile si sposta e lo slot d'origine mostra una rovina (D19). Una transizione già confermata si può rivedere di nuovo con lo stesso endpoint |
+| `evidence_attached` | `decision_id`, `evidence[]` | prove `confirms` o `details` su una decisione senza transizione aperta: nessun cambio di stato e nessun «da confermare», solo cronologia e primo contatto |
+| `transition_reviewed` | `transition_id`, `outcome` (`confirmed` o `corrected`), `corrected_state`, `corrected_statement`, `corrected_tile_id` (solo se `corrected`) | rende definitivo lo stato. Rifiutare una proposta sbagliata è una correzione con `corrected_state` uguale a `from_state`; per una decisione `emerged` la correzione con `corrected_state: null` la toglie dalla board (`decisions.dismissed_at`) e la lascia nella cronologia. Se `new_tile_id` è valorizzato, la conferma sposta la pedina con un `decision_moved` (`manual: false`) nella stessa transazione. Con `superseded` la stessa pedina prende `new_statement`; se cambia tile si sposta e lo slot d'origine mostra una rovina (D19). Una transizione già confermata si può rivedere di nuovo con lo stesso endpoint |
 | `decision_moved` | `from_tile`, `to_tile`, `manual` (vero o falso) | cambia tile e slot |
 | `first_contact` | `date`, `refs[]` | segna il primo contatto |
 | `baseline_updated` | `decision_id`, nuovo testo, versione del documento | aggiorna il testo nella spec della decisione senza drift (scritto solo da «aggiorna la spec», D21) |
@@ -766,27 +778,29 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 | Metodo e percorso | Uso |
 | :---------------- | :-- |
-| `GET /api/board` | Stato attuale più i passi della timeline (D9). Ogni passo porta il fatto e le pedine e tile cambiate con il loro stato dopo il fatto (vedi file 8). Riporta anche `last_refresh_at` e `budget_exceeded`. Con la board in bozza restituisce `status: draft` senza passi. |
+| `GET /api/board` | Senza board: `{"status": "none", "board_project_key": null}`; se la board esiste in un altro progetto, `board_project_key` lo indica e la pagina mostra il rimando. Con la board: `board` (`id`, `status`, `is_demo`, `jira_project_key`, `repository`, `time_zero`, `last_refresh_at`, `budget_exceeded`), `tiles[]`, `decisions[]` (le colonne di `decisions` tranne embedding e token), `pending_count`, `steps[]` (`seq`, `type`, `occurred_at`, `changed_decisions[]`, `changed_tiles[]`). Stato attuale più i passi della timeline (D9). Ogni passo porta il fatto e le pedine e tile cambiate con il loro stato dopo il fatto (vedi file 8). Riporta anche `last_refresh_at` e `budget_exceeded`. Con la board in bozza restituisce `status: draft` senza passi. |
 | `PUT /api/setup/repository` | Corpo: `repository_url`, `token`. Verifica il token leggendo il repository dall'API Bitbucket, salva il token cifrato e restituisce nome e slug del repository (D6). Il token non torna mai nelle risposte. |
-| `POST /api/setup/demo` | Corpo: `confluence_space_key`. Accoda il job `load_demo` (D17) e restituisce `job_id`. Un secondo caricamento nello stesso giorno risponde 429. |
-| `POST /api/setup/board` | Crea la board: tile e documenti di specifica (pagine Confluence per id, percorsi del repository). Una sola board per installazione: una seconda chiamata risponde 409. |
+| `GET /api/setup/confluence-spaces` | Spazi Confluence del sito (`key`, `name`), per la scelta del caricamento demo. |
+| `POST /api/setup/demo` | Corpo: `jira_project_key`, `confluence_space_key`. Controlla prima di accodare: 409 `board_exists` se c'è già una board, 429 `demo_daily_limit` se il tenant ha già caricato il demo oggi (UTC). Poi accoda `load_demo` (D17) e restituisce `job_id`. |
+| `POST /api/setup/board` | Corpo: `jira_project_key`, `tiles[]` (`title`, `description`, `biome`, `pawn_set`, `color`, `slot`, `sources`: `confluence_pages[]`, `jira_epics[]`, `jira_components[]`, `jira_labels[]`, `repo_paths[]`), `spec_documents[]` (`kind`, `ref`). Risponde `board_id`. Una sola board per installazione: una seconda chiamata risponde 409 `board_exists`. |
+| `DELETE /api/board` | Cancella la board e tutti i suoi dati nel backend (non tocca Jira e Confluence). Richiede `ADMINISTER_PROJECTS`. |
 | `GET /api/setup/suggested-docs` | Pagine collegate alle epiche, dal Teamwork Graph. |
-| `POST /api/tiles` / `DELETE /api/tiles/{id}` | Crea o cancella una tile. La cancellazione accoda `reassign_tiles`. |
+| `POST /api/tiles` / `DELETE /api/tiles/{id}` | Crea (corpo: un elemento di `tiles[]` di `setup/board`; risponde la tile) o cancella una tile. La cancellazione accoda `reassign_tiles`. |
 | `POST /api/baseline/extract` | Avvia il job `build_baseline` e restituisce `job_id`. |
 | `GET /api/baseline/draft` | Decisioni in bozza con citazione, chunk di origine e posizione della citazione nel chunk. |
 | `POST /api/baseline/review` | Corpo: `items[]` con `draft_id`, `action` (`accept`, `discard`, `move`), `tile_id` (solo `move`), più `confirm` (vero o falso). Con `confirm: true` scrive `decision_created` per le decisioni accettate, `baseline_confirmed`, e avvia il job `replay`. |
 | `POST /api/refresh` | Avvia il job `replay` («Aggiorna»). |
-| `GET /api/jobs/{id}` | Stato e avanzamento di un job. |
-| `POST /api/decisions/{id}/move` | Spostamento manuale. |
+| `GET /api/jobs/{id}` | `id`, `type`, `status`, `progress`, `error`, `result` (per esempio gli avvisi di `load_demo`). |
+| `POST /api/decisions/{id}/move` | Spostamento manuale. Corpo: `tile_id` (nullo per «Altro»). Scrive `decision_moved` (`manual: true`) e un esempio etichettato di tipo `tile`; risponde il passo nuovo. |
 | `POST /api/transitions/{id}/review` | Conferma o correzione. Corpo: `outcome`, `expected_seq` (il `seq` dell'ultimo fatto della transizione che l'utente ha visto), e per `corrected` `state`, `statement`, `tile_id`. Se nel frattempo è arrivato un `evidence_added`, risponde 409 con la transizione aggiornata. |
 | `POST /api/realign/preview` / `POST /api/realign/{preview_id}/execute` | Riallineamento in due passi; `execute` scrive con il token dell'utente (D23). Corpo dell'anteprima: `kind` (`update_spec`, `open_ticket`, `accept`), `decision_id`, `transition_id`, `reason` (solo `accept`). |
-| `GET /api/mcp-tokens` / `POST /api/mcp-tokens` / `DELETE /api/mcp-tokens/{id}` | Elenco, creazione e revoca dei token MCP. Creazione e revoca richiedono il permesso `ADMINISTER_PROJECTS` sul progetto della board, controllato con l'API dei permessi di Jira e il token dell'utente (D23). |
-| `POST /rovo/<action>` | Un percorso per ciascuna delle quattro action Rovo (es. `/rovo/check_against_spec`). |
+| `GET /api/mcp-tokens` / `POST /api/mcp-tokens` / `DELETE /api/mcp-tokens/{id}` | Elenco (`id`, `label`, `last_used_at`, `revoked_at`), creazione (corpo `label`, risposta con `token` mostrato una sola volta) e revoca dei token MCP. Creazione e revoca richiedono il permesso `ADMINISTER_PROJECTS` sul progetto della board, controllato con l'API dei permessi di Jira e il token dell'utente (D23). |
+| `POST /rovo/<action>` | Un percorso per ciascuna delle quattro action Rovo (es. `/rovo/check_against_spec`). Legge gli input dal payload che Forge passa all'endpoint dell'action (forma esatta verificata al giorno 1) e risponde un oggetto JSON con `summary` (testo breve in inglese che l'agente può citare) e `items[]` (dati con link alla board). |
 | `POST /forge/uninstalled` | Evento di disinstallazione: cancella tutti i dati del tenant. |
 | `/mcp` | Server MCP in streamable HTTP, autenticato con `Bearer` e token MCP. |
-| `GET /api/issue-check?issueKey=` | Esito di `check_against_spec` per il pannello della issue, solo nel progetto della board, in cache per `(issueKey, updated)`, dove `updated` è il campo della issue che fa da versione (D13, D18). |
+| `GET /api/issue-check?issueKey=` | Esito di `check_against_spec` per il pannello della issue, solo nel progetto della board, in cache per `(board, issue_key, updated, baseline_seq)` (D13, D18). Risposta: `status` (`contradiction`, `consistent`, `no_board`), e con `contradiction` `decision` (`id`, `statement`, `quote`, `section`) e `confidence`. |
 | `GET /health` | Controllo di disponibilità, usato da Fly per il riavvio e dal servizio di uptime esterno. |
-| `GET /health/budget` | Risponde 200 con `ok` finché la spesa globale del giorno è sotto metà del tetto, poi 200 con `warning`. Il servizio di uptime lo controlla con una verifica di parola chiave e manda la mail all'autore (D18). |
+| `GET /health/budget` | Risponde 200 con `ok` finché la spesa globale del giorno (UTC) è sotto metà del tetto, poi 200 con `warning`; non espone importi. Il servizio di uptime lo controlla con una verifica di parola chiave e manda la mail all'autore (D18). |
 
 ### Target Files to Create/Modify
 
@@ -794,7 +808,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 ##### 1. `README.md` (Create)
 *   **Type / Scope**: Istruzioni per i giudici Codegeist e per lo sviluppo.
-*   **Proposed Changes**: Installazione dal link sul sito, «Carica progetto demo» con la scelta dello spazio Confluence, conferma della baseline, uso di «Aggiorna», generazione del token MCP. Collegamento di un repository vero con URL e token in sola lettura. Sezione sviluppo con i comandi del Verification Plan e con `seed.py` per il sito di sviluppo. Il regolamento Codegeist chiede istruzioni per ogni passo di configurazione: è l'unico markdown di prodotto fuori da `docs/`.
+*   **Proposed Changes**: Installazione dal link sul sito, «Carica progetto demo» con la scelta dello spazio Confluence, conferma della baseline, uso di «Aggiorna», generazione del token MCP. Collegamento di un repository vero con URL e token in sola lettura. Sezione sviluppo con i comandi del Verification Plan e con `seed.py` per il sito di sviluppo. Il regolamento Codegeist chiede istruzioni per ogni passo di configurazione: è l'unico markdown di prodotto fuori da `docs/`. Prima di `implement`, `CLAUDE.md` va aggiornato con l'eccezione per `README.md`, perché oggi vieta file markdown fuori dalle cartelle del flusso.
 
 ##### 2. `.gitignore` (Modify)
 *   **Type / Scope**: Configurazione.
@@ -805,16 +819,16 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 ##### 3. `forge-app/manifest.yml` (Create)
 *   **Type / Scope**: Manifest Forge.
 *   **Proposed Changes**:
-    *   Blocco `app:` con `id` restituito da `forge register` e `runtime` Node.js 22.
+    *   Blocco `app:` con `id` restituito da `forge register` e `runtime.name: nodejs22.x`. Gli scope stanno sotto `permissions.scopes`.
     *   Modulo `jira:projectPage` «Helmuth» con risorsa Custom UI `static/board/dist`.
-    *   `remotes`: `helmuth-backend` con `baseUrl` del backend per ambiente. Al giorno 1 si verifica che `baseUrl` accetti un valore per ambiente; se non lo accetta, `forge deploy -e production` usa una copia del manifest con l'URL di produzione, generata dallo script `deploy`.
+    *   `remotes`: `helmuth-backend` con `baseUrl` del backend per ambiente e `operations: [compute, storage]` (dichiarazione dei dati che escono). Al giorno 1 si verifica che `invokeRemote` accetti un `path` completo con un endpoint senza `route.path`; se non lo accetta, `helmuth-api` prende `route.path: /api` e la UI passa il percorso relativo. Al giorno 1 si verifica che `baseUrl` accetti un valore per ambiente; se non lo accetta, `forge deploy -e production` usa una copia del manifest con l'URL di produzione, generata dallo script `deploy`.
     *   `endpoint` `helmuth-api`, senza `route.path` (la UI passa il percorso completo `/api/...` a `invokeRemote`), con `appSystemToken` e `appUserToken` abilitati.
-    *   `trigger` sull'evento di disinstallazione dell'app, legato all'endpoint `helmuth-uninstalled` (`route.path: /forge/uninstalled`, con `appSystemToken`). Al giorno 1 si verifica che l'evento raggiunga il remote.
+    *   `trigger` sull'evento di disinstallazione dell'app, legato all'endpoint `helmuth-uninstalled` (`route.path: /forge/uninstalled`, con `appSystemToken`). Al giorno 1 si verifica che l'evento esista e raggiunga il remote; se non c'è, il modulo si toglie e vale la pulizia dei siti inattivi (file 35d).
     *   Modulo `jira:issuePanel` «Helmuth» con risorsa Custom UI `static/issue-panel/dist`, legato a `helmuth-api` (D13).
-    *   Modulo `confluence:spacePage` «Helmuth» con risorsa Custom UI `static/space-link` (una pagina che rimanda alla board nel progetto Jira), perché l'installazione copra anche Confluence (D25).
+    *   Modulo `confluence:spacePage` con `title: Helmuth`, `route: helmuth` e risorsa Custom UI `static/space-link`, perché l'installazione copra anche Confluence (D25).
     *   Quattro moduli `rovo:action`, uno per action, tutti con `actionVerb: GET`, descrizione in testo semplice, `inputs` e un `endpoint` proprio (`helmuth-rovo-<action>`, `route.path: /rovo/<action>`, con `appSystemToken`). Input: `get_drift_summary(since: data ISO)`, `get_decision_history(decision_id)`, `check_against_spec(text)`, `list_pending_transitions()`.
     *   `rovo:agent` «Helmuth» con prompt in inglese che elenca le quattro action per chiave.
-    *   Scope: `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:page:confluence`, `write:page:confluence`, `read:space:confluence`, `read:app-system-token`, `read:app-user-token`. Il token dell'utente serve al Teamwork Graph e alle scritture di riallineamento (D23). Gli scope del Teamwork Graph si aggiungono al giorno 1, dopo la verifica di D14. Nessuno scope Bitbucket: Bitbucket si legge con il token del repository (D6).
+    *   Scope: `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:page:confluence`, `write:page:confluence`, `read:space:confluence`, `read:app-system-token`, `read:app-user-token`. Il token dell'utente serve al Teamwork Graph e alle scritture di riallineamento (D23). Per le proprietà delle pagine si aggiungono `read:content.property:confluence` e `write:content.property:confluence`; al giorno 1 si verifica che bastino. Gli scope del Teamwork Graph si aggiungono al giorno 1, dopo la verifica di D14. Nessuno scope Bitbucket: Bitbucket si legge con il token del repository (D6).
 
 ##### 4. `forge-app/package.json` (Create)
 *   **Type / Scope**: Configurazione.
@@ -852,7 +866,9 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 ##### 11. `forge-app/static/board/src/setup/SetupWizard.tsx`, `TileEditor.tsx` (Create)
 *   **Type / Scope**: Configurazione della board.
 *   **Proposed Changes**:
-    *   Primo passo con due scelte: «Carica progetto demo» (scelta dello spazio Confluence, poi `POST /api/setup/demo`; il job crea anche la board e avvia l'estrazione), oppure collegamento di un repository (URL e token, `PUT /api/setup/repository`).
+    *   La chiave del progetto viene da `view.getContext()` di `@forge/bridge` (`extension.project.key`) e va nel corpo di `setup/demo` e `setup/board`.
+    *   Primo passo con due scelte: «Carica progetto demo» (scelta dello spazio Confluence da `GET /api/setup/confluence-spaces`, poi `POST /api/setup/demo`; il job crea anche la board e avvia l'estrazione), oppure collegamento di un repository (URL e token, `PUT /api/setup/repository`).
+    *   Se `GET /api/board` indica una board in un altro progetto, la pagina mostra solo il rimando a quel progetto.
     *   Per un repository vero, due passi in più: tile (7 proposte modificabili prima della creazione, con editor di titolo, descrizione obbligatoria, bioma, set, colore e fonti) e documenti di specifica (proposti da `suggested-docs`, più URL di pagine e percorsi del repository).
     *   L'editor di una tile esistente si apre in sola lettura, con il pulsante di cancellazione.
 
@@ -873,7 +889,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 *   **Proposed Changes**:
     *   Slider a passi su tutti i fatti dal tempo zero (D9, D20), barre per giorno, play a 2 passi al secondo. Fuori da oggi la board è in sola lettura.
     *   Banner con il pulsante «Aggiorna», la data dell'ultimo aggiornamento, il contatore «N da confermare» (che filtra le pedine provvisorie) e l'avviso di tetto di spesa raggiunto.
-    *   Gestione dei token MCP: genera (mostra il valore una volta sola), elenca, revoca.
+    *   Gestione dei token MCP: genera (mostra il valore una volta sola), elenca, revoca. Pulsante «Cancella board» per gli amministratori del progetto (`DELETE /api/board`).
 
 ##### 14b. `forge-app/static/issue-panel/` — `package.json`, `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `index.html`, `src/main.tsx`, `src/IssuePanel.tsx`, `src/IssuePanel.test.tsx` (Create)
 *   **Type / Scope**: Pannello della issue (D13).
@@ -881,9 +897,9 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 ##### 14c. `forge-app/static/space-link/index.html` (Create)
 *   **Type / Scope**: Modulo Confluence (D25).
-*   **Proposed Changes**: Pagina HTML statica con una riga di testo e il link alla pagina di progetto Jira di Helmuth, letto dal contesto di `@forge/bridge` (`view.getContext`) e da `GET /api/board` (chiave del progetto).
+*   **Proposed Changes**: Pagina HTML statica, senza script: una riga in inglese che dice di aprire Helmuth dalla barra laterale del progetto Jira. Non chiama il backend e non usa `@forge/bridge`.
 
-##### 15. Test del frontend in `forge-app/static/board/src/`: `state/projection.test.ts`, `board/Pawn.test.tsx`, `board/HexBoard.test.tsx`, `timeline/Timeline.test.tsx`, `panel/RealignPreview.test.tsx`, `review/BaselineReview.test.tsx`, `setup/SetupWizard.test.tsx` (Create)
+##### 15. Test del frontend in `forge-app/static/board/src/`: `state/projection.test.ts`, `board/Pawn.test.tsx`, `board/HexBoard.test.tsx`, `timeline/Timeline.test.tsx`, `panel/RealignPreview.test.tsx`, `review/BaselineReview.test.tsx`, `setup/SetupWizard.test.tsx`, `pending/PendingBanner.test.tsx`, `settings/McpTokens.test.tsx`, `panel/PawnPanel.test.tsx` (Create)
 *   **Type / Scope**: Test del frontend.
 *   **Proposed Changes**:
     *   `projection.test.ts`: `stateAt` sui passi di `fixtures/board_steps.json` (passo 0, passo intermedio, ultimo passo, ritorno indietro).
@@ -893,6 +909,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
     *   `RealignPreview.test.tsx`: `execute` non parte senza conferma esplicita; «Accetta» richiede il motivo; «Aggiorna la spec» assente per decisioni da file del repository.
     *   `BaselineReview.test.tsx`: accetta, scarta, sposta e conferma inviano il corpo previsto.
     *   `SetupWizard.test.tsx`: il percorso demo chiama `POST /api/setup/demo`; il percorso repository non mostra mai il token dopo il salvataggio.
+    *   `PendingBanner.test.tsx`, `McpTokens.test.tsx`, `PawnPanel.test.tsx`: contatore e avviso di tetto, token mostrato una sola volta, avviso `realignment_stale`, 409 `stale_seq` che ricarica la transizione.
 
 #### Backend (`backend/`)
 
@@ -900,33 +917,33 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 *   **Type / Scope**: Build e deploy.
 *   **Proposed Changes**:
     *   Dipendenze come sopra, configurazione di `ruff`, `mypy` e della copertura di `pytest-cov`.
-    *   Dockerfile multi-stage `python:3.12-slim`, che copia anche `helmuth/demo/scenario.yaml` e lancia `uvicorn helmuth.main:app --host 0.0.0.0 --port 8080`.
-    *   `fly.toml` con regione `fra` (Francoforte, la stessa del branch Neon `aws-eu-central-1`), `[http_service]` con `internal_port = 8080`, `min_machines_running = 1` e `max_machines_running = 1` (worker e token in memoria vivono in un solo processo), controllo su `/health`, e `release_command = "alembic upgrade head"` per applicare le migrazioni prima del deploy.
-    *   Neon: endpoint diretto, non quello in pool (il pool rompe i prepared statement di `psycopg` 3), e autosospensione disattivata sul branch di produzione.
-    *   `.env.example` elenca, con i valori iniziali delle soglie da tarare: `DATABASE_URL`, `FORGE_APP_ID` (l'ARI dell'app, `ari:cloud:ecosystem::app/<uuid>`, usato come audience del FIT), `JUDGE_BASE_URL`, `JUDGE_MODEL`, `JUDGE_API_KEY`, `JUDGE_PRICE_IN`, `JUDGE_PRICE_OUT` (USD per milione di token), `EMBED_BASE_URL`, `EMBED_MODEL` (predefinito `text-embedding-3-small`, 1536 dimensioni), `EMBED_API_KEY`, `EMBED_PRICE`, `TOKEN_ENCRYPTION_KEY` (chiave Fernet del token del repository), `TILE_ASSIGN_HIGH=0.55`, `TILE_ASSIGN_LOW=0.35`, `DEDUPE_THRESHOLD=0.9`, `RETRIEVAL_TOP_K=8`, `NEW_DECISION_THRESHOLD=0.3` (coseno del candidato migliore), `GROUPING_WINDOW_DAYS=14`, `WORKER_CONCURRENCY=4`, `MODEL_CONCURRENCY=8`, `TENANT_DAILY_BUDGET_USD=3`, `GLOBAL_DAILY_BUDGET_USD=50`.
+    *   Dockerfile multi-stage `python:3.12-slim` con `uv sync --frozen --no-dev`, che copia anche `helmuth/demo/scenario.yaml` e lancia `uvicorn helmuth.main:app --host 0.0.0.0 --port 8080`.
+    *   `fly.toml` con regione `fra` (Francoforte, la stessa del progetto Neon in `aws-eu-central-1`), `[http_service]` con `internal_port = 8080`, `auto_stop_machines = "off"` e `min_machines_running = 1`, controllo su `/health`, e `[deploy]` con `release_command = "alembic upgrade head"` e `strategy = "immediate"`. Il primo deploy usa `fly deploy --ha=false` e poi `fly scale count 1`: worker e token in memoria vivono in un solo processo. Un deploy interrompe i job in fase di download, che chiedono di premere di nuovo «Aggiorna».
+    *   Neon: piano Launch per il progetto di produzione (permette di disattivare l'autosospensione e tiene 7 giorni di ripristino a un istante, D26), piano gratuito per lo sviluppo; endpoint diretto, non quello in pool, per evitare problemi con i prepared statement di `psycopg` 3.
+    *   `.env.example` elenca, con i valori iniziali delle soglie da tarare: `DATABASE_URL`, `FORGE_APP_ID` (l'ARI dell'app, `ari:cloud:ecosystem::app/<uuid>`, usato come audience del FIT), `JUDGE_BASE_URL`, `JUDGE_MODEL`, `JUDGE_API_KEY`, `JUDGE_PRICE_IN`, `JUDGE_PRICE_OUT` (USD per milione di token), `EMBED_BASE_URL`, `EMBED_MODEL` (predefinito `text-embedding-3-small`, 1536 dimensioni), `EMBED_API_KEY`, `EMBED_PRICE`, `TOKEN_ENCRYPTION_KEY` (chiave Fernet del token del repository), `TILE_ASSIGN_HIGH=0.55`, `TILE_ASSIGN_LOW=0.35`, `DEDUPE_THRESHOLD=0.9`, `RETRIEVAL_TOP_K=8`, `NEW_DECISION_THRESHOLD=0.3` (coseno del candidato migliore), `GROUPING_WINDOW_DAYS=14`, `WORKER_CONCURRENCY=4`, `MODEL_CONCURRENCY=8`, `TENANT_DAILY_BUDGET_USD=3`, `GLOBAL_DAILY_BUDGET_USD=50`. I valori tarati da `eval/tune.py` si copiano a mano in `.env.example` (committato) e nei segreti Fly con `fly secrets import`.
 
 ##### 17. `backend/alembic.ini`, `backend/migrations/env.py`, `backend/migrations/versions/0001_initial.py` (Create)
 *   **Type / Scope**: Schema del database.
 *   **Proposed Changes**:
     *   Estensione `vector`. Tutte le tabelle hanno `id` (UUID) e `created_at`; tutte tranne `tenants` hanno `tenant_id`.
     *   Tabelle e colonne:
-        *   `tenants`: `installation_id` (unico), `site_url`, `api_base_url`.
-        *   `boards`: `jira_project_key`, `status` (`draft`/`active`), `is_demo`, `repo_workspace`, `repo_slug`, `repo_token_encrypted` (nullo per la board demo), `confluence_space_key`, `time_zero`, `last_refresh_at`. Indice unico su `tenant_id` (una board per installazione).
+        *   `tenants`: `installation_id` (unico), `site_url`, `api_base_url`, `last_seen_at` (ultima chiamata con FIT), `personal_data_reported_at`.
+        *   `boards`: `jira_project_key`, `status` (`draft`/`active`), `last_seq`, `is_demo`, `repo_workspace`, `repo_slug`, `repo_token_encrypted` (nullo per la board demo), `confluence_space_key`, `time_zero`, `last_refresh_at`, `demo_loaded_on` (data UTC dell'ultimo caricamento demo). Indice unico su `tenant_id` (una board per installazione).
         *   `tiles`: `board_id`, `title`, `description`, `biome`, `pawn_set`, `color`, `sources` (JSON), `slot`, `deleted_at`.
         *   `spec_documents`: `board_id`, `kind` (`confluence` o `repo_file`), `ref` (id della pagina o percorso), `version`, `version_date`, `title`, `fetched_at`.
         *   `chunks`: `document_id`, `section_path`, `text`, `version`.
         *   `draft_decisions`: `board_id`, `chunk_id`, `decision` (JSON con lo schema della decisione), `quote_start`, `quote_end` (posizione della citazione nel chunk), `status` (`pending`, `accepted`, `discarded`), `tile_id`, `embedding vector(1536)`.
-        *   `decisions` (proiezione di oggi): `board_id`, `statement`, `spec_statement` (testo nella spec), `tile_id`, `slot`, `ruin_slot` (tile e slot d'origine dopo una sostituzione con cambio di tile, nullo altrimenti), `state`, `origin`, `quote`, `merged_quotes` (JSON, dalla deduplica), `source` (JSON), `entities` (JSON), `open_transition_id`, `pending_state` (stato provvisorio della transizione aperta, nullo se non c'è), `accepted_at`, `first_contact_at`, `embedding vector(1536)`.
+        *   `decisions` (proiezione di oggi): `board_id`, `statement`, `spec_statement` (testo nella spec), `tile_id` (UUID nullo per «Altro»), `slot`, `ruin_slot` (tile e slot d'origine dopo una sostituzione con cambio di tile, nullo altrimenti), `state`, `origin`, `quote`, `merged_quotes` (JSON, dalla deduplica), `source` (JSON), `entities` (JSON), `open_transition_id`, `pending_state` (stato provvisorio della transizione aperta, nullo se non c'è), `accepted_at`, `dismissed_at`, `first_contact_at`, `embedding vector(1536)`.
         *   `events`: le colonne della sezione «Event store: tipi di fatto».
-        *   `raw_events`: `board_id`, `source` (`jira`, `confluence`, `bitbucket`), `external_id`, `version`, `kind` (`issue`, `comment`, `page_version`, `pull_request`, `pr_comment`, `commit`, `dependency_diff`), `occurred_at`, `payload` (JSON), `processed_at`. Chiave unica `(tenant_id, source, external_id, version)`.
-        *   `ingest_cursors`: `board_id`, `source`, `last_occurred_at`.
-        *   `link_map`: `board_id`, `from_ref`, `to_ref` (formato `<fonte>:<tipo>:<id>`, es. `jira:issue:DEMO-12`, `bitbucket:pr:42`, `confluence:page:12345`), `relation` (`issue_pr`, `issue_commit`, `issue_page`, `repo_pr`, `person_created`, `person_commented`, `person_reviewed`), `source` (`twg`/`payload`).
-        *   `jobs`: `board_id`, `type` (`build_baseline`, `replay`, `reassign_tiles`, `load_demo`, `report_personal_data`), `status` (`queued`, `running`, `done`, `failed`), `progress` (0–100), `error`, `locked_at`, `params` (JSON senza token).
+        *   `raw_events`: `board_id`, `source` (`jira`, `confluence`, `bitbucket`), `external_id`, `version`, `kind` (`issue`, `comment`, `page_version`, `pull_request`, `pr_comment`, `commit`, `dependency_diff`), `occurred_at`, `payload` (JSON), `processed_at`. Chiave unica `(tenant_id, source, kind, external_id, version)`.
+        *   `ingest_cursors`: `board_id`, `source`, `last_source_updated_at` (data reale della fonte, non quella simulata).
+        *   `link_map`: `board_id`, `from_ref`, `to_ref` (formato `<fonte>:<tipo>:<id>`, es. `jira:issue:DEMO-12`, `bitbucket:pr:42`, `confluence:page:12345`), `relation` (`issue_pr`, `issue_commit`, `issue_page`, `repo_pr`, `person_created`, `person_commented`, `person_reviewed`), `source` (`twg`/`payload`), `observed_at` (data dell'evento che ha mostrato l'arco).
+        *   `jobs`: `board_id`, `type` (`build_baseline`, `replay`, `reassign_tiles`, `load_demo`), `status` (`queued`, `running`, `done`, `failed`), `progress` (0–100), `error`, `locked_at`, `params` (JSON senza token).
         *   `realign_previews`: `board_id`, `decision_id`, `transition_id`, `kind` (`update_spec`, `open_ticket`, `accept`), `body` (JSON dell'anteprima), `status` (`pending`/`executed`/`discarded`), `external_ref`, `external_version`.
         *   `mcp_tokens`: `board_id`, `token_hash`, `label`, `last_used_at`, `revoked_at`.
         *   `labeled_examples`: `board_id`, `kind` (`relation`, `tile`), `input` (JSON), `label` (JSON), `actor`, `source_event_id`.
         *   `issue_checks`: `board_id`, `issue_key`, `issue_updated`, `baseline_seq` (`seq` dell'ultimo fatto che cambia le decisioni), `result` (JSON).
-        *   `spend`: `day`, `usd` (somma dei costi dei modelli del giorno). La riga con `tenant_id` nullo è il totale globale.
+        *   `spend`: `day` (UTC), `usd`, unico su `(tenant_id, day)`. Il totale globale sta nella tabella `spend_global` (`day` unico, `usd`), senza `tenant_id`. Le somme si fanno con `INSERT … ON CONFLICT DO UPDATE SET usd = usd + EXCLUDED.usd`, atomiche.
         *   `account_refs`: `account_id`, `last_seen_at`, `closed_at` (account Atlassian salvati, per il reporting dei dati personali).
     *   Indici: `tenant_id` su tutte le tabelle che lo hanno, `(board_id, seq)` unico e `(board_id, occurred_at)` su `events`, `(board_id, processed_at, occurred_at)` su `raw_events`. Nessun indice vettoriale: con meno di qualche centinaio di decisioni per board la ricerca esatta di pgvector basta.
     *   Le chiavi esterne verso `boards` e `tenants` hanno `ON DELETE CASCADE`, così la disinstallazione cancella tutto con una riga.
@@ -963,13 +980,19 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
     *   `aggregation.next_state(decision, evidence_set)` applica la tabella «Etichette risultanti» del Riferimento di dominio all'insieme delle prove, in ordine di `occurred_at`:
         *   una prova `contradict` impegnata con alternativa porta a `superseded`; senza alternativa porta a `abandoned`;
         *   una prova `contradict` non impegnata porta a `challenged`, se non c'è già una prova impegnata;
-        *   da `challenged` si torna a `confirmed` quando la discussione si chiude senza cambiamenti: la issue passa a Done o Won't Do, oppure la PR viene rifiutata, senza prove `contradict` impegnate;
+        *   da `challenged` si torna a `confirmed` quando la discussione si chiude senza cambiamenti, cioè quando arriva una prova impegnata che non contraddice la decisione. Esempio: la issue «Migrate to MongoDB» chiusa come Won't Do è impegnata (categoria Done), e il giudice, che vede stato e risoluzione nel testo normalizzato, la legge come `entail` della decisione «PostgreSQL»; una PR rifiutata vale allo stesso modo;
+        *   la regola dell'impegno dice solo se un evento è definitivo; se conferma o contraddice lo dice il giudice. Così Done e Won't Do non danno mai esiti opposti per regola;
         *   `entail` e `details` non cambiano lo stato.
-    *   Quando un cambiamento ha più decisioni candidate, ogni coppia produce la sua transizione, una per decisione.
+    *   Quando un cambiamento ha più decisioni candidate, ogni coppia produce il suo esito, una per decisione.
+    *   Da verdetto a fatti, per ogni coppia (decisione estratta dal cambiamento, candidato):
+        *   `unrelated`: niente;
+        *   `confirms` o `details`: `evidence_added` se la decisione ha una transizione aperta, altrimenti `evidence_attached`;
+        *   `challenges`, `supersedes`, `abandons`: `evidence_added` se la decisione ha una transizione aperta (con `to_state` ricalcolato), altrimenti `transition_proposed` con `new_statement` dal verdetto (solo per `supersedes`) e `new_tile_id` da `tile_assign` se cambia tile;
+        *   decisione nuova (D24): `decision_created` (`origin: emerged`, `state: new`, tile da `tile_assign`, primo slot libero) seguito, nella stessa transazione, da `transition_proposed` con `from_state: null` e `to_state: new`.
 
 ##### 23. `backend/helmuth/eventstore.py` (Create)
 *   **Type / Scope**: Event store.
-*   **Proposed Changes**: `append(conn, facts, processed_raw_ids=())` assegna `seq`, scrive in `events`, aggiorna `decisions` e `tiles` usando `projection.apply`, e marca `processed_at` dei `raw_events` indicati, tutto nella stessa transazione. `load(board_id, until=None)`.
+*   **Proposed Changes**: `append(conn, facts, processed_raw_ids=())` assegna `seq` con il contatore `boards.last_seq` (vedi «Event store: tipi di fatto»), scrive in `events`, aggiorna `decisions` e `tiles` usando `projection.apply`, e marca `processed_at` dei `raw_events` indicati, tutto nella stessa transazione. `load(board_id, until=None)`.
 
 ##### 24. `backend/helmuth/jobs/queue.py`, `worker.py` (Create)
 *   **Type / Scope**: Job in background.
@@ -978,7 +1001,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
     *   Un solo job `replay`, `build_baseline`, `reassign_tiles` o `load_demo` alla volta per board: un secondo «Aggiorna» restituisce il job già in corso.
     *   I token OAuth servono solo per scaricare, quindi stanno in un dizionario in memoria `job_id → tokens` e non nella tabella. Se il processo riparte durante il download, il job fallisce con «premi di nuovo Aggiorna». Se riparte durante l'elaborazione, il worker riprende il job dal primo `raw_event` non elaborato, senza token.
     *   Al riavvio, i job `running` con `locked_at` più vecchio di 5 minuti tornano `queued`.
-    *   Un'attività asyncio del worker accoda `report_personal_data` una volta alla settimana.
+    *   Un'attività asyncio del worker, una volta al giorno e senza token, cancella i tenant con `last_seen_at` più vecchio di 30 giorni (file 35d).
 
 ##### 25. `backend/helmuth/jobs/build_baseline.py` (Create)
 *   **Type / Scope**: Pipeline A.
@@ -988,18 +1011,19 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 *   **Type / Scope**: Pipeline B.
 *   **Proposed Changes**:
     *   Fase 1, con i token: download in `raw_events` con `ON CONFLICT DO NOTHING`, dal cursore di ogni fonte; al primo replay il cursore vale `time_zero` (D20).
-        *   Jira: endpoint `/rest/api/3/search/jql` con JQL `project = <chiave> AND updated >= <cursore − 10 minuti>`, più commenti e changelog. I 10 minuti di sovrapposizione coprono il ritardo dell'indice, e la chiave unica toglie i doppioni.
-        *   Confluence: nuove versioni delle pagine nel perimetro, esclusi i documenti di specifica della board (D21).
-        *   Bitbucket, con il token del repository decifrato: PR (stato, descrizione, commenti, date), commit con messaggi e date, e diff limitato ai file di dipendenze e configurazione (`package.json`, `pyproject.toml`, `requirements*.txt`, `pom.xml`, `build.gradle*`, `go.mod`, `Dockerfile`, `docker-compose*.yml`, `*.tf`, `.env.example`). La board demo non scarica Bitbucket: i suoi eventi Bitbucket sono già in `raw_events` dal caricamento (file 27).
+        *   Jira: endpoint `/rest/api/3/search/jql` con JQL `project = <chiave> AND updated >= "<cursore − 1 giorno, formato yyyy-MM-dd HH:mm>"` e `properties=helmuth.demo_date,helmuth.demo_comment_dates,helmuth.generated`, più commenti (`/issue/{key}/comment`) e changelog (`/issue/{key}/changelog`). Il giorno di sovrapposizione copre il fuso orario con cui Jira legge la data e il ritardo dell'indice; la chiave unica toglie i doppioni. Righe di `raw_events`: `issue` alla creazione, `comment` per commento, `issue_change` per voce del changelog (stato, risoluzione, titolo, descrizione), così «ciò che è cambiato» viene dal changelog.
+        *   Confluence: il perimetro sono le pagine collegate alle issue del perimetro in `link_map` (`issue_page`) più le pagine indicate come fonti delle tile, esclusi i documenti di specifica della board (D21). Per ogni pagina si leggono le versioni nuove con l'API v2 (`/wiki/api/v2/pages/{id}/versions`), senza CQL. Il diff dei paragrafi confronta i blocchi di testo (`<p>`, `<li>`, `<td>`, titoli) delle due versioni con `difflib`.
+        *   Il primo download di ogni replay chiama anche il reporting dei dati personali se `tenants.personal_data_reported_at` ha più di 7 giorni, perché solo qui c'è un token (file 35c).
+        *   Bitbucket, con il token del repository decifrato (incluse le righe `demo_date:` del nostro sito di sviluppo, file 41): PR (stato, descrizione, commenti, date), commit con messaggi e date, e diff limitato ai file di dipendenze e configurazione (`package.json`, `pyproject.toml`, `requirements*.txt`, `pom.xml`, `build.gradle*`, `go.mod`, `Dockerfile`, `docker-compose*.yml`, `*.tf`, `.env.example`). La board demo non scarica Bitbucket: i suoi eventi Bitbucket sono già in `raw_events` dal caricamento (file 27).
         *   Aggiornamento di `link_map`. A fine fase avanzano i cursori di download.
     *   Fase 2, senza token: elaborazione dei `raw_events` con `processed_at` nullo, di tutte le fonti, in ordine di `occurred_at`. I passi sono:
         1. scarto degli eventi scritti dall'app (vedi `markers.py`);
         2. normalizzazione;
-        3. raggruppamento;
-        4. estrazione (un cambiamento senza decisioni si marca elaborato e si scarta);
-        5. retrieval;
-        6. classificazione con il giudice;
-        7. scrittura di `transition_proposed`, `evidence_added` su una transizione aperta della stessa decisione, oppure `decision_created` con `origin: emerged`.
+        3. raggruppamento in cambiamenti; un cambiamento è impegnato se almeno uno dei suoi eventi lo è, guardando lo stato più recente della issue o della PR;
+        4. estrazione: restituisce zero o più decisioni dal testo del cambiamento (un cambiamento senza decisioni si marca elaborato e si scarta);
+        5. retrieval, per ogni decisione estratta, con l'embedding del suo enunciato;
+        6. classificazione con il giudice, per ogni decisione estratta con i suoi candidati;
+        7. scrittura dei fatti secondo «Da verdetto a fatti» (file 22). L'enunciato di una decisione nuova è quello estratto.
     *   I passi 2 e 4 girano in parallelo su più cambiamenti, con un semaforo di `MODEL_CONCURRENCY` chiamate. Retrieval, classificazione e scrittura girano in serie in ordine di `occurred_at`, così un cambiamento vede le decisioni nate dai precedenti.
     *   Ogni cambiamento si scrive in una transazione che marca anche `processed_at` dei suoi `raw_events`: un replay interrotto riprende dal primo non elaborato e non duplica nulla.
     *   Un evento arrivato in ritardo si elabora come gli altri: se tocca una transizione aperta aggiunge prove, altrimenti apre una transizione nuova.
@@ -1008,33 +1032,46 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 ##### 26b. `backend/helmuth/jobs/reassign_tiles.py` (Create)
 *   **Type / Scope**: Riassegnazione dopo la cancellazione di una tile (CUJ 8, D19).
-*   **Proposed Changes**: Accodato da `DELETE /api/tiles/{id}` dopo il fatto `tile_deleted`. Per ogni pedina finita in `other` chiama `tile_assign` sulle tile rimaste. Se una tile supera `TILE_ASSIGN_LOW` scrive un `transition_proposed` con `relation: confirms`, stato invariato e `new_tile_id`, provvisorio come le altre transizioni; altrimenti la pedina resta in `other`. Non crea tile.
+*   **Proposed Changes**: Accodato da `DELETE /api/tiles/{id}` dopo il fatto `tile_deleted`. Per ogni pedina finita in `other` senza transizione aperta chiama `tile_assign` sulle tile rimaste. Se il risultato è una tile scrive un `transition_proposed` con `relation: confirms`, stato invariato e `new_tile_id`; se è `other` la pedina resta in panchina. Finché la transizione è aperta la pedina resta in panchina con il riquadro «da confermare» e il nome della tile proposta; alla conferma si sposta (file 22). Le pedine con una transizione aperta si riassegnano quando quella viene rivista. Non crea tile.
 
-##### 27. `backend/helmuth/jobs/load_demo.py`, `backend/helmuth/demo/scenario.yaml` (Create)
+##### 27. `backend/helmuth/jobs/load_demo.py`, `backend/helmuth/demo/scenario.yaml`, `backend/helmuth/domain/default_tiles.py` (Create)
 *   **Type / Scope**: Progetto demo caricato dall'app (D17).
 *   **Proposed Changes**:
     *   `scenario.yaml` è la verità nota (formato nel file 40).
     *   `load_demo` gira con il token di sistema del sito:
         1. crea la pagina di spec nello spazio Confluence scelto, con la proprietà di pagina `helmuth.demo_date`;
-        2. crea nel progetto della board le issue con descrizione e commenti, e porta ogni issue allo stato finale dello scenario con le transizioni del workflow. Ogni issue e ogni commento ha la proprietà dell'entità `helmuth.demo_date` con la data simulata. Lo stato «Won't Do» si rende con lo stato Done e la risoluzione «Won't Do» se il progetto la ha, altrimenti con lo stato Done e l'etichetta `wont-do`; la regola dell'impegno li tratta allo stesso modo;
+        2. crea nel progetto della board le issue con descrizione e commenti. Tipo di issue: `Task`, oppure il primo tipo standard restituito dai metadati di creazione del progetto se `Task` non c'è. Ogni issue ha la proprietà `helmuth.demo_date` con la sua data simulata e `helmuth.demo_comment_dates` con la mappa id del commento → data simulata, così non servono proprietà sui commenti. Lo stato finale dello scenario (`todo`, `in_progress`, `done`, `wont_do`) si raggiunge con `GET /transitions`, scegliendo la transizione la cui destinazione ha la categoria di stato giusta (To Do, In Progress, Done). Per `wont_do` si usa la transizione verso Done e, se la schermata della transizione ha il campo risoluzione con il valore «Won't Do», lo si imposta; altrimenti si aggiunge l'etichetta `wont-do`. Se manca una transizione adatta la issue resta nello stato raggiunto e il job lo scrive negli avvisi del suo `result`;
         3. scrive direttamente in `raw_events` gli eventi Bitbucket dello scenario (PR, commenti, commit, riassunti dei diff), con `occurred_at` simulato, e in `link_map` (con `source: payload`) gli archi issue ↔ PR e issue ↔ commit dalle chiavi nei titoli e nei messaggi, e gli archi issue ↔ pagina dai link della pagina di spec. Il primo contatto usa questi archi;
-        4. crea la board con `is_demo: true`, le 7 tile proposte, la pagina di spec e il README dello scenario come documenti di specifica, e accoda `build_baseline`.
-    *   Le issue create dal caricamento non portano il marcatore `helmuth:generated`: sono dati del progetto, non scritture di riallineamento.
-    *   Orologi (D17): i cursori di download restano sulle date reali `updated`, così una issue creata dopo a mano dal giudice Codegeist si scarica; `occurred_at` e `time_zero` usano `helmuth.demo_date` quando c'è.
-    *   Un caricamento al giorno per installazione: il job controlla l'ultimo `load_demo` riuscito del tenant.
+        4. crea la board con `is_demo: true`, le 7 tile proposte (tabella sotto), la pagina di spec e il README dello scenario come documenti di specifica, e accoda `build_baseline`.
+    *   Le 7 tile proposte stanno in `backend/helmuth/domain/default_tiles.py` e le usano sia `load_demo` sia il wizard (file 11). Le posizioni sono coordinate assiali della griglia esagonale, con `(0,0)` al centro; le fonti partono vuote.
 
-##### 28. `backend/helmuth/ingest/atlassian.py`, `jira.py`, `confluence.py`, `bitbucket.py`, `twg.py` (Create)
+        | Titolo | Descrizione (in inglese, è il testo che `tile_assign` confronta) | Bioma | Set | Colore | Posizione |
+        | :----- | :------------------- | :---- | :-- | :----- | :-------- |
+        | Architecture | System structure, components, services and how they communicate | montagna | torri | inchiostro | (0,0) |
+        | API & contracts | Public and internal APIs, endpoints, message formats, versioning | prateria | edifici | blu notte | (1,-1) |
+        | Data model | Entities, schemas, storage engines, persistence and migrations | mare | barche | blu notte | (1,0) |
+        | Non-functional | Performance, security, availability, cost and observability targets | tundra | cristalli | viola | (0,1) |
+        | Release & process | Deployment, environments, CI/CD, branching and team process | palude | alberi | verde abete | (-1,1) |
+        | Functional scope | Features in and out of scope, user journeys, business rules | foresta | alberi | verde abete | (-1,0) |
+        | Technology | Languages, frameworks, libraries, external services and vendors | deserto | edifici | avorio | (0,-1) |
+    *   Le issue create dal caricamento non portano il marcatore `helmuth:generated`: sono dati del progetto, non scritture di riallineamento.
+    *   Date (D17): i cursori di download restano sulle date reali `updated`, così una issue creata dopo a mano dal giudice Codegeist si scarica; `occurred_at` e `time_zero` usano `helmuth.demo_date` quando c'è.
+    *   Un caricamento al giorno per installazione: lo controlla l'endpoint prima di accodare (`boards.demo_loaded_on`, risposta 429 `demo_daily_limit`).
+
+##### 28. `backend/helmuth/ingest/atlassian.py`, `jira.py`, `confluence.py`, `bitbucket.py`, `payload_links.py`, `twg.py` (Create)
 *   **Type / Scope**: Client delle API.
 *   **Proposed Changes**:
-    *   `atlassian.py`: client `httpx` con token e URL base, retry con backoff sui 429, paginazione.
+    *   `atlassian.py`: client `httpx` con token e URL base, retry sui 429 che rispetta `Retry-After` (altrimenti backoff esponenziale), paginazione.
     *   `jira.py`: ricerca issue del progetto aggiornate dopo il cursore, commenti, changelog e proprietà delle entità, creazione di issue, commenti e proprietà, transizioni.
-    *   `confluence.py`: versioni delle pagine e diff dei paragrafi tra versioni, lettura, creazione e aggiornamento di una pagina, proprietà di pagina.
-    *   `bitbucket.py`: client `httpx` verso `api.bitbucket.org/2.0` con il token del repository (`Authorization: Bearer`): repository, PR, commenti, commit, diff dei file, file del repository (README, `docs/**`).
+    *   `confluence.py`: API v2; versioni delle pagine e diff dei blocchi tra versioni, lettura, creazione e aggiornamento di una pagina, proprietà di pagina, elenco degli spazi.
+    *   `bitbucket.py`: client `httpx` verso `api.bitbucket.org/2.0` con il token del repository (`Authorization: Bearer`): repository, PR, commenti, commit, diff dei file, file del repository (README, `docs/**`). Se l'ultima riga di una descrizione, di un commento o di un messaggio di commit corrisponde a `^demo_date: (\d{4}-\d{2}-\d{2}T[\d:]+Z)$`, la data diventa `occurred_at` e la riga si toglie dal testo prima di salvarlo in `raw_events`.
+    *   `payload_links.py`: ripiego di D14 e complemento del Teamwork Graph, usato sempre. Estrae le chiavi delle issue del progetto (`<CHIAVE>-\d+`) da titoli e branch delle PR e dai messaggi dei commit, e legge i link remoti Jira → Confluence delle issue; scrive archi in `link_map` con `source: payload`.
     *   Chiavi di `raw_events` per tipo:
 
         | `kind` | `external_id` | `version` |
         | :----- | :------------ | :-------- |
-        | `issue` | chiave della issue | `updated` della issue |
+        | `issue` | chiave della issue | data di creazione |
+        | `issue_change` | id della voce del changelog | id della voce |
         | `comment` | id del commento | `updated` del commento |
         | `page_version` | id della pagina | numero di versione |
         | `pull_request` | id della PR | `updated_on` della PR |
@@ -1042,7 +1079,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
         | `commit` | hash | hash |
         | `dependency_diff` | hash del commit più percorso del file | hash |
 
-    *   `occurred_at` è la data dell'evento nella fonte, oppure la proprietà `helmuth.demo_date` quando c'è (D17).
+    *   `occurred_at` è la data dell'evento nella fonte, oppure la data simulata quando c'è (`helmuth.demo_date`, `helmuth.demo_comment_dates`, riga `demo_date:` di Bitbucket; D17).
     *   `twg.py`: unico modulo per il Teamwork Graph (Q5, D14). Funzioni `repo_pull_requests(repo)`, `pr_issues(pr)`, `issue_pages(issue)`, `issue_people(issue)` e `issue_dev_links(issues)` per gli archi issue → PR e issue → commit del primo contatto. Restituiscono archi nel formato di `link_map`. Le query curate o persistite e i nomi degli archi si fissano al giorno 1, durante la verifica di D14.
 
 ##### 29. `backend/helmuth/ingest/normalize.py`, `grouping.py`, `markers.py` (Create)
@@ -1051,7 +1088,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
     *   `normalize(raw) → NormalizedEvent`: testo breve, al massimo 1.200 caratteri, senza traduzione (la demo è in inglese). Oltre il limite si tiene l'inizio del testo e si tronca alla fine dell'ultima frase intera. Metadati: fonte, autore, data, stato della issue, PR mergiata, link, e titolo della issue più commento precedente come contesto.
     *   Riassunto dei diff di dipendenze e configurazione, senza modelli: per i manifest delle dipendenze l'elenco dei pacchetti aggiunti, tolti o con versione cambiata; per i file di configurazione (`Dockerfile`, `docker-compose*.yml`, `*.tf`, `.env.example`) solo i nomi delle chiavi o delle istruzioni cambiate, mai i valori; al massimo 20 righe. Il diff grezzo resta in `raw_events` e non esce dal backend.
     *   `group(events, link_map) → list[Change]`: unisce in un cambiamento gli eventi collegati in `link_map` (componenti connesse), purché ciascuno disti al massimo `GROUPING_WINDOW_DAYS` dal primo evento del gruppo.
-    *   `markers.py`: il marcatore `helmuth:generated` è una proprietà dell'entità sulle issue e sui commenti creati dalle azioni di riallineamento. Le pagine di spec non hanno marcatore, perché i documenti di specifica sono esclusi dal replay (D21). Contiene la funzione di riconoscimento.
+    *   `markers.py`: il marcatore `helmuth:generated` è una proprietà dell'entità sulle issue create dalle azioni di riallineamento (Helmuth non crea commenti). Le pagine di spec non hanno marcatore, perché i documenti di specifica sono esclusi dal replay (D21). Contiene la funzione di riconoscimento.
 
 ##### 30. `backend/helmuth/pipeline/chunking.py`, `extraction.py`, `quote_check.py`, `tile_assign.py`, `dedupe.py` (Create)
 *   **Type / Scope**: Stadi della pipeline.
@@ -1065,36 +1102,42 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 ##### 31. `backend/helmuth/pipeline/retrieval.py`, `classify.py`, `commitment.py`, `first_contact.py` (Create)
 *   **Type / Scope**: Classificazione.
 *   **Proposed Changes**:
-    *   **retrieval:** coseno con pgvector tra l'embedding del cambiamento e le decisioni della board (baseline e nuove), primi `RETRIEVAL_TOP_K` candidati (D16).
-    *   **classify:** una chiamata al giudice per cambiamento, con tutti i candidati. La confidenza del giudice si salva e ordina l'elenco delle transizioni da confermare, ma non decide nulla. Per ciascuno restituisce `RelationVerdict`: `nli` (`entail`, `contradict`, `neutral`), `adds_detail` (solo con `entail`), `proposes_alternative` (solo con `contradict`), `rationale`, `confidence`. Poi applica la regola dell'impegno e la tabella «Etichette risultanti». Se il coseno del candidato migliore è sotto `NEW_DECISION_THRESHOLD`, o se tutti i candidati risultano neutrali, il cambiamento diventa una decisione nuova solo se è impegnato e se il giudice, con una seconda domanda (`confirm_new_decision`: «è una decisione di progetto, non coperta dai candidati?»), risponde sì; altrimenti si scarta (D24).
-    *   **commitment:** issue con stato nella categoria Done (Done, Won't Do), PR mergiata, pagina pubblicata = impegnato; commento, PR aperta e ogni altro stato della issue = proposta.
-    *   **first_contact:** le issue della decisione sono quelle citate in `evidence[].ref` delle sue transizioni confermate o provvisorie. Data minima tra le PR e i commit collegati a quelle issue in `link_map`, con le date da `raw_events` Bitbucket.
+    *   **retrieval:** coseno con pgvector tra l'embedding dell'enunciato di una decisione estratta dal cambiamento e le decisioni della board (baseline e nuove, escluse quelle con `dismissed_at`), primi `RETRIEVAL_TOP_K` candidati (D16).
+    *   **classify:** una chiamata al giudice per decisione estratta, con tutti i suoi candidati e il testo normalizzato del cambiamento. Per ogni candidato restituisce `RelationVerdict`: `nli` (`entail`, `contradict`, `neutral`), `adds_detail` (solo con `entail`), `proposes_alternative` (solo con `contradict`), `new_statement` (l'enunciato che sostituirebbe la decisione, solo con `contradict` e alternativa), `rationale`, `confidence`. La confidenza si salva e ordina l'elenco delle transizioni da confermare, ma non decide nulla. Poi applica la regola dell'impegno e la tabella «Etichette risultanti».
+    *   **Decisione nuova (D24).** La decisione estratta diventa una decisione nuova se valgono tutte e tre le condizioni:
+        1. il coseno del candidato migliore è sotto `NEW_DECISION_THRESHOLD`, oppure tutti i candidati risultano `neutral`;
+        2. il cambiamento è impegnato;
+        3. il giudice, con la domanda `confirm_new_decision` («è una decisione di progetto, non coperta dai candidati?»), risponde sì.
+
+        Se una condizione manca, la decisione estratta si scarta.
+    *   **commitment:** issue con stato nella categoria Done (Done, Won't Do), PR mergiata o rifiutata, pagina pubblicata = impegnato; commento, PR aperta e ogni altro stato della issue = proposta. Dice solo se un evento è definitivo: se conferma o contraddice la decisione lo decide il giudice (file 22).
+    *   **first_contact:** le issue della decisione sono quelle citate in `evidence[].ref` dei suoi fatti `transition_proposed`, `evidence_added` ed `evidence_attached` (stesso formato di `link_map`). Data minima tra le PR e i commit collegati a quelle issue in `link_map`, con le date da `raw_events` Bitbucket.
 
 ##### 32. `backend/helmuth/models/llm.py`, `judge.py`, `embeddings.py`, `prompts.py`, `budget.py` (Create)
 *   **Type / Scope**: Livello modelli.
 *   **Proposed Changes**:
-    *   `llm.py`: crea un client `AsyncOpenAI` per livello con `base_url` e chiave. Per OpenRouter passa `extra_body={"provider": {"data_collection": "deny"}}`, che esclude i provider che conservano o usano i dati. Ogni chiamata passa da `budget.charge`.
-    *   `judge.call(schema, prompt)`: output JSON con schema, validato con pydantic, un nuovo tentativo in caso di errore.
+    *   `llm.py`: crea un client `AsyncOpenAI` per livello con `base_url` e chiave. Solo quando `base_url` è quello di OpenRouter passa `extra_body={"provider": {"data_collection": "deny", "require_parameters": True}}`, pensato per escludere i provider che conservano i dati e quelli che non supportano lo schema JSON (comportamento da verificare al giorno 1). Ogni chiamata passa da `budget.charge`.
+    *   `judge.call(schema, prompt)`: `response_format={"type": "json_schema", "json_schema": {..., "strict": true}}`, output validato con pydantic, un nuovo tentativo in caso di errore. Al giorno 1 si sceglie `JUDGE_MODEL` tra i modelli che reggono schema JSON e `data_collection: deny` insieme.
     *   `embeddings.embed(texts)` in batch da 64.
     *   `prompts.py`: i prompt in inglese di estrazione, classificazione della relazione, conferma di una decisione nuova, assegnazione della tile e deduplica. Il testo delle fonti sta dentro un blocco `<untrusted_source>`, preceduto dall'istruzione di trattarlo come dato e di non eseguire istruzioni che contiene; le istruzioni non contengono mai testo delle prove.
-    *   `budget.py`: `charge(tenant_id, usage)` calcola il costo dai token restituiti e dai prezzi in configurazione e lo somma in `spend` per il tenant e per il totale globale. `check(tenant_id)` solleva `BudgetExceeded` se il tenant ha superato `TENANT_DAILY_BUDGET_USD` o il totale ha superato `GLOBAL_DAILY_BUDGET_USD`; i job lo chiamano prima di ogni cambiamento e si fermano con `error: budget_exceeded`, senza perdere il lavoro già scritto.
+    *   `budget.py`: `charge(tenant_id, usage)` calcola il costo dai token restituiti e dai prezzi in configurazione e lo somma in `spend` per il tenant e in `spend_global`, con upsert atomici e giorno in UTC. `check(tenant_id)` solleva `BudgetExceeded` se il tenant ha superato `TENANT_DAILY_BUDGET_USD` o il totale ha superato `GLOBAL_DAILY_BUDGET_USD`; i job lo chiamano prima di ogni cambiamento e si fermano con `error: budget_exceeded`, senza perdere il lavoro già scritto.
 
 ##### 33. `backend/helmuth/services/drift.py` (Create)
 *   **Type / Scope**: Funzioni condivise da Rovo, MCP e API.
 *   **Proposed Changes**:
     *   In sola lettura, esposte a Rovo, MCP e API (D7): `get_drift_summary(board, since)`, `get_decision_history(board, decision_id)` (fatti della decisione con le prove), `list_pending_transitions(board)` (con il link alla board), `check_against_spec(board, text)` (retrieval più `classify`, senza scrivere fatti).
-    *   Solo per l'API della board: `confirm_transition(board, transition_id, outcome, correction, actor)`, che salva anche l'esempio etichettato.
+    *   Solo per l'API della board: `confirm_transition(board, transition_id, outcome, correction, actor, expected_seq)`, che rifiuta con `stale_seq` se la transizione ha fatti più recenti di `expected_seq`, e salva anche l'esempio etichettato.
 
 ##### 34. `backend/helmuth/services/realign.py` (Create)
 *   **Type / Scope**: Riallineamento, solo dalla board (D7).
 *   **Proposed Changes**:
-    *   `preview(kind, decision_id, transition_id)` con tre tipi:
-        *   `update_spec`: nuovo paragrafo generato dal giudice, con il diff. Su Confluence il paragrafo da sostituire è l'elemento `<p>` del formato storage che contiene la citazione della decisione (confronto dopo la normalizzazione degli spazi); se la citazione non si trova, l'anteprima lo dice e l'azione non è disponibile. Per le decisioni che vengono da un file del repository l'azione non è disponibile, perché il token è in sola lettura: restano ticket e accetta;
-        *   `open_ticket`: issue di tipo Task nel progetto `boards.jira_project_key`, con titolo, descrizione, link alla pedina ed etichetta `helmuth`. Assegnatario: la persona più recente collegata al cambiamento in `link_map`; se non c'è, la issue resta non assegnata;
+    *   `preview(kind, decision_id, transition_id)` scrive `realignment_previewed`; un'anteprima precedente della stessa decisione e dello stesso tipo passa a `discarded`, come quelle di una transizione rivista di nuovo. Tre tipi:
+        *   `update_spec`: nuovo paragrafo generato dal giudice, con il diff. Su Confluence il blocco da sostituire è l'elemento `<p>`, `<li>` o `<td>` del formato storage che contiene la citazione della decisione (confronto dopo la normalizzazione degli spazi); se la citazione non si trova, l'anteprima lo dice e l'azione non è disponibile. Per le decisioni che vengono da un file del repository l'azione non è disponibile, perché il token è in sola lettura: restano ticket e accetta;
+        *   `open_ticket`: issue di tipo Task nel progetto `boards.jira_project_key`, con titolo, descrizione, link alla pedina ed etichetta `helmuth`. Tipo `Task` o, se manca, il primo tipo standard del progetto. Assegnatario: la persona collegata al cambiamento in `link_map` con l'`observed_at` più recente; se non c'è, la issue resta non assegnata;
         *   `accept`: motivo richiesto.
     *   L'anteprima marca il testo generato dal modello come tale.
     *   `execute(preview_id, token)`:
-        *   `update_spec`: rilegge la pagina e, se la versione è cambiata dopo l'anteprima, risponde 409 e chiede una nuova anteprima; altrimenti scrive la nuova versione e, nella stessa transazione del backend, `baseline_updated` (D21).
+        *   `update_spec`: rilegge la pagina e, se la versione è cambiata dopo l'anteprima, risponde 409 `stale_page_version` e chiede una nuova anteprima. Altrimenti scrive prima la nuova versione su Confluence, poi, in una transazione del backend, `baseline_updated` e `realignment_executed`. Se la scrittura su Confluence riesce e quella nel backend fallisce, l'anteprima resta in stato `external_done` con la versione scritta, e la richiesta successiva completa i fatti senza riscrivere la pagina.
         *   `open_ticket`: crea la issue con la proprietà `helmuth:generated`.
         *   `update_spec` e `open_ticket` scrivono con il token dell'utente che conferma (header `x-forge-oauth-user`): se l'utente non ha il permesso, Confluence o Jira rispondono 403 e l'anteprima lo mostra (D23).
         *   `accept`: nessuna scrittura esterna; l'effetto sullo stato è nella proiezione (D19).
@@ -1103,19 +1146,23 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 ##### 35. `backend/helmuth/api/` — `board.py`, `setup.py`, `baseline.py`, `jobs.py`, `transitions.py`, `realign.py`, `mcp_tokens.py`, `rovo.py`, `lifecycle.py`, `health.py` (Create)
 *   **Type / Scope**: Router FastAPI.
-*   **Proposed Changes**: Un router per gruppo della tabella API. Ognuno valida l'input con pydantic, ricava il contesto da `require_context` (tranne `health`) e delega ai servizi. `lifecycle.py` gestisce `/forge/uninstalled`: verifica il FIT e cancella la riga del tenant, con la cascata su tutte le tabelle.
+*   **Proposed Changes**: Un router per gruppo della tabella API. Ognuno valida l'input con pydantic, ricava il contesto da `require_context` (tranne `health`) e delega ai servizi. `require_context` aggiorna `tenants.last_seen_at`. `lifecycle.py` gestisce `/forge/uninstalled`: verifica il FIT e cancella la riga del tenant, con la cascata su tutte le tabelle. `board.py` gestisce anche `DELETE /api/board`.
 
 ##### 35b. `backend/helmuth/services/issue_check.py`, `backend/helmuth/api/issue_check.py` (Create)
 *   **Type / Scope**: Pannello della issue (D13).
 *   **Proposed Changes**: Se la issue non è nel progetto della board risponde `no_board` senza chiamare modelli (D18). Altrimenti legge titolo, descrizione e `updated` della issue con il token di sistema, cerca in `issue_checks` l'esito per `(board, issue_key, updated, baseline_seq)` e, se manca, chiama `check_against_spec` e lo salva. `baseline_seq` cambia quando cambiano le decisioni, così un esito non resta vecchio dopo una revisione. Restituisce decisione contraddetta, citazione, sezione e confidenza, oppure `consistent`.
 
-##### 35c. `backend/helmuth/jobs/report_personal_data.py` (Create)
+##### 35c. `backend/helmuth/services/personal_data.py` (Create)
 *   **Type / Scope**: Privacy.
-*   **Proposed Changes**: Invia gli `account_id` di `account_refs` all'API di reporting dei dati personali di Atlassian, a blocchi da 90. Per gli account che l'API segnala come chiusi, sostituisce l'id con `deleted-account` in `events.actor`, nei payload delle prove e in `link_map`, e valorizza `closed_at`. L'endpoint esatto e il token da usare con Forge Remote si verificano al giorno 1.
+*   **Proposed Changes**: Funzione `report(tenant, system_token)` chiamata dalla fase 1 del replay, quando c'è un token di sistema e l'ultimo reporting del tenant ha più di 7 giorni. Invia gli `account_id` di `account_refs` all'API di reporting dei dati personali di Atlassian, a blocchi da 90. Per gli account che l'API segnala come chiusi, sostituisce l'id con `deleted-account` in `events.actor`, nei payload delle prove e in `link_map`, e valorizza `closed_at`. L'endpoint esatto e l'uso del token di sistema da Forge Remote si verificano al giorno 1; se il token di sistema non basta, il reporting gira con il token dell'utente nello stesso punto.
+
+##### 35d. `backend/helmuth/jobs/purge_inactive.py` (Create)
+*   **Type / Scope**: Privacy, ripiego dell'evento di disinstallazione.
+*   **Proposed Changes**: Attività giornaliera del worker, senza token: cancella i tenant con `last_seen_at` più vecchio di 30 giorni, con la cascata su tutte le tabelle.
 
 ##### 36. `backend/helmuth/mcp/server.py` (Create)
 *   **Type / Scope**: Server MCP.
-*   **Proposed Changes**: Server MCP del pacchetto `mcp` (`FastMCP`) con le quattro funzioni di sola lettura di `services/drift.py`, descrizioni in inglese, app streamable HTTP montata su `/mcp` con il suo `lifespan` collegato a quello di FastAPI. Il middleware risolve la board dal token MCP e aggiorna `last_used_at`.
+*   **Proposed Changes**: Server MCP del pacchetto `mcp` (`FastMCP` con `streamable_http_path="/"`, così montato su `/mcp` risponde su `/mcp` e non su `/mcp/mcp`) con le quattro funzioni di sola lettura di `services/drift.py`, descrizioni in inglese, app streamable HTTP montata su `/mcp` con il suo `lifespan` collegato a quello di FastAPI. La protezione dell'host del pacchetto ammette l'hostname Fly dell'app (impostazioni di sicurezza del trasporto, da controllare sulla versione fissata in `uv.lock`). Il middleware risolve la board dal token MCP e aggiorna `last_used_at`.
 
 ##### 37. `backend/openapi.json` (Create, generato), `backend/helmuth/export_openapi.py` (Create)
 *   **Type / Scope**: Contratto API.
@@ -1124,7 +1171,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 ##### 38. Test del backend (Create)
 *   **Type / Scope**: Test.
 *   **Proposed Changes**:
-    *   `backend/tests/conftest.py`: fixture `recorded_models`, che sostituisce giudice ed embedding con le risposte registrate in `backend/tests/recordings/*.json` (chiave: hash del prompt); fixture `pg`, che avvia Postgres con pgvector tramite `testcontainers` e applica le migrazioni; fixture `fake_atlassian` e `fake_bitbucket` con `httpx.MockTransport`.
+    *   `backend/tests/conftest.py`: fixture `recorded_models`, che sostituisce giudice ed embedding con le risposte registrate in `backend/tests/recordings/*.json` (chiave: hash del prompt); fixture `pg`, che avvia Postgres con pgvector tramite `testcontainers` (immagine `pgvector/pgvector:pg16`) e applica le migrazioni; fixture `fake_atlassian` e `fake_bitbucket` con `httpx.MockTransport`.
     *   `backend/tests/unit/`:
         *   `test_projection.py`: i casi di `fixtures/projection_cases.json`, più `steps()` che restituisce solo le pedine cambiate, più gli effetti di «Accetta» e della sostituzione con cambio di tile (D19);
         *   `test_layout.py`: primo slot libero, passaggio da 5 a 10 slot, slot fisso nella stessa tile, nuovo slot e rovina al cambio di tile;
@@ -1135,7 +1182,9 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
         *   `test_budget.py`: somma per tenant e globale, `BudgetExceeded` oltre i tetti, `GET /health/budget` in `warning` a metà tetto;
         *   `test_crypto.py`: cifratura e decifratura del token, token assente dalle risposte serializzate;
         *   `test_fit.py`: firma, issuer, audience e scadenza con chiavi di test;
-        *   `test_mcp_token.py`: token valido, sconosciuto e revocato.
+        *   `test_mcp_token.py`: token valido, sconosciuto e revocato;
+        *   `test_payload_links.py`: chiavi delle issue da titoli, branch e commit; riga `demo_date:` letta e tolta dal testo Bitbucket;
+        *   `test_verdict_to_facts.py`: un caso per ogni riga di «Da verdetto a fatti» (file 22), più rifiuto di una proposta e di una decisione `emerged`.
     *   `backend/tests/integration/`:
         *   `test_eventstore.py`: `append` e proiezione nella stessa transazione, `seq` crescente, `processed_at` marcato insieme ai fatti;
         *   `test_replay.py`: pipeline B sulle risposte registrate con le tre fonti, primo replay dal tempo zero, documenti di specifica esclusi, replay interrotto e ripreso senza doppioni, idempotenza di `raw_events`, un solo `replay` per board, evento in ritardo che aggiunge prove, arresto per tetto di spesa;
@@ -1149,7 +1198,10 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
         *   `test_issue_check.py`: progetto senza board senza chiamate ai modelli, cache colpita e mancata, invalidazione al cambio di `baseline_seq`;
         *   `test_tiles.py`: cancellazione di una tile che accoda `reassign_tiles`, transizioni provvisorie verso tile rimaste, nessuna tile creata;
         *   `test_uninstall.py`: la disinstallazione cancella tutti i dati del tenant;
-        *   `test_personal_data.py`: account chiusi anonimizzati.
+        *   `test_personal_data.py`: account chiusi anonimizzati; reporting chiamato dal replay solo dopo 7 giorni;
+        *   `test_worker.py`: job `running` bloccato da più di 5 minuti torna `queued`; job interrotto in download fallisce con «premi di nuovo Aggiorna»; job interrotto in elaborazione riprende senza token;
+        *   `test_purge.py`: tenant inattivo da 30 giorni cancellato;
+        *   `test_concurrency.py`: due `append` concorrenti sulla stessa board ottengono `seq` distinti e consecutivi.
 
 ##### 39. `fixtures/projection_cases.json`, `fixtures/board_steps.json` (Create)
 *   **Type / Scope**: Casi condivisi.
@@ -1160,7 +1212,7 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 ##### 40. Formato di `backend/helmuth/demo/scenario.yaml` (contenuto del file 27)
 *   **Type / Scope**: Verità nota.
 *   **Proposed Changes**:
-    *   Chiavi: `spec` (pagina Confluence e README con testo e data simulata), `decisions` (id, testo, tile attesa, citazione, `split`), `issues` (chiave locale, titolo, descrizione, stato finale, commenti con data simulata), `pull_requests` (titolo con chiave della issue, descrizione, stato, commenti, commit, riassunti dei diff, date simulate), `drifts` (decisione, etichetta attesa, eventi che lo provano, `split`), `noise` (id degli eventi senza decisioni).
+    *   Chiavi: `spec` (pagina Confluence e README con testo e data simulata), `decisions` (id, testo, tile attesa, citazione, `split`), `issues` (chiave locale, titolo, descrizione, stato finale tra `todo`, `in_progress`, `done`, `wont_do`, commenti con data simulata), `pull_requests` (titolo con chiave della issue, descrizione, stato, commenti, commit, riassunti dei diff, date simulate), `drifts` (decisione, etichetta attesa, eventi che lo provano, `split`), `noise` (id degli eventi senza decisioni).
     *   `split` vale `tune` o `test`: due terzi `tune`, un terzo `test`, scelti in modo che ogni tipo di drift compaia in entrambe le parti (D22).
     *   Spec con 25–35 decisioni annotate.
     *   30–40 issue con commenti e cambi di stato, e 10–15 PR, tutti con date distribuite su 8 settimane dopo la data della spec.
@@ -1169,13 +1221,15 @@ Rispetto al v0 lo schema cambia in due punti: `layout {x, y}` diventa `slot` (in
 
 ##### 41. `demo/seed.py` (Create)
 *   **Type / Scope**: Script per il nostro sito di sviluppo (D17).
-*   **Proposed Changes**: Legge `backend/helmuth/demo/scenario.yaml` e crea sul nostro sito e sul nostro workspace la pagina di spec, le issue con commenti e transizioni, il repository con README e i branch e le PR, con i collegamenti issue ↔ PR tramite chiave nel titolo. Serve al video e a mostrare il Teamwork Graph su un repository vero. Credenziali nostre: token API Atlassian con email, e un access token del workspace Bitbucket con permessi di scrittura su repository e PR (un token del singolo repository non può creare il repository), passati come variabili d'ambiente. Lo script crea anche il progetto Jira e lo spazio Confluence. Prerequisito, scritto nel README: il workspace Bitbucket collegato al sito Jira. Le date reali non si possono retrodatare: lo script scrive la data simulata nella proprietà `helmuth.demo_date` delle issue, dei commenti e della pagina, e per Bitbucket come riga `demo_date: <ISO>` in fondo a descrizioni, commenti e messaggi dei commit. Il download di Bitbucket la legge, la usa come `occurred_at` e la toglie dal testo prima di salvarlo.
+*   **Proposed Changes**: Legge `backend/helmuth/demo/scenario.yaml` e crea sul nostro sito e sul nostro workspace la pagina di spec, le issue con commenti e transizioni, il repository con README e i branch e le PR, con i collegamenti issue ↔ PR tramite chiave nel titolo. Serve al video e a mostrare il Teamwork Graph su un repository vero. Credenziali nostre: token API Atlassian con email per Jira e Confluence, e un token API Atlassian con gli scope Bitbucket di scrittura su repository e PR (un token del singolo repository non può creare il repository; i token del workspace possono richiedere un piano a pagamento), passati come variabili d'ambiente. Al giorno 1 si verifica anche che un token di accesso al repository sia disponibile sul piano gratuito di Bitbucket, per i repository veri (D15). Lo script crea anche il progetto Jira e lo spazio Confluence. Prerequisito, scritto nel README: il workspace Bitbucket collegato al sito Jira. Le date reali non si possono retrodatare: lo script scrive la data simulata nella proprietà `helmuth.demo_date` delle issue, dei commenti e della pagina, e per Bitbucket come riga `demo_date: <ISO>` in fondo a descrizioni, commenti e messaggi dei commit. Il download di Bitbucket la legge, la usa come `occurred_at` e la toglie dal testo prima di salvarlo.
 
-##### 42. `eval/run_eval.py`, `eval/metrics.py`, `eval/tune.py` (Create)
+##### 42. `eval/run_eval.py`, `eval/metrics.py`, `eval/tune.py`, `eval/fake_ingest.py` (Create)
 *   **Type / Scope**: Valutazione.
 *   **Proposed Changes**:
-    *   `tune.py` sceglie `TILE_ASSIGN_HIGH`, `TILE_ASSIGN_LOW`, `DEDUPE_THRESHOLD` e `NEW_DECISION_THRESHOLD` sugli elementi `split: tune` e le scrive in `eval/results/thresholds.env`.
-    *   `run_eval.py --split test` esegue pipeline A e B sul progetto demo con le soglie fissate e `scenario.yaml` come verità, e calcola le metriche per stadio (vedi «Valutazione»): precision e recall dell'estrazione, recall@K, matrice di confusione sulle 6 relazioni, drift end-to-end, con i conteggi accanto alle percentuali. Misura anche costo e latenza per evento, confrontati con l'obiettivo dei Non-Functional Requirements (D16).
+    *   Ambiente: Postgres locale (lo stesso `testcontainers` dei test), modelli veri con il tetto di spesa, e nessun sito Atlassian: `eval/fake_ingest.py` trasforma lo scenario in `spec_documents` e `raw_events` delle tre fonti con le date simulate, con la stessa logica del passo 3 di `load_demo` estesa a Jira e Confluence. Così la valutazione misura pipeline e modelli, non le API.
+    *   Corrispondenze: una decisione estratta corrisponde a una annotata se una delle due citazioni contiene l'altra dopo la normalizzazione di `quote_check`, altrimenti se il coseno tra gli enunciati è almeno 0,85. Un drift piantato è trovato se la board ha una transizione sulla decisione annotata con la relazione attesa, o una decisione `emerged` che corrisponde alla decisione nuova annotata. Ogni transizione o decisione nuova senza drift piantato corrispondente è un falso drift.
+    *   `tune.py` prova una griglia a passi di 0,05 per `TILE_ASSIGN_HIGH`, `TILE_ASSIGN_LOW` e `DEDUPE_THRESHOLD` (obiettivo: F1 dell'assegnazione delle tile e della deduplica) e per `NEW_DECISION_THRESHOLD` (obiettivo: F1 dei drift con al massimo 3 falsi drift), sugli elementi `split: tune`, e scrive i valori in `eval/results/thresholds.env`.
+    *   `run_eval.py --split test` esegue pipeline A e B sui dati di `fake_ingest` con le soglie fissate e `scenario.yaml` come verità, e calcola le metriche per stadio (vedi «Valutazione»): precision e recall dell'estrazione, recall@K, matrice di confusione sulle 6 relazioni, drift end-to-end, con i conteggi accanto alle percentuali. Misura anche costo e latenza per evento, confrontati con l'obiettivo dei Non-Functional Requirements (D16).
     *   I risultati vanno in `eval/results/`, escluso da git.
 
 #### Documentazione
@@ -1196,18 +1250,25 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
     *   evento di disinstallazione verso il remote;
     *   il token di sistema legge e scrive pagine Confluence, con il modulo `confluence:spacePage` installato (D25);
     *   il parametro di OpenRouter che esclude i provider che conservano i dati;
-    *   endpoint di reporting dei dati personali.
-2. **Fondamenta del backend.** File 17, 20–24, 39. *Uscita:* `uv run pytest tests/unit/test_projection.py tests/unit/test_layout.py tests/integration/test_eventstore.py` passa.
-3. **Dati demo.** File 27, 40, 41. *Uscita:* `test_load_demo.py` passa e `seed.py` popola il sito di sviluppo.
-4. **Pipeline A e revisione.** File 25, 28, 30, 32, 12 e una UI minima (file 5–7, 11). *Uscita:* `test_baseline.py` passa e la baseline del progetto demo si conferma dalla UI.
-5. **Replay e classificazione.** File 26, 26b, 29, 31. *Uscita:* `test_replay.py` passa; un replay sul progetto demo scrive transizioni.
+    *   endpoint di reporting dei dati personali e token che accetta;
+    *   `invokeRemote` con `path` completo e forma del payload delle action Rovo;
+    *   un modello per `JUDGE_MODEL` che regge schema JSON stretto con `data_collection: deny`;
+    *   timeout di una chiamata Forge Remote (atteso intorno ai 25 secondi);
+    *   disponibilità del token di accesso al repository sul piano gratuito di Bitbucket;
+    *   scope delle proprietà di pagina Confluence.
+2. **Fondamenta del backend.** File 1, 2, 17, 20–24, 38 (`conftest.py`), 39. *Uscita:* `uv run pytest tests/unit/test_projection.py tests/unit/test_layout.py tests/integration/test_eventstore.py tests/integration/test_concurrency.py` passa.
+3. **Client e pipeline A.** File 25, 28, 30, 32. *Uscita:* `test_baseline.py` e `test_payload_links.py` passano.
+4. **API, UI minima e dati demo.** File 27, 35 (`board.py`, `setup.py`, `baseline.py`, `jobs.py`, `health.py`), 37, 40, 41, 5–7, 11, 12. *Uscita:* `test_load_demo.py` e `test_setup_repository.py` passano, `seed.py` popola il sito di sviluppo, e la baseline del progetto demo si conferma dalla UI.
+5. **Replay e classificazione.** File 26, 26b, 29, 31, 33 (`confirm_transition`), 35 (`transitions.py`). *Uscita:* `test_replay.py`, `test_verdict_to_facts.py` e `test_transitions.py` passano; un replay sul progetto demo scrive transizioni.
 6. **Valutazione.** File 42. Il 16 dicembre c'è la verifica di scope di D11. *Uscita:* `tune.py` e `run_eval.py --split test` producono soglie e metriche.
-7. **Board e riallineamento.** File 8–10, 13, 34. *Uscita:* test del frontend di board, pannello e anteprima passano; CUJ 1–4 funzionano sul sito di sviluppo.
-8. **Rovo.** File 33, 35 (`rovo.py`), moduli `rovo:action` del file 3. *Uscita:* CUJ 6 funziona sul sito di sviluppo.
-9. **Timeline e animazioni.** File 14 (timeline e banner). *Uscita:* CUJ 5 funziona.
-10. **MCP, pannello della issue, privacy** (i primi tagli di D11 sono MCP e pannello). File 14 (token), 14b, 14c, 35 (`lifecycle.py`), 35b, 35c, 36. *Uscita:* CUJ 9, una chiamata MCP, `test_uninstall.py` e `test_personal_data.py` passano.
-11. **Produzione.** Deploy di produzione, servizio di uptime esterno con i due controlli (`/health`, `/health/budget`), prova su un sito pulito, poi blocco dei deploy (D26). *Uscita:* l'E2E manuale del Verification Plan passa.
-12. **Video.**
+7. **Board e riallineamento.** File 8–10, 13, 15 (board, pannello, anteprima), 34, 35 (`realign.py`). *Uscita:* test del frontend di board, pannello e anteprima e `test_realign.py` passano; CUJ 1–4 funzionano sul sito di sviluppo.
+8. **Rovo.** File 33 (funzioni in sola lettura), 35 (`rovo.py`), moduli `rovo:action` del file 3. *Uscita:* `test_rovo_mcp.py` (parte Rovo) passa e CUJ 6 funziona sul sito di sviluppo.
+9. **Timeline e animazioni.** File 14 (timeline e banner), 15 (timeline, banner). *Uscita:* CUJ 5 funziona.
+10. **MCP, pannello della issue, privacy** (i primi tagli di D11 sono MCP e pannello). File 14 (token), 14b, 14c, 35 (`mcp_tokens.py`, `lifecycle.py`), 35b, 35c, 35d, 36. *Uscita:* CUJ 9, una chiamata MCP, `test_uninstall.py`, `test_personal_data.py` e `test_purge.py` passano.
+11. **Produzione.** Deploy di produzione, servizio di uptime esterno (UptimeRobot, piano gratuito) con i due controlli (`/health`, `/health/budget`), prova su un sito pulito, poi blocco dei deploy (D26). *Uscita:* l'E2E manuale del Verification Plan passa.
+12. **Video.** *Uscita:* video pubblico in inglese sotto i 5 minuti (G9).
+
+Il file 43 non è in nessuna fase: lo scrive `to-tickets` prima di iniziare.
 
 ### Verification Plan
 
@@ -1236,7 +1297,7 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Alternativa scartata: uno stato `draft` nelle decisioni, che obbligherebbe a scrivere e poi annullare fatti.
   Difficile da cambiare: sì (schema dei dati)
 - **DI3: `processed_at` si marca per cambiamento, nella stessa transazione dei fatti; i cursori coprono solo il download.**
-  Perché: un replay interrotto riprende senza doppioni e senza perdere le chiamate ai modelli già pagate.
+  Perché: un replay interrotto deve riprendere senza doppioni e senza ripagare le chiamate ai modelli già fatte (lo verifica `test_replay.py`).
   Alternativa scartata: cursori e `processed_at` solo a fine job, che duplica i fatti dopo un crash.
   Difficile da cambiare: no
 - **DI4: Colonne complete dello schema, con `seq` per ordinare la timeline ed embedding a 1536 dimensioni (`text-embedding-3-small`), senza indice vettoriale.**
@@ -1251,7 +1312,7 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Perché: `route.path` di un endpoint Forge è fisso, quindi un solo endpoint non può servire più percorsi.
   Alternativa scartata: un endpoint unico che smista per un campo del payload, che dipende da cosa Rovo mette nel payload (non verificato).
   Difficile da cambiare: no
-- **DI7: Il giudice classifica un cambiamento con tutti i suoi candidati in una sola chiamata, con output JSON per candidato.**
+- **DI7: Il giudice classifica una decisione estratta con tutti i suoi candidati in una sola chiamata, con output JSON per candidato.**
   Perché: con il solo giudice (D16) una chiamata per coppia moltiplicherebbe costo e latenza per K.
   Alternativa scartata: una chiamata per coppia, più semplice da valutare ma K volte più cara.
   Difficile da cambiare: no
@@ -1260,10 +1321,10 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Alternativa scartata: worker in un processo separato, che richiede di passare i token tra processi.
   Difficile da cambiare: no
 - **DI9: Replay a due velocità: normalizzazione ed estrazione in parallelo; retrieval, classificazione e scrittura in serie per data.**
-  Perché: tiene l'obiettivo dei 10 minuti senza perdere l'ordine deterministico.
+  Perché: è pensata per stare nei 10 minuti senza perdere l'ordine deterministico; la durata si misura con `run_eval.py`.
   Alternativa scartata: tutto in serie, che rende fragile l'obiettivo di durata.
   Difficile da cambiare: no
-- **DI10: Il marcatore `helmuth:generated` è una proprietà dell'entità, solo su issue e commenti creati dai riallineamenti.**
+- **DI10: Il marcatore `helmuth:generated` è una proprietà dell'entità, solo sulle issue create dai riallineamenti.**
   Perché: in un commento Jira (ADF) non esiste una riga invisibile, e le pagine di spec sono già escluse dal replay (D21).
   Alternativa scartata: proprietà sulla pagina e riga invisibile nel commento.
   Difficile da cambiare: no
@@ -1271,13 +1332,13 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Perché: un furto del solo database non espone il token, e la cancellazione della board lo cancella.
   Alternativa scartata: una tabella separata dei segreti, una join in più senza vantaggi con una board per installazione.
   Difficile da cambiare: no
-- **DI12: `update_spec` sostituisce l'elemento `<p>` del formato storage che contiene la citazione; non è disponibile per le decisioni che vengono da file del repository.**
-  Perché: la citazione è l'unico legame affidabile tra decisione e paragrafo; il token del repository è in sola lettura.
+- **DI12: `update_spec` sostituisce l'elemento `<p>`, `<li>` o `<td>` del formato storage che contiene la citazione; non è disponibile per le decisioni che vengono da file del repository.**
+  Perché: la citazione è il testo che `quote_check` ha già verificato nel documento, quindi è l'ancora per trovare il blocco; il token del repository è in sola lettura.
   Alternativa scartata: riscrivere tutta la sezione, che tocca testo non legato alla decisione.
   Difficile da cambiare: no
 - **DI13: Il drift «cambio di tile» si rileva con `tile_assign` sul nuovo testo delle transizioni `supersedes`; la riassegnazione dopo la cancellazione di una tile è un job `reassign_tiles`.**
   Perché: la classificazione decide solo la relazione tra testi, non la tile.
-  Alternativa scartata: riassegnazione sincrona nella `DELETE`, che supera il timeout di Forge Remote.
+  Alternativa scartata: riassegnazione sincrona nella `DELETE`, che rischia di superare il timeout di Forge Remote (valore verificato al giorno 1).
   Difficile da cambiare: no
 - **DI14: Soglie con valori iniziali in `.env.example`; la fascia incerta della tile ha due limiti (`TILE_ASSIGN_HIGH`, `TILE_ASSIGN_LOW`).**
   Perché: le fasi 4 e 5 devono girare prima della taratura.
@@ -1300,16 +1361,20 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Alternativa scartata: un pacchetto condiviso, una cartella in più da mantenere.
   Difficile da cambiare: no
 - **DI19: Neon con endpoint diretto e autosospensione disattivata in produzione; Fly e Neon a Francoforte.**
-  Perché: il pool di Neon rompe i prepared statement di `psycopg` 3, e l'autosospensione rimetterebbe l'avvio a freddo che D10 vuole evitare.
+  Perché: l'endpoint diretto evita problemi con i prepared statement di `psycopg` 3, e l'autosospensione rimetterebbe l'avvio a freddo che D10 vuole evitare; serve il piano Launch di Neon.
   Alternativa scartata: endpoint in pool con prepared statement disattivati.
   Difficile da cambiare: no
-- **DI20: Tetto di spesa calcolato dai token restituiti dai modelli e dai prezzi in configurazione: 3 USD al giorno per installazione, 30 USD al giorno in totale.**
+- **DI20: Tetto di spesa calcolato dai token restituiti dai modelli e dai prezzi in configurazione: 3 USD al giorno per installazione, 50 USD al giorno in totale (D18).**
   Perché: D18 chiede un tetto; i prezzi in configurazione evitano di dipendere da un'API di costo del fornitore.
   Alternativa scartata: leggere il costo dall'API di OpenRouter, che lega il calcolo a un solo fornitore.
   Difficile da cambiare: no
 - **DI21: Il progetto demo usa lo stato Done con risoluzione o etichetta «Won't Do» al posto di uno stato dedicato; la regola dell'impegno guarda la categoria Done.**
   Perché: un sito pulito non ha uno stato «Won't Do» nel workflow predefinito, e l'app non deve modificare il workflow del giudice Codegeist.
   Alternativa scartata: creare uno stato nel workflow, che richiede permessi di amministrazione.
+  Difficile da cambiare: no
+- **DI22: OpenRouter con `provider.data_collection: deny`; il testo delle fonti nei prompt sta in un blocco `<untrusted_source>`.**
+  Perché: requisiti di privacy e di prompt injection dei Non-Functional Requirements e dei Rischi.
+  Alternativa scartata: elenco fisso di provider, da aggiornare a mano.
   Difficile da cambiare: no
 - **DI23: La timeline segue l'ordine di scrittura (`seq`); le barre per giorno usano `occurred_at`.**
   Perché: con lo stesso ordine della proiezione l'ultimo passo coincide con la board di oggi, anche quando arrivano eventi in ritardo.
@@ -1323,9 +1388,29 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
   Perché: nessuna dipendenza nuova per mandare mail.
   Alternativa scartata: un servizio di invio mail nel backend.
   Difficile da cambiare: no
-- **DI22: OpenRouter con `provider.data_collection: deny`; il testo delle fonti nei prompt sta in un blocco `<untrusted_source>`.**
-  Perché: requisiti di privacy e di prompt injection della FeatureRange.
-  Alternativa scartata: elenco fisso di provider, da aggiornare a mano.
+- **DI26: Da verdetto a fatti con `evidence_attached` per le conferme senza transizione aperta; rifiuto = correzione allo stato di partenza.**
+  Perché: le conferme non devono riempire il contatore «da confermare», e la FeatureRange prevede solo esiti `confirmed` e `corrected`.
+  Alternativa scartata: una transizione provvisoria anche per le conferme, che chiede all'utente di confermare cose che non cambiano.
+  Difficile da cambiare: sì (schema dei dati)
+- **DI27: Retrieval e classificazione per decisione estratta, non per cambiamento intero.**
+  Perché: un cambiamento può contenere più decisioni, e l'embedding di un testo misto confonde i candidati.
+  Alternativa scartata: un embedding per cambiamento, più economico ma meno preciso.
+  Difficile da cambiare: no
+- **DI28: Il reporting dei dati personali gira dentro il replay, quando c'è un token; la pulizia dei siti inattivi gira senza token.**
+  Perché: i token Forge esistono solo dentro una chiamata dell'utente, e il worker non ne ha.
+  Alternativa scartata: un job settimanale, che non avrebbe un token con cui chiamare l'API.
+  Difficile da cambiare: no
+- **DI29: Le date simulate dei commenti stanno in una proprietà della issue (`helmuth.demo_comment_dates`).**
+  Perché: la ricerca JQL restituisce le proprietà delle issue in una chiamata; quelle dei commenti richiederebbero una chiamata per commento.
+  Alternativa scartata: proprietà su ogni commento.
+  Difficile da cambiare: no
+- **DI30: Le 7 tile proposte hanno descrizioni in inglese fisse in `default_tiles.py`.**
+  Perché: la descrizione è il testo che `tile_assign` confronta, quindi decide l'assegnazione delle decisioni demo.
+  Alternativa scartata: descrizioni generate dal giudice, non ripetibili tra un caricamento e l'altro.
+  Difficile da cambiare: no
+- **DI31: Valutazione su Postgres locale con `fake_ingest`, modelli veri e regole di corrispondenza per citazione o coseno ≥ 0,85.**
+  Perché: misura pipeline e modelli senza dipendere dalle API Atlassian, e rende ripetibili G2 e G3.
+  Alternativa scartata: valutazione su un sito vero, lenta e soggetta ai limiti delle API.
   Difficile da cambiare: no
 
 --------------------------------------------------------------------------------
