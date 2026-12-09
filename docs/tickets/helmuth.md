@@ -37,7 +37,7 @@ Registro:
 - MINORI: il JWKS si riscarica a ogni `kid` sconosciuto, senza un intervallo minimo; una risposta JWKS non JSON produce un 500 invece di `invalid_fit`.
 - Nota: durante la verifica un revisore ha eseguito per errore `git checkout 219f041` e poi è tornato su `feat/helmuth`; stato controllato, nessun file cambiato.
 
-- **Chiusura (2026-12-09):** sha finale 0214405. Review: correttezza e conformità, un giro di fix (176d915) più la correzione autorizzata dall'utente (885f10b); verifica delle modifiche successive alla review: correttezza OK, conformità OK dopo le decisioni dell'utente su D2 e D4. A1, A2 e A3 soddisfatti. Deviazioni: D1, D2, D4 accettate; D3 aperta (non riguarda T0, riguarda T13, T15, T17, T18). Il design doc va aggiornato con D1, D2, D3 e le voci «Da riportare nel design doc».
+- **Chiusura (2026-12-09):** sha finale 0214405. Review: correttezza e conformità, un giro di fix (176d915) più la correzione autorizzata dall'utente (885f10b); verifica delle modifiche successive alla review: correttezza OK, conformità OK dopo le decisioni dell'utente su D2 e D4. A1, A2 e A3 soddisfatti. Deviazioni: D1, D2, D4 accettate; D3 aperta (non riguarda T0, riguarda T13, T15, T17, T18). Design doc aggiornato il 2026-12-09 con D1, D2, gli esiti del giorno 1 e Q12 per D3 (aperta).
 - MINORI: JWKS riscaricato a ogni `kid` sconosciuto senza intervallo minimo; risposta JWKS non JSON che produce 500; `.gitignore` esclude `.github/` (se servirà la CI va rivisto).
 - Promemoria fuori dal codice: la pagina «Helmuth probe …» creata dalle prove è nello spazio personale Confluence dell'utente, da cancellare a mano.
 
@@ -100,7 +100,8 @@ Accettazione:
 - T1-A4 — Dato un sito che ha già una board, quando qualcuno prova a crearne un'altra o apre Helmuth da un altro progetto, allora la seconda board viene rifiutata e l'altro progetto mostra il rimando al progetto della board.
 - T1-A5 — Dati due siti diversi, quando ciascuno legge la propria board, allora nessuno dei due vede board, eventi o token dell'altro.
 Fuori scope: estrazione delle decisioni, modifica delle tile nel wizard, documenti di specifica suggeriti, progetto demo.
-Registro: —
+Registro:
+- **Prima di iniziare (richiesta dell'utente, 2026-12-09):** chiedere all'utente di cancellare la pagina Confluence «Helmuth probe …» rimasta nel suo spazio personale dalle prove di T0, e aspettare la conferma prima di avviare l'implementazione.
 
 ## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
 Tipo: fetta verticale
@@ -468,14 +469,14 @@ Registro: —
 Il design dice: container sempre acceso con `min_machines_running = 1` (D10, file 16), senza distinguere sviluppo e produzione.
 La realtà: il piano Free di Fly include 5 USD al mese; due macchine sempre accese li superano e, oltre la soglia, si paga tutto il mese. Il backend appena avviato occupa circa 134 MB.
 Proposta: `helmuth-dev` con 256 MB, `auto_stop_machines = "stop"`, `min_machines_running = 0` e 256 MB di swap; `helmuth-prod` con 512 MB sempre accesa, creata in T21. Limite: in sviluppo un job lungo si può interrompere se la macchina si spegne.
-Impatto: file 16 (`fly.toml`, un file per ambiente), T21. Decisione dell'utente del 2026-12-09: accettata. Il design doc va aggiornato.
+Impatto: file 16 (`fly.toml`, un file per ambiente), T21. Decisione dell'utente del 2026-12-09: accettata. Design doc aggiornato (D10, file 16).
 
 ### D2 · T0 · Disinstallazione con `preUninstall` invece del trigger   [accettata]
 Il design dice: trigger sull'evento di disinstallazione dell'app verso `/forge/uninstalled`; se l'evento non c'è, il modulo si toglie e vale la pulizia dei siti inattivi (file 3, file 35d, DI44).
 La realtà: l'evento di disinstallazione non esiste (documentazione Forge, FRGE-1246). Esiste il modulo `preUninstall`, che con un `endpoint` chiama il remote prima della disinstallazione, con FIT valido e `app.installation.id`; provato sul sito di sviluppo. Non blocca la disinstallazione: se il backend è giù in quel momento, i dati restano.
 Proposta: tenere `preUninstall` (già nel manifest) come via principale per cancellare i dati del sito in T19, con `PURGE_INACTIVE_ENABLED=false`; valutare in T19 se accendere comunque la pulizia dei siti inattivi come rete di sicurezza.
 Impatto: file 3, file 35 (`lifecycle.py`), file 35d, DI44, T19. T0 non ne dipende.
-Decisione dell'utente del 2026-12-09: accettata; `preUninstall` e `PURGE_INACTIVE_ENABLED=false`; in T19 si valuta se accendere anche la pulizia come rete di sicurezza. Il design doc va aggiornato.
+Decisione dell'utente del 2026-12-09: accettata; `preUninstall` e `PURGE_INACTIVE_ENABLED=false`; in T19 si valuta se accendere anche la pulizia come rete di sicurezza. Design doc aggiornato (D1, componenti, file 3, 35c, 35d, NFR, DI44).
 
 ### D4 · T0 · Due verifiche del giorno 1 rinviate ai ticket che le usano   [accettata]
 Il design dice: alla fase 1 si verificano anche la forma del payload delle action Rovo e la lettura dei commenti delle PR con il token del repository (fase 1, file 3, D15).
