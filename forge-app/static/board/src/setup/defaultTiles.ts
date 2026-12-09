@@ -1,0 +1,75 @@
+import type { TileSpec } from '../api/client';
+
+const NO_SOURCES = {
+  confluence_pages: [],
+  jira_epics: [],
+  jira_components: [],
+  jira_labels: [],
+  repo_paths: [],
+};
+
+export const DEFAULT_TILES: readonly TileSpec[] = [
+  {
+    title: 'Architecture',
+    description: 'System structure, components, services and how they communicate',
+    biome: 'montagna',
+    pawn_set: 'torri',
+    color: 'inchiostro',
+    q: 0,
+    r: 0,
+  },
+  {
+    title: 'API & contracts',
+    description: 'Public and internal APIs, endpoints, message formats, versioning',
+    biome: 'prateria',
+    pawn_set: 'edifici',
+    color: 'blu notte',
+    q: 1,
+    r: -1,
+  },
+  {
+    title: 'Data model',
+    description: 'Entities, schemas, storage engines, persistence and migrations',
+    biome: 'mare',
+    pawn_set: 'barche',
+    color: 'blu notte',
+    q: 1,
+    r: 0,
+  },
+  {
+    title: 'Non-functional',
+    description: 'Performance, security, availability, cost and observability targets',
+    biome: 'tundra',
+    pawn_set: 'cristalli',
+    color: 'viola',
+    q: 0,
+    r: 1,
+  },
+  {
+    title: 'Release & process',
+    description: 'Deployment, environments, CI/CD, branching and team process',
+    biome: 'palude',
+    pawn_set: 'alberi',
+    color: 'verde abete',
+    q: -1,
+    r: 1,
+  },
+  {
+    title: 'Functional scope',
+    description: 'Features in and out of scope, user journeys, business rules',
+    biome: 'foresta',
+    pawn_set: 'alberi',
+    color: 'verde abete',
+    q: -1,
+    r: 0,
+  },
+  {
+    title: 'Technology',
+    description: 'Languages, frameworks, libraries, external services and vendors',
+    biome: 'deserto',
+    pawn_set: 'edifici',
+    color: 'avorio',
+    q: 0,
+    r: -1,
+  },
+].map((tile) => ({ ...tile, sources: NO_SOURCES }));

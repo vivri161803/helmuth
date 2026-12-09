@@ -1,0 +1,92 @@
+from uuid import UUID, uuid4
+
+from sqlalchemy.exc import IntegrityError
+
+from helmuth import eventstore
+from helmuth.api.errors import ApiError
+from helmuth.crypto import encrypt_token
+from helmuth.db.engine import connect
+from helmuth.db.tables import boards, spec_documents
+from helmuth.domain.models import BoardCreated, Fact, RepositoryRef, Tile, TileCreated, TileSpec
+from helmuth.ingest.bitbucket import (
+    BitbucketUnavailable,
+    InvalidRepositoryUrl,
+    Repository,
+    RepositoryAccessDenied,
+    fetch_repository,
+)
+from helmuth.tenancy import RequestContext, find_board
+
+
+def _board_exists() -> ApiError:
+    return ApiError(409, "board_exists", "This site already has a Helmuth board")
+
+
+async def verify_repository(repository_url: str, token: str) -> Repository:
+    try:
+        return await fetch_repository(repository_url, token)
+    except InvalidRepositoryUrl as error:
+        raise ApiError(
+            422,
+            "validation_error",
+            "The repository URL must look like https://bitbucket.org/<workspace>/<repository>",
+            [{"loc": ["body", "repository_url"], "msg": "not a Bitbucket repository URL"}],
+        ) from error
+    except RepositoryAccessDenied as error:
+        raise ApiError(
+            400, "invalid_repo_token", "The token cannot read this repository"
+        ) from error
+    except BitbucketUnavailable as error:
+        raise ApiError(502, "upstream_error", "Bitbucket did not answer") from error
+
+
+async def create_board(
+    ctx: RequestContext,
+    jira_project_key: str,
+    repository_url: str,
+    token: str,
+    tile_specs: list[TileSpec],
+    documents: list[tuple[str, str]],
+) -> UUID:
+    async with connect(ctx.engine) as conn:
+        if await find_board(conn, ctx.tenant_id):
+            raise _board_exists()
+    repository = await verify_repository(repository_url, token)
+    encrypted = encrypt_token(token)
+    actor = ctx.invocation.account_id or "system"
+    facts: list[Fact] = [
+        BoardCreated(
+            jira_project_key=jira_project_key,
+            repository=RepositoryRef(workspace=repository.workspace, slug=repository.slug),
+        )
+    ]
+    facts.extend(TileCreated(tile=Tile(id=uuid4(), **spec.model_dump())) for spec in tile_specs)
+    try:
+        async with connect(ctx.engine) as conn:
+            board_id: UUID = (
+                await conn.execute(
+                    boards.insert()
+                    .values(
+                        tenant_id=ctx.tenant_id,
+                        jira_project_key=jira_project_key,
+                        status="draft",
+                        repo_workspace=repository.workspace,
+                        repo_slug=repository.slug,
+                        repo_token_encrypted=encrypted,
+                    )
+                    .returning(boards.c.id)
+                )
+            ).scalar_one()
+            await eventstore.append(conn, ctx.tenant_id, board_id, facts, actor)
+            for kind, ref in documents:
+                await conn.execute(
+                    spec_documents.insert().values(
+                        tenant_id=ctx.tenant_id, board_id=board_id, kind=kind, ref=ref
+                    )
+                )
+    except IntegrityError as error:
+        async with connect(ctx.engine) as conn:
+            if await find_board(conn, ctx.tenant_id):
+                raise _board_exists() from error
+        raise
+    return board_id

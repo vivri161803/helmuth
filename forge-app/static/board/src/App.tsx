@@ -1,35 +1,61 @@
-import { useEffect, useState } from 'react';
-import { ApiError, getHealth, type HealthResponse } from './api/client';
+import { useCallback, useEffect, useState } from 'react';
+import { view } from '@forge/bridge';
+import { ApiError, getBoard, type BoardResponse } from './api/client';
+import { HexBoard } from './board/HexBoard';
+import { SetupWizard } from './setup/SetupWizard';
 
-type HealthState =
+type PageState =
   | { kind: 'loading' }
-  | { kind: 'ok'; health: HealthResponse }
+  | { kind: 'ready'; projectKey: string; board: BoardResponse }
   | { kind: 'error'; message: string };
 
-export function App() {
-  const [state, setState] = useState<HealthState>({ kind: 'loading' });
+type ProjectContext = { extension?: { project?: { key?: string } } };
 
-  useEffect(() => {
-    let active = true;
-    getHealth()
-      .then((health) => {
-        if (active) setState({ kind: 'ok', health });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        const message = error instanceof ApiError ? `${error.status} ${error.error}` : String(error);
-        setState({ kind: 'error', message });
-      });
-    return () => {
-      active = false;
-    };
+async function loadPage(): Promise<{ projectKey: string; board: BoardResponse }> {
+  const context = (await view.getContext()) as ProjectContext;
+  const projectKey = context.extension?.project?.key;
+  if (!projectKey) throw new Error('Open Helmuth from a Jira project.');
+  return { projectKey, board: await getBoard(projectKey) };
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return 'Helmuth could not load the board.';
+}
+
+export function App() {
+  const [state, setState] = useState<PageState>({ kind: 'loading' });
+
+  const refresh = useCallback(() => {
+    loadPage()
+      .then((loaded) => setState({ kind: 'ready', ...loaded }))
+      .catch((error: unknown) => setState({ kind: 'error', message: describeError(error) }));
   }, []);
 
-  if (state.kind === 'loading') return <p>Helmuth: contacting the backend…</p>;
-  if (state.kind === 'error') return <p>Helmuth backend error: {state.message}</p>;
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  if (state.kind === 'loading') return <p>Loading Helmuth…</p>;
+  if (state.kind === 'error') return <p role="alert">{state.message}</p>;
+
+  const { board, projectKey } = state;
+  if (board.status === 'none') {
+    return <SetupWizard projectKey={projectKey} onBoardCreated={refresh} />;
+  }
+  if (board.status === 'other_project') {
+    return (
+      <p>
+        This site's Helmuth board lives in the Jira project {board.board_project_key}. Open
+        Helmuth from that project.
+      </p>
+    );
+  }
   return (
-    <p>
-      Helmuth backend: {state.health.status}, invocation token {state.health.fit}
-    </p>
+    <main>
+      <h1>Helmuth {board.status === 'draft' ? '(draft board)' : ''}</h1>
+      <HexBoard tiles={board.tiles ?? []} />
+    </main>
   );
 }

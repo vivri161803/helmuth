@@ -1,6 +1,202 @@
 {
   "components": {
     "schemas": {
+      "BoardResponse": {
+        "properties": {
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "board_project_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Project Key"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "none",
+              "other_project",
+              "draft",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tiles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Tile"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiles"
+          }
+        },
+        "required": [
+          "status",
+          "board_project_key",
+          "job"
+        ],
+        "title": "BoardResponse",
+        "type": "object"
+      },
+      "BoardSetupRequest": {
+        "properties": {
+          "jira_project_key": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Jira Project Key",
+            "type": "string"
+          },
+          "repository_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "spec_documents": {
+            "items": {
+              "$ref": "#/components/schemas/SpecDocumentRef"
+            },
+            "title": "Spec Documents",
+            "type": "array"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/TileSpec"
+            },
+            "maxItems": 19,
+            "minItems": 1,
+            "title": "Tiles",
+            "type": "array"
+          },
+          "token": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jira_project_key",
+          "repository_url",
+          "token",
+          "tiles"
+        ],
+        "title": "BoardSetupRequest",
+        "type": "object"
+      },
+      "BoardSetupResponse": {
+        "properties": {
+          "board_id": {
+            "format": "uuid",
+            "title": "Board Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_id"
+        ],
+        "title": "BoardSetupResponse",
+        "type": "object"
+      },
+      "BoardSummary": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_demo": {
+            "title": "Is Demo",
+            "type": "boolean"
+          },
+          "jira_project_key": {
+            "title": "Jira Project Key",
+            "type": "string"
+          },
+          "last_refresh_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refresh At"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepositorySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "time_zero": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zero"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "is_demo",
+          "jira_project_key",
+          "repository",
+          "time_zero",
+          "last_refresh_at"
+        ],
+        "title": "BoardSummary",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -35,6 +231,302 @@
           "fit"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "JobSummary": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "error"
+        ],
+        "title": "JobSummary",
+        "type": "object"
+      },
+      "RepositorySummary": {
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "workspace": {
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "slug"
+        ],
+        "title": "RepositorySummary",
+        "type": "object"
+      },
+      "RepositoryVerifyRequest": {
+        "properties": {
+          "repository_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_url",
+          "token"
+        ],
+        "title": "RepositoryVerifyRequest",
+        "type": "object"
+      },
+      "RepositoryVerifyResponse": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "workspace": {
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "slug",
+          "name"
+        ],
+        "title": "RepositoryVerifyResponse",
+        "type": "object"
+      },
+      "SpecDocumentRef": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "confluence",
+              "repo_file"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "title": "SpecDocumentRef",
+        "type": "object"
+      },
+      "Tile": {
+        "properties": {
+          "biome": {
+            "minLength": 1,
+            "title": "Biome",
+            "type": "string"
+          },
+          "color": {
+            "minLength": 1,
+            "title": "Color",
+            "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pawn_set": {
+            "minLength": 1,
+            "title": "Pawn Set",
+            "type": "string"
+          },
+          "q": {
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "Q",
+            "type": "integer"
+          },
+          "r": {
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "R",
+            "type": "integer"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/TileSources"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "biome",
+          "pawn_set",
+          "color",
+          "q",
+          "r",
+          "id"
+        ],
+        "title": "Tile",
+        "type": "object"
+      },
+      "TileSources": {
+        "properties": {
+          "confluence_pages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confluence Pages",
+            "type": "array"
+          },
+          "jira_components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Jira Components",
+            "type": "array"
+          },
+          "jira_epics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Jira Epics",
+            "type": "array"
+          },
+          "jira_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Jira Labels",
+            "type": "array"
+          },
+          "repo_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Repo Paths",
+            "type": "array"
+          }
+        },
+        "title": "TileSources",
+        "type": "object"
+      },
+      "TileSpec": {
+        "properties": {
+          "biome": {
+            "minLength": 1,
+            "title": "Biome",
+            "type": "string"
+          },
+          "color": {
+            "minLength": 1,
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "pawn_set": {
+            "minLength": 1,
+            "title": "Pawn Set",
+            "type": "string"
+          },
+          "q": {
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "Q",
+            "type": "integer"
+          },
+          "r": {
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "R",
+            "type": "integer"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/TileSources"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "biome",
+          "pawn_set",
+          "color",
+          "q",
+          "r"
+        ],
+        "title": "TileSpec",
         "type": "object"
       },
       "ValidationError": {
@@ -85,6 +577,270 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/board": {
+      "get": {
+        "operationId": "get_board_api_board_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectKey",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Projectkey",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Board"
+      }
+    },
+    "/api/setup/board": {
+      "post": {
+        "operationId": "create_board_api_setup_board_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Board"
+      }
+    },
+    "/api/setup/repository/verify": {
+      "post": {
+        "operationId": "verify_repository_api_setup_repository_verify_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryVerifyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Repository"
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",

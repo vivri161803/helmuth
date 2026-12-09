@@ -1,7 +1,16 @@
 import { invokeRemote } from '@forge/bridge';
 import type { components } from './schema';
 
-export type HealthResponse = components['schemas']['HealthResponse'];
+type Schemas = components['schemas'];
+
+export type HealthResponse = Schemas['HealthResponse'];
+export type BoardResponse = Schemas['BoardResponse'];
+export type Tile = Schemas['Tile'];
+export type TileSpec = Schemas['TileSpec'];
+export type RepositoryVerifyRequest = Schemas['RepositoryVerifyRequest'];
+export type RepositoryVerifyResponse = Schemas['RepositoryVerifyResponse'];
+export type BoardSetupRequest = Schemas['BoardSetupRequest'];
+export type BoardSetupResponse = Schemas['BoardSetupResponse'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -35,4 +44,16 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
 
 export function getHealth(): Promise<HealthResponse> {
   return request<HealthResponse>('GET', '/health');
+}
+
+export function getBoard(projectKey: string): Promise<BoardResponse> {
+  return request<BoardResponse>('GET', `/api/board?projectKey=${encodeURIComponent(projectKey)}`);
+}
+
+export function verifyRepository(body: RepositoryVerifyRequest): Promise<RepositoryVerifyResponse> {
+  return request<RepositoryVerifyResponse>('POST', '/api/setup/repository/verify', body);
+}
+
+export function createBoard(body: BoardSetupRequest): Promise<BoardSetupResponse> {
+  return request<BoardSetupResponse>('POST', '/api/setup/board', body);
 }

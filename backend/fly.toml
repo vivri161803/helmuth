@@ -6,6 +6,7 @@ swap_size_mb = 256
   dockerfile = "Dockerfile"
 
 [deploy]
+  release_command = "alembic upgrade head"
   strategy = "immediate"
 
 [http_service]

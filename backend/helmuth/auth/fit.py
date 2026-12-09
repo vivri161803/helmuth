@@ -22,6 +22,7 @@ class InvalidFit(Exception):
 class InvocationContext:
     installation_id: str
     cloud_id: str | None
+    site_url: str | None
     api_base_url: str
     app_ari: str
     app_uuid: str
@@ -113,6 +114,7 @@ async def verify_fit(
     return InvocationContext(
         installation_id=installation_id,
         cloud_id=context.get("cloudId"),
+        site_url=context.get("siteUrl"),
         api_base_url=api_base_url,
         app_ari=app_ari,
         app_uuid=app_uuid_from_ari(app_ari),

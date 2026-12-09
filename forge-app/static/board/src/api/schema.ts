@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Board */
+        get: operations["get_board_api_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Board */
+        post: operations["create_board_api_setup_board_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/repository/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Repository */
+        post: operations["verify_repository_api_setup_repository_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -25,6 +76,63 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BoardResponse */
+        BoardResponse: {
+            board?: components["schemas"]["BoardSummary"] | null;
+            /** Board Project Key */
+            board_project_key: string | null;
+            job: components["schemas"]["JobSummary"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "other_project" | "draft" | "active";
+            /** Tiles */
+            tiles?: components["schemas"]["Tile"][] | null;
+        };
+        /** BoardSetupRequest */
+        BoardSetupRequest: {
+            /** Jira Project Key */
+            jira_project_key: string;
+            /** Repository Url */
+            repository_url: string;
+            /** Spec Documents */
+            spec_documents?: components["schemas"]["SpecDocumentRef"][];
+            /** Tiles */
+            tiles: components["schemas"]["TileSpec"][];
+            /** Token */
+            token: string;
+        };
+        /** BoardSetupResponse */
+        BoardSetupResponse: {
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+        };
+        /** BoardSummary */
+        BoardSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Demo */
+            is_demo: boolean;
+            /** Jira Project Key */
+            jira_project_key: string;
+            /** Last Refresh At */
+            last_refresh_at: string | null;
+            repository: components["schemas"]["RepositorySummary"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active";
+            /** Time Zero */
+            time_zero: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -42,6 +150,109 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** JobSummary */
+        JobSummary: {
+            /** Error */
+            error: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /** Type */
+            type: string;
+        };
+        /** RepositorySummary */
+        RepositorySummary: {
+            /** Slug */
+            slug: string;
+            /** Workspace */
+            workspace: string;
+        };
+        /** RepositoryVerifyRequest */
+        RepositoryVerifyRequest: {
+            /** Repository Url */
+            repository_url: string;
+            /** Token */
+            token: string;
+        };
+        /** RepositoryVerifyResponse */
+        RepositoryVerifyResponse: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Workspace */
+            workspace: string;
+        };
+        /** SpecDocumentRef */
+        SpecDocumentRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "confluence" | "repo_file";
+            /** Ref */
+            ref: string;
+        };
+        /** Tile */
+        Tile: {
+            /** Biome */
+            biome: string;
+            /** Color */
+            color: string;
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pawn Set */
+            pawn_set: string;
+            /** Q */
+            q: number;
+            /** R */
+            r: number;
+            sources?: components["schemas"]["TileSources"];
+            /** Title */
+            title: string;
+        };
+        /** TileSources */
+        TileSources: {
+            /** Confluence Pages */
+            confluence_pages?: string[];
+            /** Jira Components */
+            jira_components?: string[];
+            /** Jira Epics */
+            jira_epics?: string[];
+            /** Jira Labels */
+            jira_labels?: string[];
+            /** Repo Paths */
+            repo_paths?: string[];
+        };
+        /** TileSpec */
+        TileSpec: {
+            /** Biome */
+            biome: string;
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /** Pawn Set */
+            pawn_set: string;
+            /** Q */
+            q: number;
+            /** R */
+            r: number;
+            sources?: components["schemas"]["TileSources"];
+            /** Title */
+            title: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -65,6 +276,115 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_board_api_board_get: {
+        parameters: {
+            query: {
+                projectKey: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_board_api_setup_board_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardSetupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_repository_api_setup_repository_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;
