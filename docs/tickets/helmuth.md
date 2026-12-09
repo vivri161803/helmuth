@@ -139,7 +139,7 @@ Registro:
 - MINORI: (1) la registrazione del job `build_baseline` dipende da un import in `main.py` tenuto vivo con `JOB_MODULES`: meglio una registrazione esplicita; (2) i `repo_file` cancellati dal repository restano in `spec_documents` e producono solo un avviso; (3) con `MODEL_CONCURRENCY` > 1 il tetto si può superare di poco, perché il controllo avviene prima di ogni chiamata; (4) il wizard ignora un errore all'avvio dell'estrazione dopo la creazione (per esempio il 429 del tetto): l'utente lo vede solo premendo «Extract decisions»; (5) `run.report` aggiorna `jobs` dopo ogni documento e ogni chunk, mentre il file 24 dice «al massimo ogni 30 secondi»; (6) un `repo_file` saltato perché manca il token del repository non lascia un avviso.
 - **Chiusura (2026-12-09):** sha finale 8473eef. A1–A4 soddisfatti.
 
-## T3 · Rivedere e confermare la baseline   [todo]
+## T3 · Rivedere e confermare la baseline   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 1; G2; Decisioni (D20); Piano, `POST /api/baseline/review`, file 12, file 35 (servizio `baseline.py`), DI2, DI42
 Dipende da: T2
@@ -152,7 +152,8 @@ Accettazione:
 - T3-A3 — Dato una board già attiva, quando qualcuno prova a rivedere di nuovo la baseline, allora l'operazione viene rifiutata.
 - T3-A4 — Dato la baseline confermata, quando si legge la board, allora la timeline ha un primo passo datato al tempo zero (la versione più recente dei documenti di specifica).
 Fuori scope: primo replay dopo la conferma (T7), aspetto grafico definitivo delle pedine (T4).
-Registro: —
+Registro:
+- base: 750b80b
 
 ## T4 · Board esagonale con pedine, stati e spostamento manuale   [todo]
 Tipo: fetta verticale
