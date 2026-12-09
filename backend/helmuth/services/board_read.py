@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from helmuth import eventstore
 from helmuth.db.engine import connect
-from helmuth.db.tables import decisions, jobs, tiles
+from helmuth.db.tables import decisions, jobs, realign_previews, tiles
 from helmuth.domain import projection
 from helmuth.models import budget
 from helmuth.services import drift
@@ -116,4 +116,22 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
 async def read_decision_history(ctx: RequestContext, decision_id: UUID) -> dict[str, Any]:
     async with connect(ctx.engine) as conn:
         history = await drift.get_decision_history(conn, ctx.tenant_id, decision_id)
-    return {**history, "pending": []}
+        previews = (
+            await conn.execute(
+                select(
+                    realign_previews.c.id,
+                    realign_previews.c.kind,
+                    realign_previews.c.body,
+                    realign_previews.c.suggested,
+                    realign_previews.c.status,
+                )
+                .where(
+                    realign_previews.c.tenant_id == ctx.tenant_id,
+                    realign_previews.c.decision_id == decision_id,
+                    realign_previews.c.status == "pending",
+                )
+                .order_by(realign_previews.c.created_at)
+            )
+        ).mappings()
+        pending = [dict(row) for row in previews]
+    return {**history, "pending": pending}
