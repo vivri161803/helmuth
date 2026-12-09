@@ -178,6 +178,9 @@ Accettazione:
 Fuori scope: conferma e correzione delle transizioni (T8), riallineamento (T12, T13), timeline (T14).
 Registro:
 - base: 88fb8cc
+- test congelati: 529fe32 — backend/tests/integration/baseline/test_move.py, backend/tests/unit/test_layout_slots.py, forge-app/static/board/src/board/HexBoard.test.tsx, forge-app/static/board/src/board/Pawn.test.tsx, forge-app/static/board/src/board/boardFixture.ts, forge-app/static/board/src/panel/PawnPanel.test.tsx. Attributi della UI fissati dai test: pedina `data-testid=pawn` con `data-state`, `data-accent`, `data-provisional`, `data-ruin`, `data-tile-id`, `data-slot`; rovina d'origine `data-testid=ruin`; tile `.hex-tile` con `data-tile-id` e `data-slot-count`; panchina `data-testid=bench` («Other»); pannello `role=dialog` con combobox «Move».
+- agy: tentativo 1 avviato
+- agy: conversation 8b45b929-5017-4f05-aff7-1e49349c0986, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D6.
 
 ## T5 · Scenario del progetto demo   [todo]
 Tipo: fetta verticale
@@ -527,4 +530,11 @@ La realtà: (1) la fixture `pg` di `backend/tests/integration/conftest.py` svuot
 Proposta: due correzioni di una riga nei test, senza cambiare cosa verificano: (1) eseguire il `TRUNCATE` con `engine.begin()` e `execute`, senza leggere righe; (2) in `calls()` confrontare il percorso senza la query string (`c.path.split('?')[0] === path`). Provate: con entrambe passano tutti i test.
 Impatto: solo T1 (file di test congelati al commit 4e99f34).
 Decisione dell'utente del 2026-12-09: accettata, correggere i due test come proposto.
+
+### D6 · T4 · Un test congelato del layout si contraddice   [accettata]
+Il design dice: la griglia della tile ha 5 slot e passa a 10, 15… (file 22); T4-A4: «più di 5 pedine → 10 slot».
+La realtà: in `backend/tests/unit/test_layout_slots.py` (congelato in 529fe32) `slot_capacity([0..4]) == 5` ma `slot_capacity(list(range(10))) == 15`: con 5 pedine la griglia resta a 5, con 10 pedine dovrebbe passare a 15. Nessuna regola soddisfa entrambe; gli altri test (anche `HexBoard.test.tsx`) seguono la regola «5 fino a 5 pedine, 10 fino a 10, poi 15».
+Proposta: correggere quella riga in `slot_capacity(list(range(11))) == 15` (11 pedine → 15 slot) e aggiungere `slot_capacity(list(range(10))) == 10`.
+Impatto: solo T4.
+Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.
 

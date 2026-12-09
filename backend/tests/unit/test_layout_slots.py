@@ -7,7 +7,8 @@ def test_T4_A4_cinque_slot_poi_dieci_poi_quindici():
     assert slot_capacity([]) == 5
     assert slot_capacity([0, 1, 2, 3, 4]) == 5
     assert slot_capacity([0, 1, 2, 3, 4, 5]) == 10
-    assert slot_capacity(list(range(10))) == 15
+    assert slot_capacity(list(range(10))) == 10
+    assert slot_capacity(list(range(11))) == 15
 
 
 def test_T4_A4_la_sesta_pedina_prende_lo_slot_5_e_le_prime_cinque_non_cambiano():
