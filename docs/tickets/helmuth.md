@@ -2,7 +2,7 @@
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe)
 Criteri approvati: sì (2026-12-09)
-Comando test: <lo compila implement>
+Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
 Stati: `todo` · `in-corso` · `attesa-umano` · `fatto` · `bloccato`
@@ -11,7 +11,7 @@ Riferimenti: «Piano, file N» rimanda al file N di «Target Files to Create/Mod
 
 ---
 
-## T0 · Fondamenta del progetto e verifiche del giorno 1   [attesa-umano]
+## T0 · Fondamenta del progetto e verifiche del giorno 1   [fatto]
 Tipo: setup
 Fonte: Decisioni (D10, D14, D15, D25); Piano, introduzione, file 2–5, 16, 18; Piano, fase 1
 Dipende da: —
@@ -37,7 +37,11 @@ Registro:
 - MINORI: il JWKS si riscarica a ogni `kid` sconosciuto, senza un intervallo minimo; una risposta JWKS non JSON produce un 500 invece di `invalid_fit`.
 - Nota: durante la verifica un revisore ha eseguito per errore `git checkout 219f041` e poi è tornato su `feat/helmuth`; stato controllato, nessun file cambiato.
 
-**In attesa dell'utente:**
+- **Chiusura (2026-12-09):** sha finale 0214405. Review: correttezza e conformità, un giro di fix (176d915) più la correzione autorizzata dall'utente (885f10b); verifica delle modifiche successive alla review: correttezza OK, conformità OK dopo le decisioni dell'utente su D2 e D4. A1, A2 e A3 soddisfatti. Deviazioni: D1, D2, D4 accettate; D3 aperta (non riguarda T0, riguarda T13, T15, T17, T18). Il design doc va aggiornato con D1, D2, D3 e le voci «Da riportare nel design doc».
+- MINORI: JWKS riscaricato a ogni `kid` sconosciuto senza intervallo minimo; risposta JWKS non JSON che produce 500; `.gitignore` esclude `.github/` (se servirà la CI va rivisto).
+- Promemoria fuori dal codice: la pagina «Helmuth probe …» creata dalle prove è nello spazio personale Confluence dell'utente, da cancellare a mano.
+
+**Storico, risolto:**
 1. ~~*Errore sul comando `pytest` completo.*~~ Risolto su decisione dell'utente (2026-12-09): `backend/tests/integration/__init__.py`, commit 885f10b. Il revisore di conformità, in modalità verifica, conferma che `pytest`, `pytest --cov` (91%), `tests/unit` e `tests/integration` escono con 0 e che i test congelati sono intatti.
 - Neon (2026-12-09): progetto `restless-smoke-92370268` collegato con `neon init --no-config` da `backend/` (niente `neon.ts`: il backend è Python). Regione aws-eu-central-1, Postgres 18, pgvector disponibile, connessione provata dal backend. Un solo branch, `production`. `backend/.env.local` (scritto da Neon) e `backend/.env` (con `DATABASE_URL` sull'endpoint diretto, schema `postgresql+psycopg`, DI19) sono esclusi da git. Plugin Neon installato in Claude Code (scope utente).
 - Forge (2026-12-09): login fatto dall'utente; Developer Space `codegeist_hackathon` creato dall'utente; `forge register Helmuth` riuscito (termini accettati su autorizzazione dell'utente), id `ari:cloud:ecosystem::app/5c0757b0-719c-4ec6-a5cb-ce59e4f7b53b`, ambienti development, staging e production. Q11: il nome è libero. `FORGE_APP_ID` in `backend/.env`. `forge lint` pulito dopo aver aggiunto `storage.inScopeEUD: true` al remote: il lint lo richiede quando `operations` contiene `storage`; vale `true` perché il backend salva contenuti di Jira e Confluence e id di account (nessuna data residency, coerente con i Non-Goals su «Runs on Atlassian»). Il design non nomina il campo: da aggiungere al file 3.
