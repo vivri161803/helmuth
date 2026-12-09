@@ -236,6 +236,11 @@ Accettazione:
 Fuori scope: primo replay (T7), sito di sviluppo con repository vero (T20).
 Registro:
 - base: 504d9d0
+- test congelati: 69cf3f4 — backend/tests/integration/demo/__init__.py, backend/tests/integration/demo/conftest.py (Jira e Confluence finti), backend/tests/integration/demo/test_load_demo.py, forge-app/static/board/src/setup/DemoSetup.test.tsx.
+- review: correttezza DA SISTEMARE (IMPORTANTE: per «done» si prendeva la prima transizione di categoria Done, che poteva essere «Won't Do»); conformità DA SISTEMARE (IMPORTANTE: transizioni lette senza `expand=transitions.fields`, quindi la risoluzione «Won't Do» non si trovava mai; IMPORTANTE: formato di `helmuth.demo_version_dates` diverso dal design, deviazione D9 accettata dall'utente, design doc aggiornato).
+- Giro di fix (1df6397): transizione verso lo stato «Done» per nome, mai verso uno stato «Won't Do»; `expand=transitions.fields`.
+- esecutore: claude — commit 0fa3bab. Backend 129 passati, frontend 41; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
+- Scelte locali: (1) archi `person_*` degli autori non scritti: lo scenario non ha autori e l'account dell'app non è noto al backend; (2) URL del link remoto `<site_url>/wiki/pages/viewpage.action?pageId=<id>`; (3) testo delle pagine convertito in formato storage (titoli `#` → `<h1>`…, paragrafi → `<p>`); (4) `dependency_diff` solo per file di dipendenze o di configurazione, con il commit più recente della PR; (5) per la board demo `build_baseline` prende il README dallo scenario e la data della pagina di spec dalla proprietà `helmuth.demo_date`, così `time_zero` è la data simulata (D17); (6) `JobProgress` spostato in `src/jobs/` e usato sia per l'estrazione sia per il caricamento demo; (7) un permesso mancante diverso da `CREATE_ISSUES` finisce tra gli avvisi invece di fermare il job.
 
 ## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [todo]
 Tipo: fetta verticale
@@ -577,3 +582,9 @@ Proposta: sostituire con `dt.UTC`; il comportamento non cambia.
 Impatto: solo T5.
 Decisione dell'utente del 2026-12-09: accettata.
 
+### D9 · T6 · Formato di `helmuth.demo_version_dates`   [accettata]
+Il design dice: la proprietà è una «mappa numero di versione → data» (file 26, Confluence).
+La realtà: il test congelato di T6 (`test_load_demo.py`) e il codice la scrivono come elenco di date nell'ordine delle versioni; l'informazione è la stessa.
+Proposta: tenere l'elenco e aggiornare il design doc.
+Impatto: T9 (download delle versioni Confluence nel replay).
+Decisione dell'utente del 2026-12-09: accettata; design doc aggiornato (file 26).
