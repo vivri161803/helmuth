@@ -292,6 +292,9 @@ Accettazione:
 Fuori scope: riallineamento (T12, T13), riassegnazione dopo la cancellazione di una tile (T16).
 Registro:
 - base: dbaf6a4
+- test congelati: ef070dc — backend/tests/integration/replay/test_transitions.py, forge-app/static/board/src/panel/PawnReview.test.tsx. Scelte fissate dai test: solo le correzioni salvano esempi etichettati (`relation`, più `tile` se cambia la tile), la conferma no; `GET /api/transitions/pending` risponde `items[]`; il 409 `stale_seq` porta in `detail` lo stesso oggetto di `/pending`.
+- agy: tentativo 1 avviato
+- agy: conversation c46286ea-3ce4-44ba-946e-3a2dc1a846b8, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D10.
 
 ## T9 · Confluence e Bitbucket nel replay   [todo]
 Tipo: fetta verticale
@@ -608,3 +611,10 @@ La realtà: il test congelato di T6 (`test_load_demo.py`) e il codice la scrivon
 Proposta: tenere l'elenco e aggiornare il design doc.
 Impatto: T9 (download delle versioni Confluence nel replay).
 Decisione dell'utente del 2026-12-09: accettata; design doc aggiornato (file 26).
+
+### D10 · T8 · Due errori nel test congelato delle transizioni   [accettata]
+Il design dice: nella correzione `tile_id` nullo vuol dire «Altro» (riga `transition_reviewed`); la conferma di `superseded` dà alla pedina `new_statement` (D19).
+La realtà: in `backend/tests/integration/replay/test_transitions.py` (congelato in ef070dc) (1) l'helper `_correct` invia di default `tile_id: None` a una pedina che sta in «Data model», quindi ogni correzione sposta la pedina in «Altro», ma `test_T8_A2_la_correzione_salva_un_esempio_etichettato_di_tipo_relation` pretende nessun esempio `tile`; (2) `test_T8_A3_dopo_aver_riletto_la_transizione_la_conferma_riesce` dopo la conferma della sostituzione cerca la pedina con `stack.postgres()`, che filtra per il testo vecchio.
+Proposta: (1) in `_correct` usare come predefinito la tile attuale della pedina (`stack.postgres()["tile_id"]`), come fa la UI che precompila il form; (2) in quel test leggere la decisione da `stack.board()["decisions"]` e verificare anche che il testo sia diventato «MongoDB is the primary database».
+Impatto: solo T8.
+Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.

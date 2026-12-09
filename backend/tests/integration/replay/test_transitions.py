@@ -48,7 +48,7 @@ def _correct(stack: Stack, item: dict[str, Any], **fields: Any) -> Any:
         "expected_seq": item["last_seq"],
         "state": item["to_state"],
         "statement": POSTGRES_STATEMENT,
-        "tile_id": None,
+        "tile_id": stack.postgres()["tile_id"],
         **fields,
     }
     return _review(stack, item["transition_id"], body)
@@ -258,8 +258,10 @@ def test_T8_A3_dopo_aver_riletto_la_transizione_la_conferma_riesce(stack, pg):
     response = _confirm(stack, fresh)
 
     assert response.status_code == 200, response.text
-    assert stack.postgres()["state"] == "superseded"
-    assert stack.postgres()["open_transition_id"] is None
+    decisions = stack.board()["decisions"]
+    assert [d["statement"] for d in decisions] == ["MongoDB is the primary database"]
+    assert decisions[0]["state"] == "superseded"
+    assert decisions[0]["open_transition_id"] is None
     assert len(_events(pg, "transition_reviewed")) == 1
     assert item["last_seq"] < fresh["last_seq"]
 
