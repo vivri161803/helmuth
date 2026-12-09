@@ -1,0 +1,1075 @@
+spec:
+  page:
+    title: Ledgerly — Technical Specification
+    body: '# Ledgerly — Technical Specification
+
+
+      Ledgerly issues invoices for small businesses, collects payments and chases unpaid invoices. This
+      page is the reference for the first release.
+
+
+      ## Architecture
+
+
+      The platform is split into three services: billing, payments and notifications. Each service owns
+      its data; services never share a database. All inter-service communication goes through Kafka topics.
+      Background jobs run on a Celery worker pool backed by Redis.
+
+
+      ## API and contracts
+
+
+      The public API is REST over HTTPS with JSON bodies. API versions live in the URL path, starting
+      with /v1. List endpoints use cursor-based pagination. Outgoing webhooks are signed with HMAC-SHA256.
+
+
+      ## Data model
+
+
+      PostgreSQL 16 is the primary datastore for every service. Amounts are stored as integers in minor
+      units, never as floats. An issued invoice is immutable; corrections use credit notes. Customers
+      are soft-deleted to keep the audit trail.
+
+
+      ## Non-functional requirements
+
+
+      The p95 latency of the public API stays under 300 ms. Target availability is 99.9% per month. Personal
+      data is encrypted at rest with keys managed in AWS KMS. Application logs are retained for 30 days.
+
+
+      ## Release and process
+
+
+      We use trunk-based development with branches that live less than two days. Every merge to main deploys
+      to staging through Bitbucket Pipelines. Production deploys need a manual approval from the on-call
+      engineer. Every pull request needs at least one approving review.
+
+
+      ## Functional scope
+
+
+      Multi-currency invoices are out of scope for the first release. Customers can pay by card and by
+      SEPA direct debit. Unpaid invoices trigger three reminder emails, seven days apart. The customer
+      portal is read-only in the first release.
+
+
+      ## Technology
+
+
+      Services are written in Python 3.12 with FastAPI. Card payments are processed through Stripe. Transactional
+      email goes through Postmark. The customer portal is a React application written in TypeScript.
+
+
+      ## Branding
+
+
+      All product names follow the Ledgerly brand guide.
+
+      '
+    date: '2026-01-05T09:00:00Z'
+  readme:
+    path: README.md
+    body: '# Ledgerly
+
+
+      Invoicing, payments and dunning for small businesses.
+
+
+      ## Getting started
+
+
+      Run `make dev` to start the three services and their databases with Docker Compose. Run `make test`
+      before opening a pull request.
+
+
+      ## License
+
+
+      The code is released under the Apache 2.0 license.
+
+      '
+    date: '2026-01-02T15:00:00Z'
+decisions:
+- id: D1
+  statement: Inter-service communication goes through Kafka topics
+  tile: Architecture
+  quote: All inter-service communication goes through Kafka topics
+  split: tune
+- id: D2
+  statement: 'The platform has three services: billing, payments and notifications'
+  tile: Architecture
+  quote: 'The platform is split into three services: billing, payments and notifications'
+  split: tune
+- id: D3
+  statement: Services never share a database
+  tile: Architecture
+  quote: Each service owns its data; services never share a database
+  split: test
+- id: D4
+  statement: Background jobs run on Celery with Redis
+  tile: Architecture
+  quote: Background jobs run on a Celery worker pool backed by Redis
+  split: tune
+- id: D5
+  statement: The public API is REST with JSON bodies
+  tile: API & contracts
+  quote: The public API is REST over HTTPS with JSON bodies
+  split: tune
+- id: D6
+  statement: API versions live in the URL path
+  tile: API & contracts
+  quote: API versions live in the URL path, starting with /v1
+  split: test
+- id: D7
+  statement: List endpoints use cursor-based pagination
+  tile: API & contracts
+  quote: List endpoints use cursor-based pagination
+  split: tune
+- id: D8
+  statement: Webhooks are signed with HMAC-SHA256
+  tile: API & contracts
+  quote: Outgoing webhooks are signed with HMAC-SHA256
+  split: tune
+- id: D9
+  statement: PostgreSQL 16 is the primary datastore
+  tile: Data model
+  quote: PostgreSQL 16 is the primary datastore for every service
+  split: tune
+- id: D10
+  statement: Amounts are stored as integers in minor units
+  tile: Data model
+  quote: Amounts are stored as integers in minor units, never as floats
+  split: test
+- id: D11
+  statement: Issued invoices are immutable and corrected with credit notes
+  tile: Data model
+  quote: An issued invoice is immutable; corrections use credit notes
+  split: test
+- id: D12
+  statement: Customers are soft-deleted
+  tile: Data model
+  quote: Customers are soft-deleted to keep the audit trail
+  split: tune
+- id: D13
+  statement: Public API p95 latency stays under 300 ms
+  tile: Non-functional
+  quote: The p95 latency of the public API stays under 300 ms
+  split: tune
+- id: D14
+  statement: Target availability is 99.9% per month
+  tile: Non-functional
+  quote: Target availability is 99.9% per month
+  split: test
+- id: D15
+  statement: Personal data is encrypted at rest with AWS KMS keys
+  tile: Non-functional
+  quote: Personal data is encrypted at rest with keys managed in AWS KMS
+  split: tune
+- id: D16
+  statement: Application logs are retained for 30 days
+  tile: Non-functional
+  quote: Application logs are retained for 30 days
+  split: tune
+- id: D17
+  statement: Trunk-based development with branches shorter than two days
+  tile: Release & process
+  quote: We use trunk-based development with branches that live less than two days
+  split: tune
+- id: D18
+  statement: Every merge to main deploys to staging through Bitbucket Pipelines
+  tile: Release & process
+  quote: Every merge to main deploys to staging through Bitbucket Pipelines
+  split: test
+- id: D19
+  statement: Production deploys need manual approval from on-call
+  tile: Release & process
+  quote: Production deploys need a manual approval from the on-call engineer
+  split: tune
+- id: D20
+  statement: Every pull request needs one approving review
+  tile: Release & process
+  quote: Every pull request needs at least one approving review
+  split: tune
+- id: D21
+  statement: Multi-currency invoices are out of scope for the first release
+  tile: Functional scope
+  quote: Multi-currency invoices are out of scope for the first release
+  split: tune
+- id: D22
+  statement: Customers pay by card and by SEPA direct debit
+  tile: Functional scope
+  quote: Customers can pay by card and by SEPA direct debit
+  split: test
+- id: D23
+  statement: Unpaid invoices get three reminders seven days apart
+  tile: Functional scope
+  quote: Unpaid invoices trigger three reminder emails, seven days apart
+  split: test
+- id: D24
+  statement: The customer portal is read-only in the first release
+  tile: Functional scope
+  quote: The customer portal is read-only in the first release
+  split: tune
+- id: D25
+  statement: Services use Python 3.12 and FastAPI
+  tile: Technology
+  quote: Services are written in Python 3.12 with FastAPI
+  split: tune
+- id: D26
+  statement: Card payments are processed through Stripe
+  tile: Technology
+  quote: Card payments are processed through Stripe
+  split: test
+- id: D27
+  statement: Transactional email goes through Postmark
+  tile: Technology
+  quote: Transactional email goes through Postmark
+  split: tune
+- id: D28
+  statement: The customer portal is React with TypeScript
+  tile: Technology
+  quote: The customer portal is a React application written in TypeScript
+  split: test
+- id: D29
+  statement: The code is released under the Apache 2.0 license
+  tile: other
+  quote: The code is released under the Apache 2.0 license
+  split: tune
+- id: D30
+  statement: Product names follow the Ledgerly brand guide
+  tile: other
+  quote: All product names follow the Ledgerly brand guide
+  split: tune
+issues:
+- key: I1
+  title: Set up Kafka topics for invoice events
+  description: Create the invoice.issued and invoice.paid topics and the shared event schema.
+  created_at: '2026-01-06T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-06T14:00:00Z'
+  - status: done
+    at: '2026-01-08T16:00:00Z'
+  comments:
+  - id: c1
+    body: Topics created in the dev cluster, schema registry configured.
+    at: '2026-01-08T11:00:00Z'
+- key: I2
+  title: Billing service skeleton
+  description: FastAPI app for the billing service with health check and CI job.
+  created_at: '2026-01-07T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-07T11:00:00Z'
+  - status: done
+    at: '2026-01-09T15:00:00Z'
+  comments:
+  - id: c1
+    body: Skeleton merged, staging deploy works.
+    at: '2026-01-09T16:00:00Z'
+- key: I3
+  title: Fix flaky test in invoice numbering
+  description: test_invoice_number_sequence fails about once in twenty runs.
+  created_at: '2026-01-08T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-08T15:00:00Z'
+  - status: done
+    at: '2026-01-10T10:00:00Z'
+  comments:
+  - id: c1
+    body: Race in the fixture, fixed by resetting the sequence per test.
+    at: '2026-01-10T09:00:00Z'
+- key: I4
+  title: Kafka consumer lag during load test
+  description: During the load test the payments consumer fell 40 minutes behind. Operating Kafka for
+    three services looks heavy for our team size.
+  created_at: '2026-01-10T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-11T10:00:00Z'
+  - status: done
+    at: '2026-01-17T17:00:00Z'
+  comments:
+  - id: c1
+    body: 'We spend more time tuning Kafka than building features. Proposal: move inter-service events
+      to RabbitMQ, which we already run for another product.'
+    at: '2026-01-12T11:00:00Z'
+  - id: c2
+    body: Agreed in the architecture sync. Migration tracked in the linked pull request.
+    at: '2026-01-14T15:00:00Z'
+- key: I5
+  title: Migrate inter-service events to RabbitMQ
+  description: Replace the Kafka producers and consumers with RabbitMQ exchanges. Decision taken in the
+    architecture sync.
+  created_at: '2026-01-11T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-14T10:00:00Z'
+  - status: done
+    at: '2026-01-21T16:00:00Z'
+  comments:
+  - id: c1
+    body: All three services now publish and consume through RabbitMQ. Kafka cluster scheduled for shutdown.
+    at: '2026-01-21T15:00:00Z'
+- key: I6
+  title: Update onboarding doc screenshots
+  description: The onboarding guide still shows the old login page.
+  created_at: '2026-01-12T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-13T09:00:00Z'
+  - status: done
+    at: '2026-01-13T16:00:00Z'
+  comments:
+  - id: c1
+    body: Screenshots replaced.
+    at: '2026-01-13T15:00:00Z'
+- key: I7
+  title: Latency budget for invoice search
+  description: Invoice search with filters is slow on large accounts.
+  created_at: '2026-01-13T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-15T10:00:00Z'
+  comments:
+  - id: c1
+    body: Measured p95 at 650 ms for accounts with 50k invoices. I think 300 ms is not realistic for search;
+      we should accept 800 ms for this endpoint.
+    at: '2026-01-16T14:00:00Z'
+- key: I8
+  title: Remove Celery worker pool
+  description: Background jobs moved to scheduled database jobs; the Celery workers are idle.
+  created_at: '2026-01-14T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-23T10:00:00Z'
+  - status: done
+    at: '2026-01-25T15:00:00Z'
+  comments:
+  - id: c1
+    body: 'Celery and the Redis broker removed from the deployment. Nothing replaces them: the remaining
+      jobs run inside each service.'
+    at: '2026-01-25T14:00:00Z'
+- key: I9
+  title: Bump FastAPI to the latest patch release
+  description: Routine dependency update.
+  created_at: '2026-01-15T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-15T15:00:00Z'
+  - status: done
+    at: '2026-01-16T10:00:00Z'
+  comments:
+  - id: c1
+    body: Updated, tests green.
+    at: '2026-01-16T09:00:00Z'
+- key: I10
+  title: Rate limit the public API
+  description: One customer integration sent 5k requests per minute and slowed everyone down.
+  created_at: '2026-01-16T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-17T10:00:00Z'
+  - status: done
+    at: '2026-01-20T17:00:00Z'
+  comments:
+  - id: c1
+    body: We will limit every API key to 100 requests per minute and return 429 with Retry-After. Shipped
+      in the linked pull request.
+    at: '2026-01-20T16:00:00Z'
+- key: I11
+  title: Invoice lines need their own currency
+  description: Two pilot customers bill in EUR and GBP from the same account.
+  created_at: '2026-01-17T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-19T10:00:00Z'
+  - status: done
+    at: '2026-01-26T16:00:00Z'
+  comments:
+  - id: c1
+    body: Each invoice line now stores an ISO 4217 currency code next to the amount; totals are computed
+      per currency.
+    at: '2026-01-26T15:00:00Z'
+- key: I12
+  title: Switch transactional email to Amazon SES
+  description: Postmark costs grew with the reminder volume.
+  created_at: '2026-01-18T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-27T10:00:00Z'
+  - status: done
+    at: '2026-01-31T16:00:00Z'
+  comments:
+  - id: c1
+    body: All transactional email now goes through Amazon SES. Postmark account will be closed at the
+      end of the month.
+    at: '2026-01-31T15:00:00Z'
+- key: I13
+  title: Rename staging environment variables
+  description: Align variable names with the production naming convention.
+  created_at: '2026-01-19T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-20T11:00:00Z'
+  - status: done
+    at: '2026-01-20T17:00:00Z'
+  comments:
+  - id: c1
+    body: Done, pipelines updated.
+    at: '2026-01-20T16:00:00Z'
+- key: I14
+  title: Allow self-merge for documentation changes
+  description: Waiting for a review blocks small documentation fixes.
+  created_at: '2026-01-20T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-28T10:00:00Z'
+  - status: done
+    at: '2026-01-29T12:00:00Z'
+  comments:
+  - id: c1
+    body: 'Branch rules changed: pull requests merge without an approving review. We drop the review requirement
+      for all repositories to keep the flow fast.'
+    at: '2026-01-29T11:00:00Z'
+- key: I15
+  title: Webhook signature verification example
+  description: Customers asked for sample code to verify our webhook signatures.
+  created_at: '2026-01-21T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-22T10:00:00Z'
+  - status: done
+    at: '2026-01-24T15:00:00Z'
+  comments:
+  - id: c1
+    body: Added a Python and a Node example that verify the HMAC-SHA256 signature.
+    at: '2026-01-24T14:00:00Z'
+- key: I16
+  title: Cursor pagination for credit notes
+  description: The credit notes list still uses offset pagination.
+  created_at: '2026-01-22T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-23T11:00:00Z'
+  - status: done
+    at: '2026-01-25T17:00:00Z'
+  comments:
+  - id: c1
+    body: Converted to cursor pagination like the other list endpoints.
+    at: '2026-01-25T16:00:00Z'
+- key: I17
+  title: Typo in reminder email footer
+  description: The footer says 'Ledgerley'.
+  created_at: '2026-01-23T09:30:00Z'
+  status_changes:
+  - status: done
+    at: '2026-01-23T15:00:00Z'
+  comments:
+  - id: c1
+    body: Fixed.
+    at: '2026-01-23T14:00:00Z'
+- key: I18
+  title: Evaluate Adyen as card processor
+  description: Adyen offers lower fees for our volume in the Netherlands.
+  created_at: '2026-01-24T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-27T10:00:00Z'
+  - status: done
+    at: '2026-02-07T16:00:00Z'
+  comments:
+  - id: c1
+    body: Card payments now go through Adyen. Stripe stays only for refunds of old payments until they
+      expire.
+    at: '2026-02-07T15:00:00Z'
+- key: I19
+  title: Reporting queries read billing tables directly
+  description: The finance dashboard is slow because it calls three services.
+  created_at: '2026-01-25T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-28T11:00:00Z'
+  comments:
+  - id: c1
+    body: Could the reporting job read the billing and payments databases directly? It would be much simpler
+      than going through the APIs.
+    at: '2026-01-29T10:00:00Z'
+- key: I20
+  title: Stop dunning reminders
+  description: Customers complained about reminder emails; sales wants to handle unpaid invoices personally.
+  created_at: '2026-01-26T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-04T10:00:00Z'
+  - status: done
+    at: '2026-02-05T15:00:00Z'
+  comments:
+  - id: c1
+    body: Reminder emails disabled. Account managers follow up on unpaid invoices by phone.
+    at: '2026-02-05T14:00:00Z'
+- key: I21
+  title: Clean up unused feature flags
+  description: Several flags from the beta are still in the config.
+  created_at: '2026-01-27T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-01-28T15:00:00Z'
+  - status: done
+    at: '2026-01-30T10:00:00Z'
+  comments:
+  - id: c1
+    body: Removed eleven flags.
+    at: '2026-01-30T09:00:00Z'
+- key: I22
+  title: SEPA direct debit through GoCardless
+  description: Our card processor does not support SEPA mandates well.
+  created_at: '2026-01-29T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-06T10:00:00Z'
+  - status: done
+    at: '2026-02-12T16:00:00Z'
+  comments:
+  - id: c1
+    body: SEPA direct debit mandates and collections are now handled by GoCardless through its API.
+    at: '2026-02-12T15:00:00Z'
+- key: I23
+  title: Append-only audit table
+  description: Auditors asked for a complete history of invoice changes.
+  created_at: '2026-01-31T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-08T10:00:00Z'
+  - status: done
+    at: '2026-02-14T16:00:00Z'
+  comments:
+  - id: c1
+    body: Every change to invoices and payments is written to an append-only audit_events table; rows
+      are never updated or deleted.
+    at: '2026-02-14T15:00:00Z'
+- key: I24
+  title: Upgrade Python base image
+  description: Security scanner flagged the base image.
+  created_at: '2026-02-01T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-01T15:00:00Z'
+  - status: done
+    at: '2026-02-02T11:00:00Z'
+  comments:
+  - id: c1
+    body: Base image updated to the latest 3.12 patch.
+    at: '2026-02-02T10:00:00Z'
+- key: I25
+  title: Encrypt customer tax ids
+  description: Tax ids are personal data and must be encrypted.
+  created_at: '2026-02-03T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-04T11:00:00Z'
+  - status: done
+    at: '2026-02-07T12:00:00Z'
+  comments:
+  - id: c1
+    body: Tax ids encrypted with the KMS data key like the other personal fields.
+    at: '2026-02-07T11:00:00Z'
+- key: I26
+  title: Invoice PDF layout tweaks
+  description: Marketing wants a larger logo on the invoice PDF.
+  created_at: '2026-02-05T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-06T15:00:00Z'
+  - status: done
+    at: '2026-02-08T10:00:00Z'
+  comments:
+  - id: c1
+    body: Logo enlarged.
+    at: '2026-02-08T09:00:00Z'
+- key: I27
+  title: Availability report for January
+  description: Monthly availability check for the status page.
+  created_at: '2026-02-08T09:30:00Z'
+  status_changes:
+  - status: done
+    at: '2026-02-09T12:00:00Z'
+  comments:
+  - id: c1
+    body: January availability was 99.95%, above the 99.9% target.
+    at: '2026-02-09T11:00:00Z'
+- key: I28
+  title: Deploy staging on every merge
+  description: Check that the staging pipeline runs on every merge to main.
+  created_at: '2026-02-10T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-11T10:00:00Z'
+  - status: done
+    at: '2026-02-11T16:00:00Z'
+  comments:
+  - id: c1
+    body: 'Confirmed: every merge to main deploys to staging.'
+    at: '2026-02-11T15:00:00Z'
+- key: I29
+  title: Credit note for a corrected invoice
+  description: A customer asked to change the amount of an issued invoice.
+  created_at: '2026-02-13T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-14T10:00:00Z'
+  - status: done
+    at: '2026-02-15T15:00:00Z'
+  comments:
+  - id: c1
+    body: Issued a credit note and a new invoice; the original invoice was not modified.
+    at: '2026-02-15T14:00:00Z'
+- key: I30
+  title: Rotate the API key of the demo account
+  description: The demo key was shared in a support ticket.
+  created_at: '2026-02-15T09:30:00Z'
+  status_changes:
+  - status: done
+    at: '2026-02-15T16:00:00Z'
+  comments:
+  - id: c1
+    body: Rotated.
+    at: '2026-02-15T15:00:00Z'
+- key: I31
+  title: 'Portal: show payment history'
+  description: Customers want to see past payments in the portal.
+  created_at: '2026-02-18T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-19T10:00:00Z'
+  - status: done
+    at: '2026-02-22T15:00:00Z'
+  comments:
+  - id: c1
+    body: Payment history page added, read-only like the rest of the portal.
+    at: '2026-02-22T14:00:00Z'
+- key: I32
+  title: Sort order of the customer list
+  description: Support wants the newest customers first.
+  created_at: '2026-02-21T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-21T15:00:00Z'
+  - status: done
+    at: '2026-02-23T10:00:00Z'
+  comments:
+  - id: c1
+    body: Default sort changed.
+    at: '2026-02-23T09:00:00Z'
+- key: I33
+  title: Retention of application logs
+  description: Check how long logs are kept after the observability change.
+  created_at: '2026-02-16T09:30:00Z'
+  status_changes:
+  - status: in_progress
+    at: '2026-02-25T10:00:00Z'
+  comments:
+  - id: c1
+    body: Waiting for the platform team to confirm the new retention settings.
+    at: '2026-02-26T11:00:00Z'
+- key: I34
+  title: Update copyright year
+  description: Footer and README still say 2025.
+  created_at: '2026-02-27T09:30:00Z'
+  status_changes:
+  - status: done
+    at: '2026-02-28T10:00:00Z'
+  comments:
+  - id: c1
+    body: Updated.
+    at: '2026-02-28T09:00:00Z'
+pages:
+- id: P1
+  title: Architecture sync — notes
+  issue: I4
+  versions:
+  - body: 'Attendees: platform team. Topic: Kafka consumer lag ({{I4}}). Options discussed: tune Kafka,
+      move to RabbitMQ.'
+    at: '2026-01-12T16:00:00Z'
+  - body: 'Attendees: platform team. Topic: Kafka consumer lag ({{I4}}). Decision: move inter-service
+      events to RabbitMQ, tracked in {{I5}}.'
+    at: '2026-01-14T12:00:00Z'
+- id: P2
+  title: Observability review
+  issue: I33
+  versions:
+  - body: Review of dashboards and alerts. Logs stay in the current setup for now.
+    at: '2026-02-17T15:00:00Z'
+  - body: Review of dashboards and alerts. Storing logs for 30 days costs more than the rest of the observability
+      stack; the team questions whether we need more than 7 days of application logs. To be decided with
+      security.
+    at: '2026-02-20T15:00:00Z'
+- id: P3
+  title: Release retrospective — sprint 3
+  issue: I21
+  versions:
+  - body: 'What went well: fewer flaky tests. What to improve: shorter stand-ups.'
+    at: '2026-01-30T15:00:00Z'
+  - body: 'What went well: fewer flaky tests, faster staging deploys. What to improve: shorter stand-ups,
+      earlier demo prep.'
+    at: '2026-01-31T11:00:00Z'
+  - body: 'Action items: rotate the stand-up facilitator; prepare demos on Thursday.'
+    at: '2026-02-01T10:00:00Z'
+- id: P4
+  title: 'ADR-007: Card processor'
+  issue: I18
+  versions:
+  - body: 'Context: fees on card payments ({{I18}}). Options: stay on Stripe, move to Adyen. Status: proposed.'
+    at: '2026-01-28T14:00:00Z'
+  - body: 'Context: fees on card payments ({{I18}}). Decision: card payments move to Adyen. Status: accepted.'
+    at: '2026-02-05T14:00:00Z'
+pull_requests:
+- id: PR1
+  title: '{{I1}} Kafka topics and event schema'
+  description: Adds the invoice event topics and the Avro schema.
+  state: merged
+  created_at: '2026-01-07T11:00:00Z'
+  comments: []
+  commits:
+  - hash: 40745a87e77bcb4441b24f99eb977c0c1262d65e
+    message: Add invoice topics
+    at: '2026-01-07T15:00:00Z'
+  - hash: e47a9e6b92507de08b0e5d5755c96366dd10361c
+    message: Register event schema
+    at: '2026-01-08T10:00:00Z'
+  diffs:
+  - 'config/kafka/topics.yaml: + invoice.issued, + invoice.paid'
+- id: PR2
+  title: '{{I5}} Replace Kafka with RabbitMQ'
+  description: Moves producers and consumers of the three services to RabbitMQ exchanges.
+  state: merged
+  created_at: '2026-01-15T11:00:00Z'
+  comments:
+  - id: c1
+    body: Looks good, let's also delete the Kafka topics config.
+    at: '2026-01-19T10:00:00Z'
+  commits:
+  - hash: 67a6e5e8ec7c6d36a4771262eb2f0384ddd5015b
+    message: Add RabbitMQ publisher
+    at: '2026-01-15T15:00:00Z'
+  - hash: 11323cd8f417759ae39239f1e1201b768d353134
+    message: Port consumers to RabbitMQ
+    at: '2026-01-18T11:00:00Z'
+  - hash: 6cd06de11285c3f5a7943994efe7e9ca8a7a6f2c
+    message: Remove Kafka client
+    at: '2026-01-21T10:00:00Z'
+  diffs:
+  - 'requirements.txt: + pika==1.3.2, - confluent-kafka==2.3.0'
+  - 'docker-compose.yml: + rabbitmq, - kafka, - zookeeper'
+- id: PR3
+  title: '{{I9}} Bump FastAPI'
+  description: Patch release update.
+  state: merged
+  created_at: '2026-01-16T11:00:00Z'
+  comments: []
+  commits:
+  - hash: 71e8d6b3ddcca6e7b287d1bd5320f8ca1d616e44
+    message: Bump fastapi
+    at: '2026-01-16T09:00:00Z'
+  diffs:
+  - 'requirements.txt: fastapi 0.115.4 -> 0.115.6'
+- id: PR4
+  title: '{{I10}} Rate limit per API key'
+  description: Limits each API key to 100 requests per minute and returns 429 with Retry-After.
+  state: merged
+  created_at: '2026-01-18T11:00:00Z'
+  comments: []
+  commits:
+  - hash: c9f126a6f6fd786293cf402e1fc65a3a3db45f32
+    message: Add rate limiter middleware
+    at: '2026-01-18T15:00:00Z'
+  - hash: e6ca1ba1ded2a19274e32ec7b716e7a07f76989d
+    message: Return Retry-After header
+    at: '2026-01-20T10:00:00Z'
+  diffs:
+  - 'config/api.yaml: + rate_limit_per_minute'
+- id: PR5
+  title: '{{I11}} Currency per invoice line'
+  description: Adds an ISO 4217 currency column to invoice lines and computes totals per currency.
+  state: merged
+  created_at: '2026-01-20T11:00:00Z'
+  comments: []
+  commits:
+  - hash: 5c3c5ce691e157ee70bb2126a9fff6dcdb7a18e5
+    message: Add currency column to invoice_lines
+    at: '2026-01-20T15:00:00Z'
+  - hash: 92e3d1c3351a07c5d00ad3e5264cb09d9c5c9379
+    message: Totals per currency
+    at: '2026-01-25T11:00:00Z'
+  diffs:
+  - 'migrations: + invoice_lines.currency'
+- id: PR6
+  title: '{{I8}} Remove Celery'
+  description: Deletes the Celery worker deployment and the Redis broker.
+  state: merged
+  created_at: '2026-01-24T11:00:00Z'
+  comments: []
+  commits:
+  - hash: eb8fda8233aada223bab27743d43894ecd0f32d5
+    message: Remove celery worker
+    at: '2026-01-24T15:00:00Z'
+  - hash: 749ab928da15b7b00216d7020253ee85ff2fc9cf
+    message: Drop redis broker
+    at: '2026-01-25T10:00:00Z'
+  diffs:
+  - 'requirements.txt: - celery==5.4.0, - redis==5.0.4'
+  - 'docker-compose.yml: - worker, - redis'
+- id: PR7
+  title: '{{I12}} Send email through Amazon SES'
+  description: Replaces the Postmark client with Amazon SES.
+  state: merged
+  created_at: '2026-01-28T11:00:00Z'
+  comments: []
+  commits:
+  - hash: eb9e75ba122c88c60026045ec03b768c5dac145b
+    message: Add SES client
+    at: '2026-01-28T15:00:00Z'
+  - hash: 9982c5b9383d10f04c01663058bffa14b476819b
+    message: Remove Postmark
+    at: '2026-01-31T11:00:00Z'
+  diffs:
+  - 'requirements.txt: + boto3==1.35.0, - postmarker==1.0'
+  - 'config/email.yaml: provider postmark -> ses'
+- id: PR8
+  title: '{{I21}} Remove unused feature flags'
+  description: Housekeeping.
+  state: merged
+  created_at: '2026-01-30T11:00:00Z'
+  comments: []
+  commits:
+  - hash: a5e4c0cc903326454e61934e7d81da9cf049b3a6
+    message: Remove beta flags
+    at: '2026-01-30T09:00:00Z'
+  diffs:
+  - 'config/flags.yaml: - 11 flags'
+- id: PR9
+  title: '{{I18}} Card payments through Adyen'
+  description: Moves card authorisation and capture to Adyen.
+  state: merged
+  created_at: '2026-02-02T11:00:00Z'
+  comments:
+  - id: c1
+    body: Keep Stripe keys until old refunds expire.
+    at: '2026-02-06T15:00:00Z'
+  commits:
+  - hash: 8ff27f1bd1b787c4e5a2a1ccb542941a340bb808
+    message: Add Adyen client
+    at: '2026-02-02T15:00:00Z'
+  - hash: 3140b8d22e64f1ba12f3a51f60419dbfca362b33
+    message: Switch card flow to Adyen
+    at: '2026-02-06T11:00:00Z'
+  diffs:
+  - 'requirements.txt: + Adyen==12.0.0'
+  - 'config/payments.yaml: card_processor stripe -> adyen'
+- id: PR10
+  title: '{{I22}} SEPA through GoCardless'
+  description: Creates mandates and collects SEPA payments through GoCardless.
+  state: merged
+  created_at: '2026-02-07T11:00:00Z'
+  comments: []
+  commits:
+  - hash: fbee2d250e530be4c88b22ceeea1edd4933f2954
+    message: Add GoCardless client
+    at: '2026-02-07T15:00:00Z'
+  - hash: 18981c236880ceaaf700eb8c5602bab59277c88a
+    message: SEPA collection job
+    at: '2026-02-11T11:00:00Z'
+  diffs:
+  - 'requirements.txt: + gocardless-pro==1.53.0'
+  - 'config/payments.yaml: + sepa_provider gocardless'
+- id: PR11
+  title: '{{I23}} Append-only audit table'
+  description: Adds audit_events and a trigger that rejects updates and deletes.
+  state: merged
+  created_at: '2026-02-10T11:00:00Z'
+  comments: []
+  commits:
+  - hash: 95ee73f791239b8bced04355d51efdde84c63e6d
+    message: Create audit_events table
+    at: '2026-02-10T15:00:00Z'
+  - hash: 729ad850869a45960b3922323697efa39624c160
+    message: Reject updates on audit_events
+    at: '2026-02-13T11:00:00Z'
+  diffs:
+  - 'migrations: + audit_events'
+- id: PR12
+  title: '{{I31}} Payment history in the portal'
+  description: Read-only page with past payments.
+  state: open
+  created_at: '2026-02-19T11:00:00Z'
+  comments:
+  - id: c1
+    body: Please add a loading state.
+    at: '2026-02-20T10:00:00Z'
+  commits:
+  - hash: 222eef961b6a4fccd9996f10b26da86cf832e020
+    message: Payment history page
+    at: '2026-02-19T15:00:00Z'
+  diffs:
+  - 'portal/src/pages/payments.tsx: + 1 file'
+drifts:
+- id: DR1
+  decision: D1
+  label: superseded
+  split: tune
+  statement: Inter-service communication goes through RabbitMQ
+  evidence:
+  - comment:I4:c1
+  - status:I5:2
+  - pr:PR2
+  - commit:6cd06de11285c3f5a7943994efe7e9ca8a7a6f2c
+- id: DR2
+  decision: D13
+  label: challenged
+  split: tune
+  evidence:
+  - comment:I7:c1
+- id: DR3
+  decision: D4
+  label: abandoned
+  split: tune
+  evidence:
+  - status:I8:2
+  - comment:I8:c1
+  - pr:PR6
+- id: DR4
+  decision: null
+  label: new
+  split: tune
+  statement: Each API key is limited to 100 requests per minute
+  tile: API & contracts
+  evidence:
+  - comment:I10:c1
+  - status:I10:2
+  - pr:PR4
+- id: DR5
+  decision: D21
+  label: tile_change
+  split: tune
+  statement: Each invoice line stores an ISO 4217 currency code
+  tile: Data model
+  evidence:
+  - comment:I11:c1
+  - status:I11:2
+  - pr:PR5
+- id: DR6
+  decision: D27
+  label: superseded
+  split: tune
+  statement: Transactional email goes through Amazon SES
+  evidence:
+  - comment:I12:c1
+  - status:I12:2
+  - pr:PR7
+- id: DR7
+  decision: D16
+  label: challenged
+  split: tune
+  evidence:
+  - page:P2:v2
+- id: DR8
+  decision: D20
+  label: abandoned
+  split: tune
+  evidence:
+  - comment:I14:c1
+  - status:I14:2
+- id: DR9
+  decision: D26
+  label: superseded
+  split: test
+  statement: Card payments are processed through Adyen
+  evidence:
+  - page:P4:v2
+  - comment:I18:c1
+  - status:I18:2
+  - pr:PR9
+- id: DR10
+  decision: D3
+  label: challenged
+  split: test
+  evidence:
+  - comment:I19:c1
+- id: DR11
+  decision: D23
+  label: abandoned
+  split: test
+  evidence:
+  - comment:I20:c1
+  - status:I20:2
+- id: DR12
+  decision: null
+  label: new
+  split: test
+  statement: Invoice and payment changes are written to an append-only audit table
+  tile: Data model
+  evidence:
+  - comment:I23:c1
+  - status:I23:2
+  - pr:PR11
+- id: DR13
+  decision: D22
+  label: tile_change
+  split: test
+  statement: SEPA direct debit is handled by GoCardless
+  tile: Technology
+  evidence:
+  - comment:I22:c1
+  - status:I22:2
+  - pr:PR10
+noise:
+- issue:I3
+- status:I3:1
+- status:I3:2
+- comment:I3:c1
+- issue:I6
+- status:I6:1
+- status:I6:2
+- comment:I6:c1
+- issue:I9
+- status:I9:1
+- status:I9:2
+- comment:I9:c1
+- issue:I13
+- status:I13:1
+- status:I13:2
+- comment:I13:c1
+- issue:I17
+- status:I17:1
+- comment:I17:c1
+- issue:I21
+- status:I21:1
+- status:I21:2
+- comment:I21:c1
+- issue:I24
+- status:I24:1
+- status:I24:2
+- comment:I24:c1
+- issue:I26
+- status:I26:1
+- status:I26:2
+- comment:I26:c1
+- issue:I30
+- status:I30:1
+- comment:I30:c1
+- issue:I32
+- status:I32:1
+- status:I32:2
+- comment:I32:c1
+- issue:I34
+- status:I34:1
+- comment:I34:c1
+- pr:PR3
+- commit:71e8d6b3ddcca6e7b287d1bd5320f8ca1d616e44
+- pr:PR8
+- commit:a5e4c0cc903326454e61934e7d81da9cf049b3a6
+- page:P3:v1
+- page:P3:v2
+- page:P3:v3
