@@ -324,6 +324,8 @@ Fuori scope: Teamwork Graph (T20).
 Registro:
 - base: 14509ce
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/`) mentre Antigravity implementava T8, su decisione dell'utente («solo test in anticipo»).
+- test congelati: 7b6d46e — backend/tests/integration/sources/__init__.py, conftest.py (Confluence e Bitbucket finti), test_confluence.py, test_bitbucket.py, test_demo_replay.py. 25 rossi per funzionalità mancante, 3 verdi che controllano un «non fare nulla» (pagina di specifica e pagina fuori perimetro non lette).
+- Dal 2026-12-10 l'utente è assente fino al mattino e ha chiesto di applicare l'opzione consigliata a ogni scelta e di presentare le decisioni al rientro.
 
 ## T10 · Decisioni nuove e primo contatto   [todo]
 Tipo: fetta verticale
