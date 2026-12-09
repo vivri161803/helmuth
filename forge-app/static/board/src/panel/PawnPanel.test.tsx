@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bridgeMock, install, invokeRemote, makeDecision, moveCalls } from '../board/boardFixture';
+import { install, invokeRemote, makeDecision, moveCalls } from '../board/boardFixture';
 
 vi.mock('@forge/bridge', async () => (await import('../board/boardFixture')).bridgeMock());
 
