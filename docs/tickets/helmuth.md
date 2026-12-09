@@ -163,7 +163,7 @@ Registro:
 - MINORI: (1) se `boards.time_zero` è nullo (conferma senza estrazione o senza documenti datati) la conferma usa l'ora corrente invece di rifiutare: per D20 andrebbe un 409 `invalid_state`; (2) `POST /api/baseline/review` non rifiuta la conferma mentre un `build_baseline` è in coda o in corso (la UI nasconde il pulsante, l'API no); (3) `layout.slot_capacity` non è ancora usata (servirà in T4); (4) `decisions[]` di `GET /api/board` non porta `created_at`, `tenant_id`, `board_id` (il design dice «le colonne tranne `embedding`»); (5) i test della revisione stanno in `BaselineConfirm.test.tsx` invece che in `BaselineReview.test.tsx` (file 15), perché quest'ultimo era già congelato da T2; (6) «Accept» su una bozza già spostata non cambia nulla (lo spostamento vale già come accettazione).
 - **Chiusura (2026-12-09):** sha finale d5df67b. A1–A4 soddisfatti.
 
-## T4 · Board esagonale con pedine, stati e spostamento manuale   [todo]
+## T4 · Board esagonale con pedine, stati e spostamento manuale   [in-corso]
 Tipo: fetta verticale
 Fonte: G5; CUJ 8 (spostamento); Riferimento di dominio, «Board e UX»; Decisioni (D19); Piano, file 9, 10, 13 (parte di lettura), 15 (`Pawn`, `HexBoard`), 22 (`layout`), `POST /api/decisions/{id}/move`, `GET /api/decisions/{id}/history`; DI17
 Dipende da: T3
@@ -176,7 +176,8 @@ Accettazione:
 - T4-A3 — Dato una pedina, quando l'utente la trascina in un'altra tile (o la sposta da tastiera), allora la pedina resta nella nuova tile anche ricaricando la pagina, senza lasciare rovine, e lo spostamento compare nella sua cronologia.
 - T4-A4 — Dato una tile con più di 5 pedine, quando la board la disegna, allora la griglia della tile passa a 10 slot e lo slot di ogni pedina già presente non cambia.
 Fuori scope: conferma e correzione delle transizioni (T8), riallineamento (T12, T13), timeline (T14).
-Registro: —
+Registro:
+- base: 88fb8cc
 
 ## T5 · Scenario del progetto demo   [todo]
 Tipo: fetta verticale
