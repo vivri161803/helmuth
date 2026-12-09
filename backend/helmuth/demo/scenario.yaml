@@ -340,7 +340,7 @@ issues:
     at: '2026-01-16T14:00:00Z'
 - key: I8
   title: Remove Celery worker pool
-  description: Background jobs moved to scheduled database jobs; the Celery workers are idle.
+  description: The Celery workers are idle; nothing needs a job queue anymore.
   created_at: '2026-01-14T09:30:00Z'
   status_changes:
   - status: in_progress
@@ -494,12 +494,12 @@ issues:
     at: '2026-01-28T11:00:00Z'
   comments:
   - id: c1
-    body: Could the reporting job read the billing and payments databases directly? It would be much simpler
-      than going through the APIs.
+    body: 'Proposal: the reporting job should read the billing and payments databases directly; it is
+      much simpler than going through the APIs.'
     at: '2026-01-29T10:00:00Z'
 - key: I20
   title: Stop dunning reminders
-  description: Customers complained about reminder emails; sales wants to handle unpaid invoices personally.
+  description: Customers complained about reminder emails.
   created_at: '2026-01-26T09:30:00Z'
   status_changes:
   - status: in_progress
@@ -508,7 +508,7 @@ issues:
     at: '2026-02-05T15:00:00Z'
   comments:
   - id: c1
-    body: Reminder emails disabled. Account managers follow up on unpaid invoices by phone.
+    body: Reminder emails disabled. Ledgerly no longer chases unpaid invoices.
     at: '2026-02-05T14:00:00Z'
 - key: I21
   title: Clean up unused feature flags
@@ -524,18 +524,20 @@ issues:
     body: Removed eleven flags.
     at: '2026-01-30T09:00:00Z'
 - key: I22
-  title: SEPA direct debit through GoCardless
-  description: Our card processor does not support SEPA mandates well.
-  created_at: '2026-01-29T09:30:00Z'
+  title: Allow editing issued invoices for 24 hours
+  description: Customers often spot a typo right after issuing an invoice, and credit notes for small
+    fixes confuse them.
+  created_at: '2026-02-16T09:30:00Z'
   status_changes:
   - status: in_progress
-    at: '2026-02-06T10:00:00Z'
+    at: '2026-02-17T10:00:00Z'
   - status: done
-    at: '2026-02-12T16:00:00Z'
+    at: '2026-02-22T16:00:00Z'
   comments:
   - id: c1
-    body: SEPA direct debit mandates and collections are now handled by GoCardless through its API.
-    at: '2026-02-12T15:00:00Z'
+    body: Issued invoices can now be edited during the first 24 hours after issue; after that, corrections
+      still use credit notes.
+    at: '2026-02-22T15:00:00Z'
 - key: I23
   title: Append-only audit table
   description: Auditors asked for a complete history of invoice changes.
@@ -674,6 +676,18 @@ issues:
   - id: c1
     body: Waiting for the platform team to confirm the new retention settings.
     at: '2026-02-26T11:00:00Z'
+- key: I35
+  title: Migrate invoices to MongoDB
+  description: 'Proposal from the integrations team: store invoices in MongoDB to handle flexible line
+    items.'
+  created_at: '2026-02-02T09:30:00Z'
+  status_changes:
+  - status: wont_do
+    at: '2026-02-04T15:00:00Z'
+  comments:
+  - id: c1
+    body: 'Closed as Won''t Do: invoices stay in PostgreSQL; a JSONB column covers flexible line items.'
+    at: '2026-02-04T14:00:00Z'
 - key: I34
   title: Update copyright year
   description: Footer and README still say 2025.
@@ -702,9 +716,8 @@ pages:
   versions:
   - body: Review of dashboards and alerts. Logs stay in the current setup for now.
     at: '2026-02-17T15:00:00Z'
-  - body: Review of dashboards and alerts. Storing logs for 30 days costs more than the rest of the observability
-      stack; the team questions whether we need more than 7 days of application logs. To be decided with
-      security.
+  - body: 'Review of dashboards and alerts. Decision, agreed with security: application logs are retained
+      for 7 days from now on. The 30-day retention is dropped to cut storage costs.'
     at: '2026-02-20T15:00:00Z'
 - id: P3
   title: Release retrospective — sprint 3
@@ -869,21 +882,20 @@ pull_requests:
   - 'requirements.txt: + Adyen==12.0.0'
   - 'config/payments.yaml: card_processor stripe -> adyen'
 - id: PR10
-  title: '{{I22}} SEPA through GoCardless'
-  description: Creates mandates and collects SEPA payments through GoCardless.
+  title: '{{I22}} Edit window for issued invoices'
+  description: Lets users edit an issued invoice during the first 24 hours.
   state: merged
-  created_at: '2026-02-07T11:00:00Z'
+  created_at: '2026-02-18T11:00:00Z'
   comments: []
   commits:
-  - hash: fbee2d250e530be4c88b22ceeea1edd4933f2954
-    message: Add GoCardless client
-    at: '2026-02-07T15:00:00Z'
-  - hash: 18981c236880ceaaf700eb8c5602bab59277c88a
-    message: SEPA collection job
-    at: '2026-02-11T11:00:00Z'
+  - hash: e4278eda81985c99eaf9eb3cbbe06f5fc47210d6
+    message: Add edit window check
+    at: '2026-02-18T15:00:00Z'
+  - hash: 70524614f01dd9e04b4f75168648157248cc0b0c
+    message: Allow edits within 24 hours
+    at: '2026-02-21T11:00:00Z'
   diffs:
-  - 'requirements.txt: + gocardless-pro==1.53.0'
-  - 'config/payments.yaml: + sepa_provider gocardless'
+  - 'config/billing.yaml: + invoice_edit_window_hours: 24'
 - id: PR11
   title: '{{I23}} Append-only audit table'
   description: Adds audit_events and a trigger that rejects updates and deletes.
@@ -922,8 +934,12 @@ drifts:
   statement: Inter-service communication goes through RabbitMQ
   evidence:
   - comment:I4:c1
+  - comment:I4:c2
+  - page:P1:v2
+  - issue:I5
   - status:I5:2
   - pr:PR2
+  - pr_comment:PR2:c1
   - commit:6cd06de11285c3f5a7943994efe7e9ca8a7a6f2c
 - id: DR2
   decision: D13
@@ -970,8 +986,9 @@ drifts:
   - pr:PR7
 - id: DR7
   decision: D16
-  label: challenged
+  label: superseded
   split: tune
+  statement: Application logs are retained for 7 days
   evidence:
   - page:P2:v2
 - id: DR8
@@ -1015,11 +1032,11 @@ drifts:
   - status:I23:2
   - pr:PR11
 - id: DR13
-  decision: D22
+  decision: D11
   label: tile_change
   split: test
-  statement: SEPA direct debit is handled by GoCardless
-  tile: Technology
+  statement: Issued invoices can be edited during the first 24 hours after issue
+  tile: Functional scope
   evidence:
   - comment:I22:c1
   - status:I22:2
