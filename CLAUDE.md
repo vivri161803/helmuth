@@ -21,6 +21,7 @@ File di lavoro (in `.egm/`, escluso da git, cancellabili in qualsiasi momento):
 
 Regole:
 - Non creare altri file markdown fuori da queste posizioni. Report, note e file temporanei vanno in `.egm/`.
+- Eccezione: `README.md` nella radice del repository è un file di prodotto (istruzioni di installazione e sviluppo richieste dal regolamento Codegeist) e si può creare e aggiornare.
 - Un branch per feature: `feat/<slug>`, usato da `egm-fastreview` e da `implement`.
 - Le decisioni prese in review finiscono nel design doc; le deviazioni emerse in implementazione nel file dei ticket.
 
