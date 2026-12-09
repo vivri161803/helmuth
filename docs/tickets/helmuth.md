@@ -277,7 +277,7 @@ Registro:
 - MINORI: (1) `_new_tile` chiama embedding e giudice dentro la transazione che tiene il lock sulla board: da spostare prima del lock (utile con T8); (2) `_transition_history` e `_snapshots` rileggono tutta la storia della board: da filtrare per decisione o transizione; (3) l'impegno usa l'istantanea più recente della issue (scelta locale 5); (4) il messaggio del banner per `budget_exceeded` dice che il replay riprende domani da solo, ma serve premere di nuovo «Refresh»; (5) il revisore di conformità chiede un test UI per `restart_during_download`, che però esiste già (`it.each` in `PendingBanner.test.tsx`).
 - **Chiusura (2026-12-09):** sha finale a1160c5. A1–A5 soddisfatti.
 
-## T8 · Confermare o correggere una transizione   [todo]
+## T8 · Confermare o correggere una transizione   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 3; G4; Riferimento di dominio, «Human in the loop»; Decisioni (D12); Piano, `POST /api/transitions/{id}/review`, `GET /api/transitions/pending`, file 13, 33 (`confirm_transition`), DI24, DI35
 Dipende da: T4, T7
@@ -290,7 +290,8 @@ Accettazione:
 - T8-A3 — Dato un pannello aperto su una transizione, quando nel frattempo un aggiornamento le ha aggiunto prove, allora la conferma viene rifiutata e il pannello mostra la versione nuova da guardare di nuovo.
 - T8-A4 — Dato una decisione con una transizione più recente, quando l'utente prova a rivedere quella vecchia, allora l'operazione viene rifiutata.
 Fuori scope: riallineamento (T12, T13), riassegnazione dopo la cancellazione di una tile (T16).
-Registro: —
+Registro:
+- base: dbaf6a4
 
 ## T9 · Confluence e Bitbucket nel replay   [todo]
 Tipo: fetta verticale
