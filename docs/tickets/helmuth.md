@@ -1,0 +1,406 @@
+# Ticket — Helmuth
+
+Design doc: docs/designs/helmuth.md (commit e0c7ffe)
+Criteri approvati: sì (2026-12-09)
+Comando test: <lo compila implement>
+Branch: feat/helmuth
+
+Stati: `todo` · `in-corso` · `attesa-umano` · `fatto` · `bloccato`
+
+Riferimenti: «Piano, file N» rimanda al file N di «Target Files to Create/Modify» nel design doc; «Piano, fase N» all'«Ordine di costruzione».
+
+---
+
+## T0 · Fondamenta del progetto e verifiche del giorno 1   [todo]
+Tipo: setup
+Fonte: Decisioni (D10, D14, D15, D25); Piano, introduzione, file 2–5, 16, 18; Piano, fase 1
+Dipende da: —
+Codice esistente toccato: `.gitignore`
+Esecutore: claude
+Obiettivo: Il repository ha le cartelle `forge-app/`, `backend/`, `demo/`, `eval/`, `fixtures/` con strumenti di build, test e lint funzionanti. Un'app Forge minima, installata sul sito di sviluppo, raggiunge il backend su Fly. Gli esiti delle verifiche del giorno 1 sono scritti nel Registro di questo ticket e decidono D14, D15, D25 e gli interruttori di configurazione.
+Accettazione:
+- T0-A1 — Dato il repository appena clonato, quando si lanciano i comandi di build, test e lint del Verification Plan, allora terminano senza errori (con zero test, dove non ce ne sono ancora).
+- T0-A2 — Dato il backend deployato su Fly con il database Neon, quando la pagina Helmuth del progetto Jira di sviluppo chiama `GET /health` con `invokeRemote`, allora riceve 200 e il backend ha verificato il token di invocazione Forge (FIT).
+- T0-A3 — Dato l'elenco delle verifiche della fase 1 del piano, quando ognuna è stata provata, allora il Registro riporta per ciascuna l'esito (funziona / non funziona / alternativa scelta), e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED` sono fissati di conseguenza.
+Fuori scope: tabelle del database, logica di dominio, interfaccia oltre alla pagina di prova.
+Registro: —
+
+## T1 · Collegare un repository e vedere la board con le 7 tile   [todo]
+Tipo: tracer bullet
+Fonte: CUJ 1 (prima parte); Decisioni (D6, D9, D19); Piano, «Event store: tipi di fatto», «API del backend» (errori, `GET /api/board`, `setup/repository/verify`, `setup/board`), file 6, 7, 8, 11, 17, 19–23, 27 (tile proposte), 35, 37, 39; Non-Functional Requirements (sicurezza)
+Dipende da: T0
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Da una pagina di progetto Jira senza board, l'utente incolla URL e token di un repository Bitbucket, l'app li verifica e crea la board con le 7 tile proposte. La pagina mostra la griglia esagonale con le 7 tile vuote. Il percorso attraversa tutti gli strati: interfaccia, Forge Remote, FIT e tenant, API, event store, proiezione, database.
+Accettazione:
+- T1-A1 — Dato un sito senza board, quando l'utente apre Helmuth nel progetto, allora vede il wizard di configurazione.
+- T1-A2 — Dato un URL e un token che non leggono il repository, quando l'utente li verifica, allora l'app mostra che il token non è valido e non salva nulla.
+- T1-A3 — Dato un URL e un token validi, quando l'utente crea la board, allora la pagina mostra la board in bozza con le 7 tile proposte nelle loro posizioni, e il token non compare mai in nessuna risposta del backend.
+- T1-A4 — Dato un sito che ha già una board, quando qualcuno prova a crearne un'altra o apre Helmuth da un altro progetto, allora la seconda board viene rifiutata e l'altro progetto mostra il rimando al progetto della board.
+- T1-A5 — Dati due siti diversi, quando ciascuno legge la propria board, allora nessuno dei due vede board, eventi o token dell'altro.
+Fuori scope: estrazione delle decisioni, modifica delle tile nel wizard, documenti di specifica suggeriti, progetto demo.
+Registro: —
+
+## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 1; G2; Technical Plan, «Flusso della pipeline A (baseline)», «Livello modelli»; Riferimento di dominio, «Pipeline A», «Schema della decisione»; Decisioni (D3, D16, D18, D20); Piano, file 12 (sola lettura), 24, 25, 28 (Confluence e file del repository), 30, 32; Non-Functional Requirements (privacy, costi)
+Dipende da: T1
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Su una board in bozza, l'utente avvia l'estrazione dai documenti di specifica (pagine Confluence e README o `docs/**` del repository). Un job in background estrae le decisioni, verifica le citazioni, assegna le tile e toglie i doppioni. La board in bozza mostra ogni decisione con la sua citazione, nella tile assegnata oppure in «Altro». Ogni chiamata ai modelli passa dal tetto di spesa.
+Accettazione:
+- T2-A1 — Dato una board in bozza con una pagina Confluence e il README come documenti di specifica, quando l'utente avvia l'estrazione, allora vede l'avanzamento del job e, alla fine, le decisioni in bozza, ciascuna con la citazione evidenziata nel suo paragrafo e nella tile assegnata o in «Altro».
+- T2-A2 — Dato un modello che restituisce una citazione assente dal documento, quando l'estrazione la verifica, allora quella decisione non compare nella bozza.
+- T2-A3 — Dato un tenant che ha già speso il suo tetto giornaliero, quando avvia l'estrazione, allora l'app risponde che il tetto di spesa è raggiunto e non chiama i modelli.
+- T2-A4 — Dato un'estrazione fallita (modello non disponibile o tetto raggiunto a metà), quando l'utente preme «Riprova l'estrazione», allora l'estrazione riparte da capo senza decisioni doppie.
+Fuori scope: revisione e conferma della baseline, replay, Teamwork Graph.
+Registro: —
+
+## T3 · Rivedere e confermare la baseline   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 1; G2; Decisioni (D20); Piano, `POST /api/baseline/review`, file 12, file 35 (servizio `baseline.py`), DI2, DI42
+Dipende da: T2
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Sulla board in bozza l'utente accetta, scarta o sposta ogni decisione, poi conferma. Le decisioni accettate diventano la baseline, la board diventa attiva e il tempo zero è la data della versione più recente dei documenti.
+Accettazione:
+- T3-A1 — Dato una bozza con decisioni, quando l'utente scarta una decisione, ne sposta un'altra in un'altra tile e conferma, allora la board attiva contiene solo le decisioni non scartate, ciascuna nella tile scelta.
+- T3-A2 — Dato una bozza con decisioni che l'utente non ha rivisto, quando preme «Conferma baseline», allora l'app avvisa quante saranno accettate e, dopo la conferma, le include nella baseline.
+- T3-A3 — Dato una board già attiva, quando qualcuno prova a rivedere di nuovo la baseline, allora l'operazione viene rifiutata.
+- T3-A4 — Dato la baseline confermata, quando si legge la board, allora la timeline ha un primo passo datato al tempo zero (la versione più recente dei documenti di specifica).
+Fuori scope: primo replay dopo la conferma (T7), aspetto grafico definitivo delle pedine (T4).
+Registro: —
+
+## T4 · Board esagonale con pedine, stati e spostamento manuale   [todo]
+Tipo: fetta verticale
+Fonte: G5; CUJ 8 (spostamento); Riferimento di dominio, «Board e UX»; Decisioni (D19); Piano, file 9, 10, 13 (parte di lettura), 15 (`Pawn`, `HexBoard`), 22 (`layout`), `POST /api/decisions/{id}/move`, `GET /api/decisions/{id}/history`; DI17
+Dipende da: T3
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: La board attiva mostra le tile come biomi a pixel e le decisioni come pedine negli slot, con l'aspetto che dice lo stato. Il pannello della pedina mostra testo nella spec, testo attuale e cronologia con le prove. Trascinare una pedina in un'altra tile la sposta subito e salva un esempio etichettato.
+Accettazione:
+- T4-A1 — Dato una board attiva, quando l'utente la apre, allora vede tutte le decisioni su un solo schermo, ciascuna in uno slot della sua tile, senza sovrapposizioni, e quelle in «Altro» sulla panchina.
+- T4-A2 — Dato una decisione in ciascuno degli stati (confermata, contestata, sostituita, abbandonata, nuova), quando la board la disegna, allora l'aspetto della pedina corrisponde alla tabella degli stati di «Board e UX».
+- T4-A3 — Dato una pedina, quando l'utente la trascina in un'altra tile (o la sposta da tastiera), allora la pedina resta nella nuova tile anche ricaricando la pagina, senza lasciare rovine, e lo spostamento compare nella sua cronologia.
+- T4-A4 — Dato una tile con più di 5 pedine, quando la board la disegna, allora la griglia della tile passa a 10 slot e lo slot di ogni pedina già presente non cambia.
+Fuori scope: conferma e correzione delle transizioni (T8), riallineamento (T12, T13), timeline (T14).
+Registro: —
+
+## T5 · Scenario del progetto demo   [todo]
+Tipo: fetta verticale
+Fonte: G1, G3; Decisioni (D17, D22); Riferimento di dominio, «Valutazione»; Piano, file 40, DI37
+Dipende da: T0
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Esiste `scenario.yaml`, la verità nota del progetto demo: la spec con 25–35 decisioni annotate, 30–40 issue con commenti e cambi di stato, 3–5 pagine di lavoro con più versioni, 10–15 PR con commit e diff riassunti, 10–15 drift piantati e il 30% di rumore. Tutto è in inglese, con date simulate distribuite su 8 settimane, e diviso tra parte di taratura e parte di misura.
+Accettazione:
+- T5-A1 — Dato lo scenario, quando un controllo automatico lo valida, allora ogni decisione annotata ha una citazione presente nel testo della spec, ogni drift piantato rimanda a eventi esistenti, e ogni segnaposto di issue (`{{I12}}`) corrisponde a una issue dello scenario.
+- T5-A2 — Dato lo scenario, quando si contano gli elementi, allora le quantità rientrano negli intervalli del piano, ogni tipo di drift (contestazione, sostituzione, abbandono, decisione nuova, cambio di tile) compare sia nella parte di taratura sia in quella di misura, e almeno un drift si prova solo con una pagina di lavoro.
+- T5-A3 — Dato lo scenario, quando si controllano le date, allora tutti gli eventi cadono nelle 8 settimane dopo la data della spec, nell'ordine della storia.
+Fuori scope: caricamento sul sito (T6), valutazione (T11).
+Registro: —
+
+## T6 · «Carica progetto demo»   [todo]
+Tipo: fetta verticale
+Fonte: G1; CUJ 7; Decisioni (D17, D18, D25); Piano, `POST /api/setup/demo`, `GET /api/setup/confluence-spaces`, file 11 (percorso demo), 27, 28 (scritture Jira e Confluence, `adf.py`), DI15, DI21, DI29, DI40
+Dipende da: T3, T5
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Su un sito pulito, l'utente sceglie uno spazio Confluence e preme «Carica progetto demo». L'app crea le issue con commenti e stati nel progetto, poi la pagina di spec e le pagine di lavoro, carica lo storico Bitbucket preparato, crea la board con le 7 tile e avvia l'estrazione. L'utente arriva alla baseline da rivedere senza configurare nulla.
+Accettazione:
+- T6-A1 — Dato un progetto Jira vuoto e uno spazio Confluence, quando l'utente preme «Carica progetto demo», allora alla fine trova le issue con commenti e stati, la pagina di spec e le pagine di lavoro con i riferimenti alle chiavi reali delle issue, e la board in bozza con le decisioni estratte.
+- T6-A2 — Dato un caricamento in corso, quando l'utente ricarica la pagina, allora vede l'avanzamento del caricamento e non il wizard da capo.
+- T6-A3 — Dato un caricamento riuscito oggi, quando l'utente (anche dopo aver cancellato la board) prova a caricare di nuovo, allora l'app risponde che il limite di un caricamento al giorno è raggiunto; dato un caricamento fallito prima della creazione della board, il nuovo tentativo è permesso.
+- T6-A4 — Dato un progetto in cui l'app non ha il permesso di creare issue, quando l'utente preme il pulsante, allora il caricamento si ferma subito e il wizard spiega come dare accesso all'app o usare un altro progetto.
+- T6-A5 — Dato un workflow senza lo stato «Won't Do», quando lo scenario chiede di chiudere una issue come Won't Do, allora la issue finisce in Done con risoluzione o etichetta «Won't Do», e i casi non raggiungibili compaiono tra gli avvisi del caricamento.
+Fuori scope: primo replay (T7), sito di sviluppo con repository vero (T20).
+Registro: —
+
+## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 2; G3, G4; Technical Plan, «Flusso della pipeline B (replay)»; Riferimento di dominio, «Pipeline B», «Classificazione della relazione», «Regole trasversali»; Decisioni (D1, D16, D20, D21); Piano, file 14 (banner), 22 (aggregazione, «Da verdetto a fatti»), 24 (ripartenza, errori dei modelli), 26 (Jira), 29, 31 (retrieval, classify, commitment), 33 (sola lettura), DI3, DI5, DI7, DI9, DI23, DI26, DI27, DI32–DI35, DI38, DI39, DI41
+Dipende da: T3
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Il replay parte alla conferma della baseline e a ogni «Aggiorna». Scarica gli eventi Jira nuovi (issue, commenti, cambi di stato), li raggruppa in cambiamenti, estrae le decisioni, le confronta con la board con il giudice e scrive transizioni provvisorie. Il banner mostra l'ultimo aggiornamento e il contatore «N da confermare».
+Accettazione:
+- T7-A1 — Dato una baseline con «PostgreSQL as primary database» e un commento Jira che propone MongoDB, quando l'utente preme «Aggiorna», allora la pedina diventa «contestata» con il segno «da confermare» e il contatore aumenta di uno.
+- T7-A2 — Dato la stessa decisione contestata, quando la issue viene poi chiusa come Won't Do e l'utente preme «Aggiorna», allora la stessa transizione riceve la nuova prova e la decisione torna confermata senza chiedere una conferma; se invece arriva una issue Done che adotta MongoDB, la transizione propone «sostituita».
+- T7-A3 — Dato eventi già elaborati, quando l'utente preme «Aggiorna» di nuovo, allora nessun evento produce fatti due volte; un secondo «Aggiorna» durante un job in corso restituisce il job in corso.
+- T7-A4 — Dato un replay interrotto (riavvio durante l'elaborazione o modello non disponibile), quando riparte o l'utente preme di nuovo «Aggiorna», allora riprende dal primo evento non elaborato; se l'interruzione era durante il download, la board chiede di premere di nuovo «Aggiorna».
+- T7-A5 — Dato commenti e cambi di stato precedenti al tempo zero, o issue create da Helmuth con il marcatore, quando il replay li legge, allora non producono transizioni.
+Fuori scope: Confluence e Bitbucket (T9), decisioni nuove e primo contatto (T10), conferma (T8).
+Registro: —
+
+## T8 · Confermare o correggere una transizione   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 3; G4; Riferimento di dominio, «Human in the loop»; Decisioni (D12); Piano, `POST /api/transitions/{id}/review`, `GET /api/transitions/pending`, file 13, 33 (`confirm_transition`), DI24, DI35
+Dipende da: T4, T7
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Dal pannello di una pedina provvisoria l'utente legge prove e verdetto, poi conferma o corregge (stato, testo o tile). La transizione diventa definitiva, il segno «da confermare» sparisce e le correzioni diventano esempi etichettati.
+Accettazione:
+- T8-A1 — Dato una pedina provvisoria, quando l'utente preme «Conferma», allora lo stato proposto diventa definitivo, il segno sparisce e il contatore diminuisce di uno.
+- T8-A2 — Dato una pedina provvisoria, quando l'utente sceglie «Correggi» e cambia stato, testo o tile, allora la pedina mostra la versione dell'utente (spostandosi senza rovina se cambia tile) e la correzione si salva come esempio etichettato.
+- T8-A3 — Dato un pannello aperto su una transizione, quando nel frattempo un aggiornamento le ha aggiunto prove, allora la conferma viene rifiutata e il pannello mostra la versione nuova da guardare di nuovo.
+- T8-A4 — Dato una decisione con una transizione più recente, quando l'utente prova a rivedere quella vecchia, allora l'operazione viene rifiutata.
+Fuori scope: riallineamento (T12, T13), riassegnazione dopo la cancellazione di una tile (T16).
+Registro: —
+
+## T9 · Confluence e Bitbucket nel replay   [todo]
+Tipo: fetta verticale
+Fonte: G3; Decisioni (D6, D15, D21); Piano, file 26 (Confluence, Bitbucket), 28 (`bitbucket.py`, `payload_links.py`, versioni Confluence), 29 (riassunto dei diff), DI16
+Dipende da: T7
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: «Aggiorna» legge anche le nuove versioni delle pagine Confluence collegate alle issue (esclusi i documenti di specifica) e, con il token del repository, PR, commenti, commit e diff delle dipendenze e della configurazione. Gli eventi collegati tra fonti diverse formano un solo cambiamento. Per la board demo gli eventi Bitbucket vengono dai dati preparati.
+Accettazione:
+- T9-A1 — Dato una pagina di lavoro collegata a una issue, quando una sua nuova versione contraddice una decisione e l'utente preme «Aggiorna», allora la decisione riceve una transizione provvisoria con la prova che rimanda a quella versione.
+- T9-A2 — Dato una modifica umana alla pagina di specifica dopo la baseline, quando l'utente preme «Aggiorna», allora non nasce nessun drift.
+- T9-A3 — Dato una PR mergiata che cambia `package.json` e cita una issue già discussa, quando il replay la elabora, allora issue e PR formano un solo cambiamento, la prova riporta solo i pacchetti cambiati (mai il diff grezzo né valori di configurazione) e la PR conta come definitiva; una PR rifiutata conta come proposta.
+- T9-A4 — Dato una board demo, quando l'utente preme «Aggiorna», allora gli eventi Bitbucket preparati entrano con le loro date simulate senza chiamare Bitbucket.
+Fuori scope: Teamwork Graph (T20).
+Registro: —
+
+## T10 · Decisioni nuove e primo contatto   [todo]
+Tipo: fetta verticale
+Fonte: G3; Riferimento di dominio, «Regole trasversali» (nessun legame forte), glossario (primo contatto); Decisioni (D24); Piano, file 22 (decisione nuova, precedenza), 31 (decisione nuova, `first_contact`)
+Dipende da: T9
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Una decisione che non corrisponde a nessuna della board diventa una pedina «nuova», ma solo se il cambiamento è definitivo e il giudice conferma che è una decisione adottata. Ogni decisione mostra il primo contatto con il codice (prima PR o commit collegati).
+Accettazione:
+- T10-A1 — Dato una issue chiusa in Done che introduce Redis come cache, senza decisioni simili sulla board, quando l'utente preme «Aggiorna», allora nella tile assegnata compare una pedina «nuova» da confermare.
+- T10-A2 — Dato la stessa idea solo proposta in un commento, oppure chiusa come Won't Do, quando il replay la elabora, allora non nasce nessuna pedina nuova.
+- T10-A3 — Dato un cambiamento che contraddice una decisione esistente, quando il replay lo elabora, allora produce la transizione su quella decisione e non anche una decisione nuova.
+- T10-A4 — Dato una decisione le cui prove citano issue collegate a PR o commit, quando l'utente apre il pannello, allora vede la data del primo contatto, cioè la più vecchia tra quelle PR e commit.
+- T10-A5 — Dato una pedina nuova, quando l'utente la corregge con «nessuno stato», allora sparisce dalla board e resta nella cronologia.
+Fuori scope: —
+Registro: —
+
+## T11 · Valutazione e taratura delle soglie   [todo]
+Tipo: fetta verticale
+Fonte: G2, G3; Riferimento di dominio, «Valutazione»; Decisioni (D16, D22); Non-Functional Requirements (costi e latenza); Piano, file 42, DI14, DI31; Verification Plan (Valutazione)
+Dipende da: T10
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Due comandi tarano le soglie sulla parte di taratura e misurano la pipeline sulla parte di misura, con modelli veri e senza sito Atlassian. Il report dice se G2, G3 e gli obiettivi di costo e durata sono raggiunti, con i conteggi accanto alle percentuali.
+Accettazione:
+- T11-A1 — Dato lo scenario, quando si lancia `tune.py`, allora produce un file di soglie, chiama i modelli una sola volta per ogni domanda distinta e si ferma se la spesa supera il limite indicato.
+- T11-A2 — Dato le soglie tarate, quando si lancia `run_eval.py --split test`, allora il report riporta precision e recall dell'estrazione, recall@K, matrice di confusione delle relazioni, recall dei drift sulla parte di misura, falsi drift su tutto lo scenario, costo e durata del replay, ognuno con il suo conteggio.
+- T11-A3 — Dato il report, quando un valore è sotto la soglia di G2, G3 o degli obiettivi di costo e durata, allora il report lo segnala come non raggiunto.
+Fuori scope: cascata Jev e reranker (rinviati da D16).
+Registro: —
+
+## T12 · Riallineare: «Accetta» e «Apri ticket»   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 4; G6; Riferimento di dominio, «Human in the loop» (persone collegate); Decisioni (D7, D12, D19, D23); Piano, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, file 13 (`RealignPreview`), 34 (tabella delle azioni, `open_ticket`, `accept`), DI36
+Dipende da: T8, T10
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Su una decisione in drift con la transizione rivista, il pannello propone le azioni disponibili per il suo stato, con quella suggerita in evidenza. «Accetta» registra il motivo e toglie la decisione dal drift. «Apri ticket» mostra titolo, descrizione e assegnatario proposto, e dopo la conferma crea la issue con i permessi dell'utente.
+Accettazione:
+- T12-A1 — Dato una decisione sostituita e confermata, quando l'utente sceglie «Accetta» e scrive il motivo, allora la decisione torna confermata con il testo nuovo, esce dal drift e la cronologia mostra l'azione con il motivo; senza motivo l'azione non parte.
+- T12-A2 — Dato una decisione in drift, quando l'utente sceglie «Apri ticket», allora vede l'anteprima con titolo, descrizione e assegnatario proposto, e la issue nasce solo dopo la conferma esplicita, con il marcatore di Helmuth; la decisione resta in drift con il ticket nella cronologia.
+- T12-A3 — Dato un utente senza il permesso di creare issue nel progetto, quando conferma l'apertura del ticket, allora l'app mostra che Jira ha rifiutato la scrittura e non registra l'azione.
+- T12-A4 — Dato un'azione eseguita su una transizione, quando l'utente rivede poi quella transizione, allora il pannello mostra l'avviso che l'azione è stata fatta su un verdetto poi corretto, con il link da sistemare a mano.
+- T12-A5 — Dato una transizione ancora provvisoria, quando l'utente apre il pannello, allora le azioni di riallineamento non sono disponibili.
+Fuori scope: «Aggiorna la spec» (T13).
+Registro: —
+
+## T13 · Riallineare: «Aggiorna la spec»   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 4; G6; Decisioni (D21, D23, D25); Piano, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
+Dipende da: T12
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Per una decisione che viene da una pagina Confluence, l'utente vede il diff del paragrafo proposto (marcato come testo generato dal modello) e, dopo la conferma, l'app scrive la nuova versione della pagina con i suoi permessi. La decisione torna confermata e il testo nella spec si aggiorna senza generare drift.
+Accettazione:
+- T13-A1 — Dato una decisione sostituita da una pagina Confluence, quando l'utente chiede l'anteprima e conferma, allora la pagina ha una nuova versione con il paragrafo aggiornato, la decisione torna confermata con testo nella spec uguale al testo attuale, e il replay successivo non crea drift da quella modifica.
+- T13-A2 — Dato una pagina modificata da qualcuno dopo l'anteprima, quando l'utente conferma, allora l'app chiede una nuova anteprima e non scrive.
+- T13-A3 — Dato una decisione che viene da un file del repository, oppure Confluence in sola lettura, quando l'utente apre il pannello, allora «Aggiorna la spec» non è disponibile.
+- T13-A4 — Dato una scrittura riuscita su Confluence seguita da un errore del backend, quando l'utente riprova, allora l'app completa la registrazione senza scrivere di nuovo la pagina.
+- T13-A5 — Dato una decisione già aggiornata una volta, quando cambia di nuovo e l'utente aggiorna la spec, allora l'app ritrova il paragrafo scritto la volta prima.
+Fuori scope: aggiornamento di file del repository.
+Registro: —
+
+## T14 · Timeline: rivedere la storia   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 5; G5; Decisioni (D9, D20); Piano, file 8, 14 (timeline), 15 (`Timeline`, `projection.test`), `GET /api/board` (`steps[]`), DI1, DI23, DI42
+Dipende da: T8
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Sotto la board uno slider a passi percorre tutti i fatti dal tempo zero a oggi, con barre per giorno e un pulsante play. La board mostra lo stato a ogni passo, comprese le tile poi cancellate, e si anima solo dove qualcosa cambia.
+Accettazione:
+- T14-A1 — Dato una board con transizioni, quando l'utente trascina lo slider indietro, allora la board mostra lo stato di quel passo, comprese le tile poi cancellate e le pedine non ancora nate assenti.
+- T14-A2 — Dato lo slider su un passo passato, quando l'utente prova a confermare, spostare o riallineare, allora la board non lo permette finché non si torna all'ultimo passo.
+- T14-A3 — Dato il play, quando parte, allora avanza di 2 passi al secondo e anima solo le pedine il cui stato cambia.
+- T14-A4 — Dato l'ultimo passo, quando si confronta con la board di oggi, allora i due stati coincidono.
+Fuori scope: —
+Registro: —
+
+## T15 · Agente Rovo «Helmuth»   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 6; G7; Technical Plan, «Rovo e MCP»; Riferimento di dominio, «Agente Rovo e server MCP»; Decisioni (D7, D23); Piano, file 3 (moduli Rovo), 33, 35 (`rovo.py`), «Link alla board», DI6, DI43
+Dipende da: T10
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Sul sito c'è l'agente Rovo «Helmuth» con quattro action in sola lettura. Chiedendo «we want to move to MongoDB, does it conflict with the spec?» o «what changed since October?», l'agente risponde citando la decisione, la sezione della spec, lo stato e il link alla pedina.
+Accettazione:
+- T15-A1 — Dato la board demo, quando un utente chiede a Rovo se passare a MongoDB contraddice la spec, allora la risposta cita la decisione «PostgreSQL», la sua sezione e il link alla pedina.
+- T15-A2 — Dato la board demo, quando un utente chiede cosa è cambiato da una data, allora Rovo elenca i drift per tile e i cambiamenti principali dopo quella data.
+- T15-A3 — Dato una qualsiasi delle quattro action, quando Rovo la chiama, allora non viene scritto nessun fatto e nessuna transizione viene confermata.
+- T15-A4 — Dato un modello lento o il tetto di spesa raggiunto, quando Rovo chiama `check_against_spec`, allora riceve un errore chiaro entro il tempo limite di Forge.
+Fuori scope: server MCP (T17).
+Registro: —
+
+## T16 · Creare e cancellare tile   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 8; Non-Goals (modifica delle tile); Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate); Decisioni (D11, D19); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, file 11 (`TileEditor`), 26b, DI13
+Dipende da: T8
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: L'utente aggiunge una tile in una posizione libera o ne cancella una. Cancellando, le pedine vanno in «Altro» e il classificatore propone per ciascuna una tile rimasta come transizione da confermare; se nessuna è adatta resta in «Altro». Le tile non si modificano.
+Accettazione:
+- T16-A1 — Dato una tile con pedine, quando l'utente la cancella, allora le pedine passano in «Altro» e, dopo il job di riassegnazione, ciascuna mostra la tile proposta con il segno «da confermare», oppure resta in «Altro» senza proposta.
+- T16-A2 — Dato una pedina in «Altro» con una tile proposta, quando l'utente conferma, allora la pedina si sposta in quella tile.
+- T16-A3 — Dato una posizione già occupata o fuori dalla griglia, quando l'utente crea una tile lì, allora l'app rifiuta con un messaggio chiaro.
+- T16-A4 — Dato una pedina con una transizione aperta nella tile cancellata, quando l'utente rivede quella transizione, allora la pedina riceve la sua proposta di tile.
+Fuori scope: modifica di una tile esistente (Non-Goal).
+Registro: —
+
+## T17 · Server MCP con token per board   [todo]
+Tipo: fetta verticale
+Fonte: G7 (bonus MCP); Technical Plan, «Rovo e MCP»; Decisioni (D7, D23); Piano, `/mcp`, `mcp-tokens`, file 14 (`McpTokens`), 19 (`mcp_token.py`), 36, DI6
+Dipende da: T15
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Un amministratore del progetto genera un token MCP, che vede una sola volta. Con quel token, un agente esterno come Claude Code chiama le stesse quattro funzioni in sola lettura dell'agente Rovo.
+Accettazione:
+- T17-A1 — Dato un amministratore del progetto, quando genera un token, allora lo vede una sola volta e poi l'elenco mostra solo etichetta e ultimo uso.
+- T17-A2 — Dato un utente senza il permesso di amministrazione del progetto, quando prova a creare o revocare un token, allora l'operazione viene rifiutata.
+- T17-A3 — Dato un token valido, quando Claude Code si collega a `/mcp`, allora vede le quattro funzioni e `check_against_spec` risponde come l'action Rovo.
+- T17-A4 — Dato un token revocato o inventato, quando un agente chiama `/mcp`, allora la chiamata viene rifiutata.
+Fuori scope: funzioni che scrivono (D7).
+Registro: —
+
+## T18 · Pannello Helmuth nella issue   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 9; G7; Decisioni (D11, D13, D18); Piano, `GET /api/issue-check`, file 3 (`jira:issuePanel`), 14b, 35b, DI18
+Dipende da: T15
+Codice esistente toccato: nessuno
+Esecutore: agy
+Obiettivo: Aprendo una issue del progetto della board, il pannello Helmuth dice se titolo e descrizione contraddicono una decisione della spec, con citazione, sezione e link alla pedina, oppure che la issue è coerente. Riaprire una issue non modificata non richiama i modelli.
+Accettazione:
+- T18-A1 — Dato la board demo, quando qualcuno crea e apre la issue «Migrate orders to MongoDB», allora il pannello mostra «Contradicts: PostgreSQL as primary database» con la sezione della spec e il link alla pedina.
+- T18-A2 — Dato una issue coerente con la spec, quando viene aperta, allora il pannello dice che è coerente con la spec.
+- T18-A3 — Dato una issue già controllata e non modificata, quando viene riaperta, allora il pannello mostra lo stesso esito senza chiamare i modelli; dopo una conferma che cambia le decisioni, il controllo si rifà.
+- T18-A4 — Dato una issue di un altro progetto, o un sito senza board, quando viene aperta, allora il pannello invita ad aprire Helmuth nel progetto giusto, senza chiamare i modelli.
+Fuori scope: —
+Registro: —
+
+## T19 · Privacy: disinstallazione, cancellazione e dati personali   [todo]
+Tipo: fetta verticale
+Fonte: Non-Functional Requirements (sicurezza e privacy); Decisioni (D23); Piano, `DELETE /api/board`, `POST /forge/uninstalled`, file 3 (trigger), 35 (`lifecycle.py`, `board_admin.py`), 35c, 35d, DI28, DI44
+Dipende da: T9
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Disinstallare l'app cancella tutti i dati del sito nel backend. Un amministratore del progetto può cancellare la board in qualsiasi momento. Gli account Atlassian salvati si segnalano periodicamente all'API dei dati personali, e quelli chiusi si anonimizzano. Se l'evento di disinstallazione non arriva, si attiva la pulizia dei siti inattivi.
+Accettazione:
+- T19-A1 — Dato un sito con board, eventi e token, quando l'app viene disinstallata, allora il backend non contiene più nessun dato di quel sito.
+- T19-A2 — Dato un amministratore del progetto, quando cancella la board, allora tutti i dati della board spariscono e Jira e Confluence restano intatti; un utente senza quel permesso, o un job in corso, fanno rifiutare l'operazione.
+- T19-A3 — Dato un account chiuso tra autori e attori salvati, quando il replay esegue il reporting (al massimo ogni 7 giorni), allora quell'id è sostituito da `deleted-account` in fatti, prove, eventi e collegamenti.
+- T19-A4 — Dato la pulizia dei siti inattivi accesa, quando un sito non chiama il backend da più di 30 giorni, allora i suoi dati vengono cancellati; con la pulizia spenta restano.
+Fuori scope: —
+Registro: —
+
+## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [todo]
+Tipo: fetta verticale
+Fonte: CUJ 1; G8; Technical Plan, «Teamwork Graph nel piano»; Riferimento di dominio, «Teamwork Graph»; Decisioni (D14); Piano, `GET /api/setup/suggested-docs`, file 11 (tile e documenti), 28 (`twg.py`), 41
+Dipende da: T9
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Per un repository vero, il wizard permette di tenere, cancellare o aggiungere tile partendo dalle 7 proposte, e propone come documenti di specifica le pagine collegate dal Teamwork Graph. `seed.py` popola il sito di sviluppo con lo scenario su un repository Bitbucket vero, e il perimetro e il raggruppamento della board vengono dal Teamwork Graph (se la verifica di D14 è riuscita).
+Accettazione:
+- T20-A1 — Dato un repository collegato, quando l'utente arriva al passo dei documenti, allora vede le pagine collegate alle epiche dal Teamwork Graph e può aggiungere URL di pagine e percorsi del repository; se il Teamwork Graph non risponde, l'elenco è vuoto e il wizard continua.
+- T20-A2 — Dato il passo delle tile, quando l'utente toglie una tile proposta o ne aggiunge una con titolo, descrizione obbligatoria, bioma, set, colore e fonti, allora la board nasce con quelle tile.
+- T20-A3 — Dato il sito di sviluppo vuoto, quando si lancia `seed.py`, allora crea progetto, spazio, pagine, issue, repository e PR dello scenario con le date simulate, e un replay sulla board produce gli stessi drift della board demo.
+- T20-A4 — Dato la verifica di D14 riuscita, quando il replay costruisce i collegamenti, allora gli archi issue → PR → pagine vengono dal Teamwork Graph, oltre che dagli identificativi nei testi.
+Fuori scope: —
+Registro: —
+
+## T21 · Produzione, installazione dei giudici e prova completa   [todo]
+Tipo: fetta verticale
+Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
+Dipende da: T6, T12, T13, T14, T15
+Codice esistente toccato: nessuno
+Esecutore: claude
+Obiettivo: Backend e app sono in produzione, con un link di installazione che funziona su un sito pulito, un README con tutti i passi e un servizio esterno che manda una mail all'autore se il backend cade o la spesa del giorno supera metà del tetto. La prova completa del Verification Plan passa partendo dal link.
+Accettazione:
+- T21-A1 — Dato un sito Atlassian pulito, quando un giudice segue il README dal link di installazione e preme «Carica progetto demo», allora entro 15 minuti ha la board popolata e, dopo aver confermato la baseline, vede i drift, senza toccare il backend né creare credenziali.
+- T21-A2 — Dato il backend di produzione fermo, oppure la spesa globale del giorno sopra metà del tetto, quando il servizio di uptime fa il controllo successivo, allora l'autore riceve una mail.
+- T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–9, issue nuova più «Aggiorna», chiamata MCP, repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce.
+Fuori scope: video (attività manuale, vedi Domande aperte).
+Registro: —
+
+---
+
+## Copertura
+| Sezione del doc | Requisito | Ticket |
+|---|---|---|
+| Goals, G1 | App installabile, demo caricata entro 15 minuti senza credenziali | T6, T21 |
+| Goals, G2 | Baseline con citazione verificata, revisione, recall ≥ 0,8 e precision ≥ 0,7 | T2, T3, T11 |
+| Goals, G3 | Drift sulle tre fonti, recall ≥ 0,7, al massimo 3 falsi drift | T7, T9, T10, T11 |
+| Goals, G4 | Transizioni provvisorie con conferma o correzione ed esempi etichettati | T7, T8 |
+| Goals, G5 | Board su un solo schermo, timeline, pannello della pedina | T4, T14 |
+| Goals, G6 | Tre azioni di riallineamento con anteprima e conferma | T12, T13 |
+| Goals, G7 | Agente Rovo con `check_against_spec`; pannello della issue | T15, T18 |
+| Goals, G8 | Teamwork Graph sul sito di sviluppo | T20 |
+| Goals, G9 | Video demo | — (attività manuale, Domande aperte) |
+| Non-Goals | Una board per sito, un repository; tile non modificabili; niente lettura del codice; nessuna scrittura senza anteprima | T1, T9, T12, T13, T16 |
+| Decisioni, D1 | Solo replay, unico trigger la disinstallazione | T7, T19 |
+| Decisioni, D2, D10 | Backend FastAPI in container sempre acceso, Postgres con pgvector | T0, T1, T21 |
+| Decisioni, D3 | Client compatibile OpenAI configurabile per livello | T2 |
+| Decisioni, D4, D5 | Rinviate da D16 | — (rinviate) |
+| Decisioni, D6 | Board in pagina di progetto; repository con token cifrato in sola lettura | T1, T9 |
+| Decisioni, D7 | Rovo e MCP in sola lettura; conferme e riallineamenti solo dalla board | T15, T17, T12 |
+| Decisioni, D8 | Notifiche solo nella board e via `list_pending_transitions` | T7, T15 |
+| Decisioni, D9 | Passo della timeline = fatto; barre per giorno | T14 |
+| Decisioni, D11 | Ordine di taglio dello scope al 16 dicembre | T16, T17, T18 (ordinati per ultimi) |
+| Decisioni, D12 | `realignment_stale` senza annullamento automatico | T12 |
+| Decisioni, D13 | Pannello della issue con cache | T18 |
+| Decisioni, D14 | Teamwork Graph con ripiego sugli identificativi | T0, T9, T20 |
+| Decisioni, D15 | Verifica del token del repository | T0, T9 |
+| Decisioni, D16 | Solo giudice, retrieval top-K | T7 |
+| Decisioni, D17 | Progetto demo caricato dall'app, date simulate | T5, T6 |
+| Decisioni, D18 | Tetto di spesa per sito e globale, mail a metà tetto | T2, T21 |
+| Decisioni, D19 | Regole di dominio (sostituita, rovine, Accetta, tile cancellate) | T4, T12, T16 |
+| Decisioni, D20 | Tempo zero; eventi precedenti scartati | T3, T7 |
+| Decisioni, D21 | Modifiche umane alla spec escluse; «aggiorna la spec» aggiorna il testo | T9, T13 |
+| Decisioni, D22 | Parte di taratura e parte di misura | T5, T11 |
+| Decisioni, D23 | Letture col token di sistema, scritture col token dell'utente, token MCP solo per amministratori | T12, T13, T17 |
+| Decisioni, D24 | Decisione nuova solo da cambiamento definitivo e confermata dal giudice | T10 |
+| Decisioni, D25 | Modulo Confluence, verifica, ripiego senza «aggiorna la spec» | T0, T6, T13 |
+| Decisioni, D26 | Deploy bloccati, riavvio, controllo esterno, backup | T21 |
+| CUJ 1 | Creare la board e fissare la baseline | T1, T2, T3, T20 |
+| CUJ 2 | Aggiornare la board | T7, T9 |
+| CUJ 3 | Confermare o correggere | T8 |
+| CUJ 4 | Riallineare | T12, T13 |
+| CUJ 5 | Timeline | T14 |
+| CUJ 6 | Rovo | T15 |
+| CUJ 7 | Installazione del giudice | T6, T21 |
+| CUJ 8 | Cancellare una tile o spostare una pedina | T4, T16 |
+| CUJ 9 | Contraddizione nella issue | T18 |
+| Non-Functional Requirements, sicurezza e privacy | FIT, filtro per tenant, token cifrati e hash, testi normalizzati, prompt injection, disinstallazione, dati personali | T0, T1, T2, T9, T17, T19 |
+| Non-Functional Requirements, costi e latenza | Replay sotto 10 minuti e 2 USD, misurati | T11 |
+| Non-Functional Requirements, disponibilità e rilascio | Uptime esterno, ambienti development e production, migrazioni | T0, T21 |
+| Riferimento di dominio, Classificazione della relazione | Etichette risultanti, regola dell'impegno, aggregazione | T7, T9 |
+| Riferimento di dominio, Board e UX | Biomi, set di pedine, palette, stati delle pedine | T4 |
+| Piano, «API del backend» (errori) | Forma unica degli errori e codici | T1 (forma), ogni ticket per i suoi codici |
+
+## Domande aperte
+- **Video (G9)** — risolta: niente ticket, il video resta un'attività manuale dopo T21.
+- **Nome (Q11)** — risolta: si controlla in T0 con `forge register`; se il nome è preso, T0 va in `attesa-umano` per la scelta di un nome nuovo.
+
+## Deviazioni
+(compilata da implement)
