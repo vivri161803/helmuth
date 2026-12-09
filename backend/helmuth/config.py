@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     judge_price_in: float = 0.0
     judge_price_out: float = 0.0
     embed_base_url: str = "https://openrouter.ai/api/v1"
-    embed_model: str = "text-embedding-3-small"
+    embed_model: str = "openai/text-embedding-3-small"
     embed_api_key: str = ""
     embed_price: float = 0.0
     token_encryption_key: str = ""
