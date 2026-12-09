@@ -38,7 +38,7 @@ Registro:
 - Nota: durante la verifica un revisore ha eseguito per errore `git checkout 219f041` e poi è tornato su `feat/helmuth`; stato controllato, nessun file cambiato.
 
 **In attesa dell'utente:**
-1. *Errore sul comando `pytest` completo.* Opzioni: (a) mi autorizzi a correggerlo aggiungendo `backend/tests/integration/__init__.py` (una riga, i test congelati non cambiano); (b) dai altre istruzioni.
+1. ~~*Errore sul comando `pytest` completo.*~~ Risolto su decisione dell'utente (2026-12-09): `backend/tests/integration/__init__.py`, commit 885f10b. Il revisore di conformità, in modalità verifica, conferma che `pytest`, `pytest --cov` (91%), `tests/unit` e `tests/integration` escono con 0 e che i test congelati sono intatti.
 2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
 
 ## T1 · Collegare un repository e vedere la board con le 7 tile   [todo]
