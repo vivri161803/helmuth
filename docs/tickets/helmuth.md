@@ -212,6 +212,9 @@ Accettazione:
 Fuori scope: caricamento sul sito (T6), valutazione (T11).
 Registro:
 - base: 4f4e15b
+- test congelati: c140dda — backend/tests/unit/test_scenario.py. Formato fissato dai test: chiavi del file 40; riferimenti agli eventi `issue:I12`, `status:I12:n`, `comment:I12:c1`, `page:P1:vn`, `pr:PR3`, `pr_comment:PR3:c1`, `commit:<hash>`; etichette `challenged`, `superseded`, `abandoned`, `new`, `tile_change`; rumore tra 25% e 35% degli eventi; quota `tune` tra 55% e 75%.
+- esecutore: claude — commit 3f40e33. Scenario «Ledgerly» (fatturazione): 30 decisioni, 34 issue, 4 pagine di lavoro, 12 PR, 13 drift (DR7 provato solo dalla pagina P2), rumore circa 30%. Generato con uno script temporaneo fuori dal repository; nel repository c'è solo il YAML. Suite backend verde.
+- **Interrotto (limite d'uso raggiunto):** manca il Passo 5 (doppia revisione) e la chiusura. Si riprende da lì.
 
 ## T6 · «Carica progetto demo»   [todo]
 Tipo: fetta verticale
