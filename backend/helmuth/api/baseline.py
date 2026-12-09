@@ -1,8 +1,9 @@
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from helmuth.domain.models import ReviewAction
 from helmuth.services import baseline as baseline_service
 from helmuth.tenancy import Context
 
@@ -38,6 +39,15 @@ class DraftResponse(BaseModel):
     items: list[DraftItem]
 
 
+class BaselineReviewRequest(BaseModel):
+    items: list[ReviewAction] = Field(default_factory=list)
+    confirm: bool = False
+
+
+class BaselineReviewResponse(BaseModel):
+    job_id: UUID | None = None
+
+
 @router.post("/extract", response_model=ExtractionResponse)
 async def extract(ctx: Context) -> ExtractionResponse:
     return ExtractionResponse(job_id=await baseline_service.start_extraction(ctx))
@@ -47,3 +57,9 @@ async def extract(ctx: Context) -> ExtractionResponse:
 async def draft(ctx: Context) -> DraftResponse:
     items = await baseline_service.read_draft(ctx)
     return DraftResponse(items=[DraftItem.model_validate(item) for item in items])
+
+
+@router.post("/review", response_model=BaselineReviewResponse)
+async def review(ctx: Context, body: BaselineReviewRequest) -> BaselineReviewResponse:
+    job_id = await baseline_service.review_baseline(ctx, body.items, body.confirm)
+    return BaselineReviewResponse(job_id=job_id)

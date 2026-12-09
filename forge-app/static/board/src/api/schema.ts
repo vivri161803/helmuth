@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/baseline/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_baseline_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/board": {
         parameters: {
             query?: never;
@@ -127,17 +144,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BaselineReviewRequest */
+        BaselineReviewRequest: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /** Items */
+            items?: components["schemas"]["ReviewAction"][];
+        };
+        /** BaselineReviewResponse */
+        BaselineReviewResponse: {
+            /** Job Id */
+            job_id?: string | null;
+        };
         /** BoardResponse */
         BoardResponse: {
             board?: components["schemas"]["BoardSummary"] | null;
             /** Board Project Key */
             board_project_key: string | null;
+            /** Decisions */
+            decisions?: components["schemas"]["Decision"][] | null;
             job: components["schemas"]["JobSummary"] | null;
+            /** Pending Count */
+            pending_count?: number | null;
             /**
              * Status
              * @enum {string}
              */
             status: "none" | "other_project" | "draft" | "active";
+            /** Steps */
+            steps?: components["schemas"]["BoardStep"][] | null;
             /** Tiles */
             tiles?: components["schemas"]["Tile"][] | null;
         };
@@ -162,8 +200,29 @@ export interface components {
              */
             board_id: string;
         };
+        /** BoardStep */
+        BoardStep: {
+            /** Changed Decisions */
+            changed_decisions?: components["schemas"]["Decision"][];
+            /** Changed Tiles */
+            changed_tiles?: components["schemas"]["Tile"][];
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Seq */
+            seq: number;
+            /** Type */
+            type: string;
+        };
         /** BoardSummary */
         BoardSummary: {
+            /**
+             * Budget Exceeded
+             * @default false
+             */
+            budget_exceeded: boolean;
             /**
              * Id
              * Format: uuid
@@ -184,6 +243,67 @@ export interface components {
             /** Time Zero */
             time_zero: string | null;
         };
+        /** Decision */
+        Decision: {
+            /** Accepted At */
+            accepted_at?: string | null;
+            /** Dismissed At */
+            dismissed_at?: string | null;
+            /** Entities */
+            entities?: string[];
+            /** First Contact At */
+            first_contact_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Transition Id */
+            last_transition_id?: string | null;
+            /** Merged Quotes */
+            merged_quotes?: string[];
+            /**
+             * Needs Reassign
+             * @default false
+             */
+            needs_reassign: boolean;
+            /** Open Transition Id */
+            open_transition_id?: string | null;
+            /**
+             * Origin
+             * @default baseline
+             * @enum {string}
+             */
+            origin: "baseline" | "emerged";
+            pending_state?: components["schemas"]["DecisionState"] | null;
+            /** Pending Tile Id */
+            pending_tile_id?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Ruin Slot */
+            ruin_slot?: number | null;
+            /** Ruin Tile Id */
+            ruin_tile_id?: string | null;
+            /** Slot */
+            slot?: number | null;
+            /** Source */
+            source?: {
+                [key: string]: unknown;
+            } | null;
+            /** Spec Statement */
+            spec_statement?: string | null;
+            /** @default confirmed */
+            state: components["schemas"]["DecisionState"];
+            /** Statement */
+            statement: string;
+            /** Tile Id */
+            tile_id?: string | null;
+        };
+        /**
+         * DecisionState
+         * @enum {string}
+         */
+        DecisionState: "confirmed" | "challenged" | "superseded" | "abandoned" | "new";
         /** DraftDecision */
         DraftDecision: {
             /**
@@ -323,6 +443,21 @@ export interface components {
             slug: string;
             /** Workspace */
             workspace: string;
+        };
+        /** ReviewAction */
+        ReviewAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "accept" | "discard" | "move";
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** Tile Id */
+            tile_id?: string | null;
         };
         /** SpecDocumentRef */
         SpecDocumentRef: {
@@ -465,6 +600,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_baseline_review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaselineReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselineReviewResponse"];
                 };
             };
             /** @description Validation Error */

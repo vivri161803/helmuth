@@ -1,6 +1,42 @@
 {
   "components": {
     "schemas": {
+      "BaselineReviewRequest": {
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAction"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "title": "BaselineReviewRequest",
+        "type": "object"
+      },
+      "BaselineReviewResponse": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "title": "BaselineReviewResponse",
+        "type": "object"
+      },
       "BoardResponse": {
         "properties": {
           "board": {
@@ -24,6 +60,20 @@
             ],
             "title": "Board Project Key"
           },
+          "decisions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Decision"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisions"
+          },
           "job": {
             "anyOf": [
               {
@@ -34,6 +84,17 @@
               }
             ]
           },
+          "pending_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Count"
+          },
           "status": {
             "enum": [
               "none",
@@ -43,6 +104,20 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BoardStep"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
           },
           "tiles": {
             "anyOf": [
@@ -127,8 +202,51 @@
         "title": "BoardSetupResponse",
         "type": "object"
       },
+      "BoardStep": {
+        "properties": {
+          "changed_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "title": "Changed Decisions",
+            "type": "array"
+          },
+          "changed_tiles": {
+            "items": {
+              "$ref": "#/components/schemas/Tile"
+            },
+            "title": "Changed Tiles",
+            "type": "array"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "type",
+          "occurred_at"
+        ],
+        "title": "BoardStep",
+        "type": "object"
+      },
       "BoardSummary": {
         "properties": {
+          "budget_exceeded": {
+            "default": false,
+            "title": "Budget Exceeded",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -196,6 +314,230 @@
         ],
         "title": "BoardSummary",
         "type": "object"
+      },
+      "Decision": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At"
+          },
+          "entities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "first_contact_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Contact At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_transition_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Transition Id"
+          },
+          "merged_quotes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Merged Quotes",
+            "type": "array"
+          },
+          "needs_reassign": {
+            "default": false,
+            "title": "Needs Reassign",
+            "type": "boolean"
+          },
+          "open_transition_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Transition Id"
+          },
+          "origin": {
+            "default": "baseline",
+            "enum": [
+              "baseline",
+              "emerged"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "pending_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_tile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Tile Id"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "ruin_slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruin Slot"
+          },
+          "ruin_tile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruin Tile Id"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "spec_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Statement"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DecisionState",
+            "default": "confirmed"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "tile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Id"
+          }
+        },
+        "required": [
+          "id",
+          "statement"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "DecisionState": {
+        "enum": [
+          "confirmed",
+          "challenged",
+          "superseded",
+          "abandoned",
+          "new"
+        ],
+        "title": "DecisionState",
+        "type": "string"
       },
       "DraftDecision": {
         "properties": {
@@ -548,6 +890,42 @@
           "name"
         ],
         "title": "RepositoryVerifyResponse",
+        "type": "object"
+      },
+      "ReviewAction": {
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "discard",
+              "move"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "tile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Id"
+          }
+        },
+        "required": [
+          "draft_id",
+          "action"
+        ],
+        "title": "ReviewAction",
         "type": "object"
       },
       "SpecDocumentRef": {
@@ -949,6 +1327,94 @@
           }
         },
         "summary": "Extract"
+      }
+    },
+    "/api/baseline/review": {
+      "post": {
+        "operationId": "review_api_baseline_review_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaselineReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review"
       }
     },
     "/api/board": {

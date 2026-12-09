@@ -3,10 +3,12 @@ import {
   ApiError,
   getDraft,
   getJob,
+  reviewBaseline,
   startExtraction,
   type BoardResponse,
   type DraftItem,
   type JobSummary,
+  type ReviewAction,
   type Tile,
 } from '../api/client';
 import { HexBoard } from '../board/HexBoard';
@@ -27,6 +29,15 @@ type Props = {
   onReload: () => void;
 };
 
+type DraftHandlers = {
+  actions: Record<string, ReviewAction>;
+  activeTiles: Tile[];
+  disabled: boolean;
+  onAccept: (item: DraftItem) => void;
+  onDiscard: (item: DraftItem) => void;
+  onMove: (item: DraftItem, tileId: string | null) => void;
+};
+
 function isActive(job: JobSummary | null | undefined): job is JobSummary {
   return !!job && (job.status === 'queued' || job.status === 'running');
 }
@@ -40,6 +51,11 @@ function describeFailure(job: JobSummary): string {
 function describeError(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return 'Helmuth could not reach its backend. Try again.';
+}
+
+function effectiveTileId(item: DraftItem, action: ReviewAction | undefined): string | null {
+  if (action?.action === 'move') return action.tile_id ?? null;
+  return item.tile_id;
 }
 
 function JobProgress({ job, onFinished }: { job: JobSummary; onFinished: () => void }) {
@@ -110,35 +126,93 @@ function QuotedChunk({ item }: { item: DraftItem }) {
   );
 }
 
-function DraftGroup({ title, items }: { title: string; items: DraftItem[] }) {
+function DraftGroup({
+  title,
+  items,
+  handlers,
+}: {
+  title: string;
+  items: DraftItem[];
+  handlers: DraftHandlers;
+}) {
   return (
     <section className="draft-group">
       <h2>{title}</h2>
       <ul>
-        {items.map((item) => (
-          <li key={item.draft_id}>
-            <strong>{item.decision.statement}</strong>
-            <div className="section-path">{item.section_path}</div>
-            <QuotedChunk item={item} />
-          </li>
-        ))}
+        {items.map((item) => {
+          const action = handlers.actions[item.draft_id];
+          const tileId = effectiveTileId(item, action);
+          const accepted = action?.action === 'accept' || action?.action === 'move';
+          const discarded = action?.action === 'discard';
+          return (
+            <li key={item.draft_id}>
+              <strong>{item.decision.statement}</strong>
+              <div className="section-path">{item.section_path}</div>
+              <QuotedChunk item={item} />
+              <div className="draft-controls">
+                <button
+                  type="button"
+                  aria-pressed={accepted}
+                  onClick={() => handlers.onAccept(item)}
+                  disabled={handlers.disabled}
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={discarded}
+                  onClick={() => handlers.onDiscard(item)}
+                  disabled={handlers.disabled}
+                >
+                  Discard
+                </button>
+                <select
+                  aria-label="Tile"
+                  value={tileId ?? ''}
+                  onChange={(event) => handlers.onMove(item, event.target.value || null)}
+                  disabled={handlers.disabled}
+                >
+                  <option value="">Other</option>
+                  {handlers.activeTiles.map((tile) => (
+                    <option key={tile.id} value={tile.id}>
+                      {tile.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-function DraftList({ items, tiles }: { items: DraftItem[]; tiles: Tile[] }) {
-  const groups = tiles
-    .map((tile) => ({ tile, items: items.filter((item) => item.tile_id === tile.id) }))
+function DraftList({ items, handlers }: { items: DraftItem[]; handlers: DraftHandlers }) {
+  const groups = handlers.activeTiles
+    .map((tile) => ({
+      tile,
+      items: items.filter(
+        (item) => effectiveTileId(item, handlers.actions[item.draft_id]) === tile.id,
+      ),
+    }))
     .filter((group) => group.items.length > 0);
-  const known = new Set(tiles.map((tile) => tile.id));
-  const other = items.filter((item) => !item.tile_id || !known.has(item.tile_id));
+  const known = new Set(handlers.activeTiles.map((tile) => tile.id));
+  const other = items.filter((item) => {
+    const tileId = effectiveTileId(item, handlers.actions[item.draft_id]);
+    return !tileId || !known.has(tileId);
+  });
   return (
     <div className="draft">
       {groups.map((group) => (
-        <DraftGroup key={group.tile.id} title={group.tile.title} items={group.items} />
+        <DraftGroup
+          key={group.tile.id}
+          title={group.tile.title}
+          items={group.items}
+          handlers={handlers}
+        />
       ))}
-      {other.length > 0 && <DraftGroup title="Other" items={other} />}
+      {other.length > 0 && <DraftGroup title="Other" items={other} handlers={handlers} />}
     </div>
   );
 }
@@ -147,6 +221,8 @@ export function BaselineReview({ board, onReload }: Props) {
   const job = board.job;
   const running = isActive(job);
   const [items, setItems] = useState<DraftItem[]>([]);
+  const [actions, setActions] = useState<Record<string, ReviewAction>>({});
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -155,7 +231,10 @@ export function BaselineReview({ board, onReload }: Props) {
     let active = true;
     getDraft()
       .then((draft) => {
-        if (active) setItems(draft.items);
+        if (!active) return;
+        setItems(draft.items);
+        setActions({});
+        setConfirming(false);
       })
       .catch((failure: unknown) => {
         if (active) setError(describeError(failure));
@@ -168,6 +247,7 @@ export function BaselineReview({ board, onReload }: Props) {
   async function extract() {
     setBusy(true);
     setError(null);
+    setConfirming(false);
     try {
       await startExtraction();
       onReload();
@@ -178,7 +258,73 @@ export function BaselineReview({ board, onReload }: Props) {
     }
   }
 
+  function handleAccept(item: DraftItem) {
+    setConfirming(false);
+    setError(null);
+    setActions((current) => {
+      const existing = current[item.draft_id];
+      if (existing?.action === 'move') return current;
+      return { ...current, [item.draft_id]: { draft_id: item.draft_id, action: 'accept' } };
+    });
+  }
+
+  function handleDiscard(item: DraftItem) {
+    setConfirming(false);
+    setError(null);
+    setActions((current) => ({
+      ...current,
+      [item.draft_id]: { draft_id: item.draft_id, action: 'discard' },
+    }));
+  }
+
+  function handleMove(item: DraftItem, tileId: string | null) {
+    setConfirming(false);
+    setError(null);
+    setActions((current) => ({
+      ...current,
+      [item.draft_id]: { draft_id: item.draft_id, action: 'move', tile_id: tileId },
+    }));
+  }
+
+  const unreviewedCount = items.filter(
+    (item) => actions[item.draft_id] === undefined && item.status === 'pending',
+  ).length;
+
+  async function submitConfirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await reviewBaseline({ items: Object.values(actions), confirm: true });
+      setConfirming(false);
+      onReload();
+    } catch (failure) {
+      setConfirming(false);
+      setError(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function requestConfirm() {
+    setError(null);
+    if (unreviewedCount > 0) {
+      setConfirming(true);
+      return;
+    }
+    void submitConfirm();
+  }
+
   const failed = job?.status === 'failed';
+  const activeTiles = (board.tiles ?? []).filter((tile) => !tile.deleted_at);
+  const handlers: DraftHandlers = {
+    actions,
+    activeTiles,
+    disabled: busy,
+    onAccept: handleAccept,
+    onDiscard: handleDiscard,
+    onMove: handleMove,
+  };
+
   return (
     <main>
       <h1>Helmuth (draft board)</h1>
@@ -186,12 +332,30 @@ export function BaselineReview({ board, onReload }: Props) {
       {running && <JobProgress job={job} onFinished={onReload} />}
       {failed && <p role="status">{describeFailure(job)}</p>}
       {!running && (
-        <button type="button" onClick={extract} disabled={busy}>
-          {failed ? 'Retry extraction' : items.length > 0 ? 'Extract again' : 'Extract decisions'}
-        </button>
+        <div className="review-actions">
+          <button type="button" onClick={extract} disabled={busy}>
+            {failed ? 'Retry extraction' : items.length > 0 ? 'Extract again' : 'Extract decisions'}
+          </button>
+          {!failed && items.length > 0 && (
+            <button type="button" onClick={requestConfirm} disabled={busy}>
+              Confirm baseline
+            </button>
+          )}
+        </div>
+      )}
+      {confirming && (
+        <div className="confirm-warning" role="dialog" aria-label="Confirm baseline">
+          <p>{unreviewedCount} not reviewed will be accepted.</p>
+          <button type="button" onClick={() => void submitConfirm()} disabled={busy}>
+            Confirm anyway
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} disabled={busy}>
+            Cancel
+          </button>
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {!running && <DraftList items={items} tiles={board.tiles ?? []} />}
+      {!running && <DraftList items={items} handlers={handlers} />}
     </main>
   );
 }

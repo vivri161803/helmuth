@@ -1,4 +1,33 @@
-from helmuth.domain.models import BoardCreated, BoardState, Fact, Tile, TileCreated
+from collections.abc import Sequence
+from uuid import UUID
+
+from helmuth.domain import layout
+from helmuth.domain.models import (
+    BaselineConfirmed,
+    BoardCreated,
+    BoardState,
+    BoardStep,
+    Decision,
+    DecisionCreated,
+    Fact,
+    StoredEvent,
+    Tile,
+    TileCreated,
+)
+
+
+def _occupied_slots(state: BoardState, tile_id: UUID) -> set[int]:
+    used: set[int] = set()
+    for decision in state.decisions.values():
+        if (
+            decision.dismissed_at is None
+            and decision.tile_id == tile_id
+            and decision.slot is not None
+        ):
+            used.add(decision.slot)
+        if decision.ruin_tile_id == tile_id and decision.ruin_slot is not None:
+            used.add(decision.ruin_slot)
+    return used
 
 
 def apply(state: BoardState, fact: Fact) -> BoardState:
@@ -9,8 +38,78 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, TileCreated):
         tiles = {**state.tiles, fact.tile.id: fact.tile}
         return state.model_copy(update={"tiles": tiles})
+    if isinstance(fact, DecisionCreated):
+        decision = fact.decision
+        if decision.tile_id is None:
+            slot: int | None = None
+        elif decision.slot is not None:
+            slot = decision.slot
+        else:
+            slot = layout.first_free_slot(
+                decision.tile_id, _occupied_slots(state, decision.tile_id)
+            )
+        placed = decision.model_copy(update={"slot": slot})
+        decisions = {**state.decisions, placed.id: placed}
+        return state.model_copy(update={"decisions": decisions})
+    if isinstance(fact, BaselineConfirmed):
+        return state.model_copy(update={"status": "active", "time_zero": fact.time_zero})
     raise ValueError(f"unknown fact type: {fact.type}")
 
 
 def changed_tiles(before: BoardState, after: BoardState) -> list[Tile]:
     return [tile for tile_id, tile in after.tiles.items() if before.tiles.get(tile_id) != tile]
+
+
+def changed_decisions(before: BoardState, after: BoardState) -> list[Decision]:
+    return [
+        decision
+        for decision_id, decision in after.decisions.items()
+        if before.decisions.get(decision_id) != decision
+    ]
+
+
+def project(events: Sequence[StoredEvent], until: int | None = None) -> BoardState:
+    state = BoardState()
+    for event in events:
+        if until is not None and event.seq > until:
+            break
+        state = apply(state, event.fact)
+    return state
+
+
+def steps(events: Sequence[StoredEvent]) -> list[BoardStep]:
+    confirm_index: int | None = None
+    for index, event in enumerate(events):
+        if isinstance(event.fact, BaselineConfirmed):
+            confirm_index = index
+            break
+    if confirm_index is None:
+        return []
+    initial = BoardState()
+    state = initial
+    for event in events[: confirm_index + 1]:
+        state = apply(state, event.fact)
+    confirm_event = events[confirm_index]
+    assert isinstance(confirm_event.fact, BaselineConfirmed)
+    result = [
+        BoardStep(
+            seq=confirm_event.seq,
+            type=confirm_event.fact.type,
+            occurred_at=confirm_event.fact.time_zero,
+            changed_decisions=changed_decisions(initial, state),
+            changed_tiles=changed_tiles(initial, state),
+        )
+    ]
+    for event in events[confirm_index + 1 :]:
+        after = apply(state, event.fact)
+        result.append(
+            BoardStep(
+                seq=event.seq,
+                type=event.fact.type,
+                occurred_at=event.occurred_at,
+                changed_decisions=changed_decisions(state, after),
+                changed_tiles=changed_tiles(state, after),
+            )
+        )
+        state = after
+    return result

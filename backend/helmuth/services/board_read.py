@@ -1,10 +1,14 @@
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from helmuth import eventstore
 from helmuth.db.engine import connect
-from helmuth.db.tables import jobs, tiles
+from helmuth.db.tables import decisions, jobs, tiles
+from helmuth.domain import projection
+from helmuth.models import budget
 from helmuth.tenancy import RequestContext, find_board
 
 
@@ -22,6 +26,14 @@ async def _latest_job(conn: AsyncConnection, ctx: RequestContext) -> dict[str, A
         .first()
     )
     return dict(row) if row else None
+
+
+async def _budget_exceeded(conn: AsyncConnection, tenant_id: UUID) -> bool:
+    try:
+        await budget.check(conn, tenant_id)
+    except budget.BudgetExceeded:
+        return True
+    return False
 
 
 async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
@@ -47,12 +59,37 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             .mappings()
             .all()
         )
+        budget_exceeded = await _budget_exceeded(conn, ctx.tenant_id)
+        loaded_decisions = None
+        pending_count = None
+        board_steps = None
+        if board["status"] == "active":
+            decision_rows = (
+                (
+                    await conn.execute(
+                        select(*eventstore.DECISION_COLUMNS)
+                        .where(
+                            decisions.c.tenant_id == ctx.tenant_id,
+                            decisions.c.board_id == board["id"],
+                        )
+                        .order_by(decisions.c.created_at, decisions.c.id)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            loaded_decisions = [eventstore.decision_from_row(row) for row in decision_rows]
+            pending_count = sum(
+                1 for decision in loaded_decisions if decision.open_transition_id is not None
+            )
+            stored_events = await eventstore.load(conn, ctx.tenant_id, board["id"])
+            board_steps = projection.steps(stored_events)
     repository = (
         {"workspace": board["repo_workspace"], "slug": board["repo_slug"]}
         if board["repo_workspace"]
         else None
     )
-    return {
+    response: dict[str, Any] = {
         "status": board["status"],
         "board_project_key": board["jira_project_key"],
         "job": job,
@@ -64,6 +101,12 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             "repository": repository,
             "time_zero": board["time_zero"],
             "last_refresh_at": board["last_refresh_at"],
+            "budget_exceeded": budget_exceeded,
         },
         "tiles": [dict(row) for row in tile_rows],
     }
+    if board["status"] == "active":
+        response["decisions"] = loaded_decisions
+        response["pending_count"] = pending_count
+        response["steps"] = board_steps
+    return response

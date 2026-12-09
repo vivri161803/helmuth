@@ -14,6 +14,9 @@ export type BoardSetupResponse = Schemas['BoardSetupResponse'];
 export type ExtractionResponse = Schemas['ExtractionResponse'];
 export type DraftItem = Schemas['DraftItem'];
 export type DraftResponse = Schemas['DraftResponse'];
+export type ReviewAction = Schemas['ReviewAction'];
+export type BaselineReviewRequest = Schemas['BaselineReviewRequest'];
+export type BaselineReviewResponse = Schemas['BaselineReviewResponse'];
 export type JobResponse = Schemas['JobResponse'];
 export type JobSummary = Schemas['JobSummary'];
 
@@ -69,6 +72,10 @@ export function startExtraction(): Promise<ExtractionResponse> {
 
 export function getDraft(): Promise<DraftResponse> {
   return request<DraftResponse>('GET', '/api/baseline/draft');
+}
+
+export function reviewBaseline(body: BaselineReviewRequest): Promise<BaselineReviewResponse> {
+  return request<BaselineReviewResponse>('POST', '/api/baseline/review', body);
 }
 
 export function getJob(jobId: string): Promise<JobResponse> {
