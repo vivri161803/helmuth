@@ -60,7 +60,7 @@ function installBackend(options: {
 }
 
 function calls(path: string) {
-  return invokeRemote.mock.calls.map((c) => c[0] as Call).filter((c) => c.path === path);
+  return invokeRemote.mock.calls.map((c) => c[0] as Call).filter((c) => c.path.split('?')[0] === path);
 }
 
 async function fillAndVerify() {

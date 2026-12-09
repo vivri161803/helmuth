@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy import text
 
 from .data import (
     BITBUCKET_HOST,
@@ -68,7 +69,8 @@ class PgHandle:
 def pg(_pg_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[PgHandle]:
     monkeypatch.setenv("DATABASE_URL", _pg_url)
     handle = PgHandle(_pg_url)
-    handle.rows("TRUNCATE tenants, spend_global CASCADE")
+    with handle.engine.begin() as conn:
+        conn.execute(text("TRUNCATE tenants, spend_global CASCADE"))
     yield handle
     handle.engine.dispose()
 

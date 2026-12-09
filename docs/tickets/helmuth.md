@@ -106,6 +106,10 @@ Registro:
 - base: 43fe5bf
 - test congelati: 4e99f34 — backend/tests/integration/conftest.py, backend/tests/integration/data.py, backend/tests/integration/test_setup_repository.py, backend/tests/integration/test_tenancy.py, forge-app/static/board/src/setup/SetupWizard.test.tsx. Prima del congelamento ho tolto dalla fixture `fake_bitbucket` la sostituzione di `httpx.Client` sincrono: intercettava anche il `TestClient` di FastAPI e avrebbe fatto fallire i test anche con il codice giusto (il backend è tutto asincrono, DI8).
 - Interrotto su richiesta dell'utente (riavvio della sessione) dopo il Passo 3. Si riprende dal Passo 4A: implementazione. Le integrazioni richiedono Docker acceso.
+- Ripresa (2026-12-09): preflight rifatto, Antigravity disponibile (prova riuscita, `git status` invariato).
+- Passo 4A: codice scritto (migrazione `0001_initial` con tutte le tabelle del file 17, `db/`, `domain/models.py`, `projection.py`, `default_tiles.py`, `eventstore.py`, `crypto.py`, `tenancy.py` con `require_context`, `ingest/bitbucket.py`, `services/setup.py`, `services/board_read.py`, router `board.py` e `setup.py`, gestori di 422 e 500; pagina con `SetupWizard`, `HexBoard`, client tipizzato). Non ancora committato: due test congelati sono sbagliati, deviazione D5.
+- Con le due correzioni di D5 applicate in prova e poi annullate: backend 44 passati, frontend 5 passati; `ruff`, `mypy`, `eslint`, `build` e `check:api` puliti. File di test congelati intatti (`git diff 4e99f34` vuoto).
+- Scelte locali: le 7 tile proposte stanno anche in `src/setup/defaultTiles.ts`, perché il test congelato del wizard non prevede una chiamata che le legga dal backend (il design le vuole condivise con `default_tiles.py`); `POST /api/baseline/extract` dopo la creazione non si chiama ancora (T2); file 8 e 39 (proiezione della timeline e casi condivisi) rinviati ai ticket della timeline e delle pedine.
 
 ## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
 Tipo: fetta verticale
@@ -493,3 +497,11 @@ Il design dice: nelle richieste sincrone le chiamate ai modelli hanno una scaden
 La realtà: dalla pagina Helmuth una risposta del backend dopo 10 secondi arriva; una dopo 20 secondi non arriva (il backend risponde 200, la pagina resta appesa e poi fallisce). Il limite effettivo sta tra 10 e 20 secondi, oppure la risposta oltre una certa durata si perde.
 Proposta: scadenza complessiva di 12 secondi per le chiamate sincrone ai modelli (un solo nuovo tentativo dentro quel limite) e un timeout lato pagina, così la UI riceve sempre un errore nella forma prevista; rimisurare il limite esatto quando si scrive il primo endpoint sincrono.
 Impatto: DI43, «API del backend» (paragrafo sulle richieste sincrone), T13 (anteprima di `update_spec`), T15 (Rovo), T17 (MCP), T18 (pannello della issue). T0 non ne dipende.
+
+### D5 · T1 · Due test congelati di T1 sono sbagliati   [accettata]
+Il design dice: i test di accettazione verificano il comportamento; `GET /api/board?projectKey=` porta la chiave del progetto nella query string («API del backend»), e così la chiamano i test del backend.
+La realtà: (1) la fixture `pg` di `backend/tests/integration/conftest.py` svuota il database con `handle.rows("TRUNCATE …")`, che prova a leggere righe da un comando che non ne restituisce: tutti e 10 i test d'integrazione si fermano con `ResourceClosedError` prima di partire, qualunque sia il codice. (2) In `SetupWizard.test.tsx` la funzione `calls()` confronta il percorso esatto `/api/board`, mentre la pagina chiama `/api/board?projectKey=HELM`; `invokeRemote` non ha un campo per la query, quindi l'unico modo di far passare il test sarebbe spostare la chiave in un header, contro il design e i test del backend.
+Proposta: due correzioni di una riga nei test, senza cambiare cosa verificano: (1) eseguire il `TRUNCATE` con `engine.begin()` e `execute`, senza leggere righe; (2) in `calls()` confrontare il percorso senza la query string (`c.path.split('?')[0] === path`). Provate: con entrambe passano tutti i test.
+Impatto: solo T1 (file di test congelati al commit 4e99f34).
+Decisione dell'utente del 2026-12-09: accettata, correggere i due test come proposto.
+
