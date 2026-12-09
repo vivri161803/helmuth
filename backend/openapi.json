@@ -315,6 +315,40 @@
         "title": "BoardSummary",
         "type": "object"
       },
+      "ConfluenceSpace": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "ConfluenceSpace",
+        "type": "object"
+      },
+      "ConfluenceSpacesResponse": {
+        "properties": {
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/ConfluenceSpace"
+            },
+            "title": "Spaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spaces"
+        ],
+        "title": "ConfluenceSpacesResponse",
+        "type": "object"
+      },
       "Decision": {
         "properties": {
           "accepted_at": {
@@ -565,6 +599,42 @@
         ],
         "title": "DecisionState",
         "type": "string"
+      },
+      "DemoRequest": {
+        "properties": {
+          "confluence_space_key": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Confluence Space Key",
+            "type": "string"
+          },
+          "jira_project_key": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Jira Project Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jira_project_key",
+          "confluence_space_key"
+        ],
+        "title": "DemoRequest",
+        "type": "object"
+      },
+      "DemoResponse": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "DemoResponse",
+        "type": "object"
       },
       "DraftDecision": {
         "properties": {
@@ -2107,6 +2177,172 @@
           }
         },
         "summary": "Create Board"
+      }
+    },
+    "/api/setup/confluence-spaces": {
+      "get": {
+        "operationId": "confluence_spaces_api_setup_confluence_spaces_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfluenceSpacesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confluence Spaces"
+      }
+    },
+    "/api/setup/demo": {
+      "post": {
+        "operationId": "load_demo_api_setup_demo_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load Demo"
       }
     },
     "/api/setup/repository/verify": {

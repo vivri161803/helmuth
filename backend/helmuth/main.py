@@ -7,6 +7,7 @@ from helmuth.api import baseline, board, decisions, health, jobs, setup
 from helmuth.api.errors import install_error_handlers
 from helmuth.db.engine import create_engine
 from helmuth.jobs import build_baseline as build_baseline_job
+from helmuth.jobs import load_demo as load_demo_job
 from helmuth.jobs.worker import Worker
 
 
@@ -34,6 +35,6 @@ def create_app() -> FastAPI:
     return application
 
 
-JOB_MODULES = (build_baseline_job,)
+JOB_MODULES = (build_baseline_job, load_demo_job)
 
 app = create_app()

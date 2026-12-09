@@ -5,6 +5,7 @@ import { HexBoard } from './board/HexBoard';
 import { UI_COLORS } from './board/sprites/palette';
 import { PawnPanel } from './panel/PawnPanel';
 import { BaselineReview } from './review/BaselineReview';
+import { JobProgress } from './jobs/JobProgress';
 import { SetupWizard } from './setup/SetupWizard';
 
 type PageState =
@@ -134,7 +135,16 @@ export function App() {
 
   const { board, projectKey } = state;
   if (board.status === 'none') {
-    return <SetupWizard projectKey={projectKey} onBoardCreated={refresh} />;
+    const job = board.job;
+    if (job && job.type === 'load_demo' && (job.status === 'queued' || job.status === 'running')) {
+      return (
+        <main>
+          <h1>Helmuth</h1>
+          <JobProgress job={job} onFinished={refresh} label="Loading the demo project…" />
+        </main>
+      );
+    }
+    return <SetupWizard projectKey={projectKey} onBoardCreated={refresh} lastJob={job} />;
   }
   if (board.status === 'other_project') {
     return (

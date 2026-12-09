@@ -28,6 +28,9 @@ export type BaselineReviewRequest = Schemas['BaselineReviewRequest'];
 export type BaselineReviewResponse = Schemas['BaselineReviewResponse'];
 export type JobResponse = Schemas['JobResponse'];
 export type JobSummary = Schemas['JobSummary'];
+export type ConfluenceSpace = Schemas['ConfluenceSpace'];
+export type DemoRequest = Schemas['DemoRequest'];
+export type DemoResponse = Schemas['DemoResponse'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -101,4 +104,14 @@ export function getDecisionHistory(decisionId: string): Promise<DecisionHistoryR
     'GET',
     `/api/decisions/${encodeURIComponent(decisionId)}/history`,
   );
+}
+
+export function getConfluenceSpaces(): Promise<ConfluenceSpace[]> {
+  return request<{ spaces: ConfluenceSpace[] }>('GET', '/api/setup/confluence-spaces').then(
+    (body) => body.spaces,
+  );
+}
+
+export function startDemo(body: DemoRequest): Promise<DemoResponse> {
+  return request<DemoResponse>('POST', '/api/setup/demo', body);
 }

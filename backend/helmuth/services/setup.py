@@ -1,13 +1,20 @@
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from helmuth import eventstore
 from helmuth.api.errors import ApiError
 from helmuth.crypto import encrypt_token
 from helmuth.db.engine import connect
-from helmuth.db.tables import boards, spec_documents
+from helmuth.db.tables import boards, spec_documents, tenants
 from helmuth.domain.models import BoardCreated, Fact, RepositoryRef, Tile, TileCreated, TileSpec
+from helmuth.ingest.atlassian import (
+    AtlassianError,
+    AtlassianTokenRejected,
+    cloud_id_from_api_base_url,
+)
 from helmuth.ingest.bitbucket import (
     BitbucketUnavailable,
     InvalidRepositoryUrl,
@@ -15,6 +22,9 @@ from helmuth.ingest.bitbucket import (
     RepositoryAccessDenied,
     fetch_repository,
 )
+from helmuth.ingest.confluence import ConfluenceClient
+from helmuth.jobs import queue
+from helmuth.models import budget
 from helmuth.tenancy import RequestContext, find_board
 
 
@@ -90,3 +100,52 @@ async def create_board(
                 raise _board_exists() from error
         raise
     return board_id
+
+
+def _system_token(ctx: RequestContext) -> str:
+    token = ctx.invocation.system_token
+    if not token:
+        raise ApiError(401, "invalid_fit", "The app system token is missing")
+    return token
+
+
+async def list_confluence_spaces(ctx: RequestContext) -> list[dict[str, str]]:
+    client = ConfluenceClient(
+        cloud_id_from_api_base_url(ctx.invocation.api_base_url), _system_token(ctx)
+    )
+    try:
+        spaces = await client.spaces()
+    except (AtlassianError, AtlassianTokenRejected) as error:
+        raise ApiError(502, "upstream_error", "Confluence did not answer") from error
+    return [{"key": space["key"], "name": space["name"]} for space in spaces]
+
+
+async def start_demo(ctx: RequestContext, jira_project_key: str, confluence_space_key: str) -> UUID:
+    token = _system_token(ctx)
+    today = datetime.now(UTC).date()
+    async with connect(ctx.engine) as conn:
+        if await find_board(conn, ctx.tenant_id):
+            raise _board_exists()
+        loaded_on = (
+            await conn.execute(
+                select(tenants.c.demo_loaded_on)
+                .where(tenants.c.id == ctx.tenant_id)
+                .with_for_update()
+            )
+        ).scalar_one()
+        if loaded_on == today:
+            raise ApiError(
+                429, "demo_daily_limit", "The demo project can be loaded once a day per site"
+            )
+        await budget.check(conn, ctx.tenant_id)
+        await conn.execute(
+            update(tenants).where(tenants.c.id == ctx.tenant_id).values(demo_loaded_on=today)
+        )
+    params = {
+        "jira_project_key": jira_project_key,
+        "confluence_space_key": confluence_space_key,
+        "actor": ctx.invocation.account_id or "system",
+    }
+    return await queue.enqueue(
+        ctx.engine, ctx.tenant_id, None, "load_demo", params=params, tokens={"system": token}
+    )

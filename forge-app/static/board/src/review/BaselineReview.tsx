@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ApiError,
   getDraft,
-  getJob,
   reviewBaseline,
   startExtraction,
   type BoardResponse,
@@ -12,8 +11,7 @@ import {
   type Tile,
 } from '../api/client';
 import { HexBoard } from '../board/HexBoard';
-
-const POLL_MILLISECONDS = 2000;
+import { JobProgress } from '../jobs/JobProgress';
 
 const JOB_ERRORS: Record<string, string> = {
   model_unavailable: 'the model provider is unavailable',
@@ -56,49 +54,6 @@ function describeError(error: unknown): string {
 function effectiveTileId(item: DraftItem, action: ReviewAction | undefined): string | null {
   if (action?.action === 'move') return action.tile_id ?? null;
   return item.tile_id;
-}
-
-function JobProgress({ job, onFinished }: { job: JobSummary; onFinished: () => void }) {
-  const [progress, setProgress] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = () => {
-      getJob(job.id)
-        .then((current) => {
-          if (!active) return;
-          if (current.status === 'done' || current.status === 'failed') {
-            onFinished();
-            return;
-          }
-          setProgress(current.progress);
-          timer = setTimeout(poll, POLL_MILLISECONDS);
-        })
-        .catch(() => {
-          if (active) timer = setTimeout(poll, POLL_MILLISECONDS);
-        });
-    };
-    poll();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [job.id, onFinished]);
-
-  return (
-    <div className="job-progress">
-      <p>Extracting decisions from the specification documents…</p>
-      {progress === null ? (
-        <progress max={100} aria-label="Extraction progress" />
-      ) : (
-        <>
-          <progress max={100} value={progress} aria-label="Extraction progress" />
-          <span> {progress}%</span>
-        </>
-      )}
-    </div>
-  );
 }
 
 function quoteSpan(item: DraftItem): [number, number] | null {
@@ -329,7 +284,7 @@ export function BaselineReview({ board, onReload }: Props) {
     <main>
       <h1>Helmuth (draft board)</h1>
       <HexBoard tiles={board.tiles ?? []} />
-      {running && <JobProgress job={job} onFinished={onReload} />}
+      {running && <JobProgress job={job} onFinished={onReload} label="Extracting decisions from the specification documents…" />}
       {failed && <p role="status">{describeFailure(job)}</p>}
       {!running && (
         <div className="review-actions">

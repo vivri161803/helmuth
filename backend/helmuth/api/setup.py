@@ -69,3 +69,33 @@ async def create_board(body: BoardSetupRequest, ctx: Context) -> BoardSetupRespo
         documents=[(document.kind, document.ref) for document in body.spec_documents],
     )
     return BoardSetupResponse(board_id=board_id)
+
+
+class DemoRequest(BaseModel):
+    jira_project_key: str = Field(min_length=1, max_length=50)
+    confluence_space_key: str = Field(min_length=1, max_length=255)
+
+
+class DemoResponse(BaseModel):
+    job_id: UUID
+
+
+class ConfluenceSpace(BaseModel):
+    key: str
+    name: str
+
+
+class ConfluenceSpacesResponse(BaseModel):
+    spaces: list[ConfluenceSpace]
+
+
+@router.get("/confluence-spaces", response_model=ConfluenceSpacesResponse)
+async def confluence_spaces(ctx: Context) -> ConfluenceSpacesResponse:
+    spaces = await setup_service.list_confluence_spaces(ctx)
+    return ConfluenceSpacesResponse(spaces=[ConfluenceSpace(**space) for space in spaces])
+
+
+@router.post("/demo", response_model=DemoResponse)
+async def load_demo(body: DemoRequest, ctx: Context) -> DemoResponse:
+    job_id = await setup_service.start_demo(ctx, body.jira_project_key, body.confluence_space_key)
+    return DemoResponse(job_id=job_id)

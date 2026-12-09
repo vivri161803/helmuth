@@ -140,6 +140,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/confluence-spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confluence Spaces */
+        get: operations["confluence_spaces_api_setup_confluence_spaces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load Demo */
+        post: operations["load_demo_api_setup_demo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/repository/verify": {
         parameters: {
             query?: never;
@@ -277,6 +311,18 @@ export interface components {
             /** Time Zero */
             time_zero: string | null;
         };
+        /** ConfluenceSpace */
+        ConfluenceSpace: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** ConfluenceSpacesResponse */
+        ConfluenceSpacesResponse: {
+            /** Spaces */
+            spaces: components["schemas"]["ConfluenceSpace"][];
+        };
         /** Decision */
         Decision: {
             /** Accepted At */
@@ -346,6 +392,21 @@ export interface components {
          * @enum {string}
          */
         DecisionState: "confirmed" | "challenged" | "superseded" | "abandoned" | "new";
+        /** DemoRequest */
+        DemoRequest: {
+            /** Confluence Space Key */
+            confluence_space_key: string;
+            /** Jira Project Key */
+            jira_project_key: string;
+        };
+        /** DemoResponse */
+        DemoResponse: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
         /** DraftDecision */
         DraftDecision: {
             /**
@@ -933,6 +994,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardSetupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confluence_spaces_api_setup_confluence_spaces_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfluenceSpacesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    load_demo_api_setup_demo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoResponse"];
                 };
             };
             /** @description Validation Error */

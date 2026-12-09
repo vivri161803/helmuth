@@ -2,8 +2,12 @@ import { useState, type FormEvent } from 'react';
 import {
   ApiError,
   createBoard,
+  getConfluenceSpaces,
+  startDemo,
   startExtraction,
   verifyRepository,
+  type ConfluenceSpace,
+  type JobSummary,
   type RepositoryVerifyResponse,
 } from '../api/client';
 import { DEFAULT_TILES } from './defaultTiles';
@@ -11,7 +15,28 @@ import { DEFAULT_TILES } from './defaultTiles';
 type Props = {
   projectKey: string;
   onBoardCreated: () => void;
+  lastJob?: JobSummary | null;
 };
+
+function DemoFailure({ job }: { job: JobSummary }) {
+  if (job.error === 'app_missing_permissions') {
+    return (
+      <div className="demo-failure">
+        <p>Helmuth cannot create issues in this Jira project, so the demo was not loaded.</p>
+        <p>
+          Give the app access in the project settings (Project settings, Access), or load the demo
+          into a company-managed project.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <p className="demo-failure">
+      The last demo load stopped ({job.error ?? 'unknown error'}). Issues and pages already created
+      stay in Jira and Confluence: try again, preferably in an empty project.
+    </p>
+  );
+}
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError) {
@@ -23,8 +48,10 @@ function describeError(error: unknown): string {
   return 'Helmuth could not reach its backend. Try again.';
 }
 
-export function SetupWizard({ projectKey, onBoardCreated }: Props) {
-  const [step, setStep] = useState<'choose' | 'repository'>('choose');
+export function SetupWizard({ projectKey, onBoardCreated, lastJob }: Props) {
+  const [step, setStep] = useState<'choose' | 'repository' | 'demo'>('choose');
+  const [spaces, setSpaces] = useState<ConfluenceSpace[]>([]);
+  const [spaceKey, setSpaceKey] = useState('');
   const [repositoryUrl, setRepositoryUrl] = useState('');
   const [token, setToken] = useState('');
   const [verified, setVerified] = useState<RepositoryVerifyResponse | null>(null);
@@ -39,6 +66,32 @@ export function SetupWizard({ projectKey, onBoardCreated }: Props) {
   function editToken(value: string) {
     setToken(value);
     setVerified(null);
+  }
+
+  async function openDemo() {
+    setStep('demo');
+    setError(null);
+    try {
+      const found = await getConfluenceSpaces();
+      setSpaces(found);
+      setSpaceKey(found[0]?.key ?? '');
+    } catch (failure) {
+      setError(describeError(failure));
+    }
+  }
+
+  async function loadDemo(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await startDemo({ jira_project_key: projectKey, confluence_space_key: spaceKey });
+      onBoardCreated();
+    } catch (failure) {
+      setError(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verify(event: FormEvent) {
@@ -79,10 +132,37 @@ export function SetupWizard({ projectKey, onBoardCreated }: Props) {
   return (
     <section className="setup">
       <h1>Set up Helmuth</h1>
+      {lastJob?.type === 'load_demo' && lastJob.status === 'failed' && <DemoFailure job={lastJob} />}
       {step === 'choose' && (
-        <button type="button" onClick={() => setStep('repository')}>
-          Link a Bitbucket repository
-        </button>
+        <div className="setup-choices">
+          <button type="button" onClick={openDemo}>
+            Load demo project
+          </button>
+          <button type="button" onClick={() => setStep('repository')}>
+            Link a Bitbucket repository
+          </button>
+        </div>
+      )}
+      {step === 'demo' && (
+        <form onSubmit={loadDemo}>
+          <p>
+            Helmuth creates the demo issues in this project and the demo pages in the Confluence
+            space you choose, then extracts the baseline.
+          </p>
+          <label>
+            Confluence space
+            <select value={spaceKey} onChange={(event) => setSpaceKey(event.target.value)} required>
+              {spaces.map((space) => (
+                <option key={space.key} value={space.key}>
+                  {space.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={busy || !spaceKey}>
+            Load the demo
+          </button>
+        </form>
       )}
       {step === 'repository' && (
         <form onSubmit={verify}>

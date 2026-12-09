@@ -11,6 +11,7 @@ from helmuth.config import get_settings
 from helmuth.crypto import decrypt_token
 from helmuth.db.engine import connect
 from helmuth.db.tables import boards, chunks, draft_decisions, spec_documents, tenants, tiles
+from helmuth.demo.scenario import load_scenario
 from helmuth.ingest import bitbucket, confluence
 from helmuth.ingest.atlassian import (
     AtlassianError,
@@ -23,7 +24,13 @@ from helmuth.models import budget, embeddings
 from helmuth.pipeline import chunking, dedupe, extraction, quote_check, tile_assign
 
 DOWNLOAD_DONE_PROGRESS = 30
+DEMO_DATE_PROPERTY = "helmuth.demo_date"
 EXTRACTION_DONE_PROGRESS = 80
+
+
+def _parse_iso(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -68,11 +75,20 @@ async def _api_base_url(conn: AsyncConnection, tenant_id: UUID) -> str:
     return value
 
 
-async def _download_confluence(cloud_id: str, ref: str, token: str | None) -> Downloaded:
+async def _download_confluence(
+    cloud_id: str, ref: str, token: str | None, is_demo: bool
+) -> Downloaded:
     if not token:
         raise JobFailed("token_expired")
     try:
         page = await confluence.get_page(cloud_id, ref, token)
+        version_date = page.version_date
+        if is_demo:
+            simulated = await confluence.ConfluenceClient(cloud_id, token).get_property(
+                ref, DEMO_DATE_PROPERTY
+            )
+            if simulated:
+                version_date = _parse_iso(str(simulated))
     except AtlassianTokenRejected as error:
         raise JobFailed("token_expired") from error
     except AtlassianError as error:
@@ -80,7 +96,7 @@ async def _download_confluence(cloud_id: str, ref: str, token: str | None) -> Do
     return Downloaded(
         title=page.title,
         version=str(page.version),
-        version_date=page.version_date,
+        version_date=version_date,
         chunks=chunking.chunk_storage_html(page.storage_html, page.title),
     )
 
@@ -147,7 +163,18 @@ async def _download(run: JobRun) -> None:
         for index, document in enumerate(documents):
             if document["kind"] == "confluence":
                 downloaded = await _download_confluence(
-                    cloud_id, document["ref"], run.tokens.get("system")
+                    cloud_id, document["ref"], run.tokens.get("system"), board["is_demo"]
+                )
+            elif board["is_demo"]:
+                readme = load_scenario()["spec"]["readme"]
+                if document["ref"] != (readme.get("path") or "README.md"):
+                    warnings.append(f"missing repository file: {document['ref']}")
+                    continue
+                downloaded = Downloaded(
+                    title=document["ref"],
+                    version="demo",
+                    version_date=_parse_iso(str(readme["date"])),
+                    chunks=chunking.chunk_markdown(readme["body"], document["ref"]),
                 )
             elif head is not None and repo_token and workspace and slug:
                 try:
