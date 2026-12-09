@@ -139,7 +139,7 @@ Registro:
 - MINORI: (1) la registrazione del job `build_baseline` dipende da un import in `main.py` tenuto vivo con `JOB_MODULES`: meglio una registrazione esplicita; (2) i `repo_file` cancellati dal repository restano in `spec_documents` e producono solo un avviso; (3) con `MODEL_CONCURRENCY` > 1 il tetto si può superare di poco, perché il controllo avviene prima di ogni chiamata; (4) il wizard ignora un errore all'avvio dell'estrazione dopo la creazione (per esempio il 429 del tetto): l'utente lo vede solo premendo «Extract decisions»; (5) `run.report` aggiorna `jobs` dopo ogni documento e ogni chunk, mentre il file 24 dice «al massimo ogni 30 secondi»; (6) un `repo_file` saltato perché manca il token del repository non lascia un avviso.
 - **Chiusura (2026-12-09):** sha finale 8473eef. A1–A4 soddisfatti.
 
-## T3 · Rivedere e confermare la baseline   [in-corso]
+## T3 · Rivedere e confermare la baseline   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 1; G2; Decisioni (D20); Piano, `POST /api/baseline/review`, file 12, file 35 (servizio `baseline.py`), DI2, DI42
 Dipende da: T2
@@ -154,6 +154,14 @@ Accettazione:
 Fuori scope: primo replay dopo la conferma (T7), aspetto grafico definitivo delle pedine (T4).
 Registro:
 - base: 750b80b
+- test congelati: 19a7f8b — backend/tests/integration/baseline/test_review.py, forge-app/static/board/src/review/BaselineConfirm.test.tsx. Prima del congelamento due test della UI si contraddicevano (un clic su «Confirm baseline» con bozze non riviste doveva sia inviare sia mostrare l'avviso): corretti dall'agente prima del commit. Regola: con bozze non riviste il primo clic mostra «N not reviewed will be accepted» e serve una seconda conferma; senza, il clic invia subito.
+- agy: tentativo 1 avviato
+- agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, esito FATTO
+- Verifica del master: HEAD invariato, solo file di produzione, backend 69 passati, frontend 13 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
+- esecutore: agy (tentativi 1) — commit d5df67b
+- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 69 test backend e 13 frontend passati, test congelati intatti rispetto a 19a7f8b, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
+- MINORI: (1) se `boards.time_zero` è nullo (conferma senza estrazione o senza documenti datati) la conferma usa l'ora corrente invece di rifiutare: per D20 andrebbe un 409 `invalid_state`; (2) `POST /api/baseline/review` non rifiuta la conferma mentre un `build_baseline` è in coda o in corso (la UI nasconde il pulsante, l'API no); (3) `layout.slot_capacity` non è ancora usata (servirà in T4); (4) `decisions[]` di `GET /api/board` non porta `created_at`, `tenant_id`, `board_id` (il design dice «le colonne tranne `embedding`»); (5) i test della revisione stanno in `BaselineConfirm.test.tsx` invece che in `BaselineReview.test.tsx` (file 15), perché quest'ultimo era già congelato da T2; (6) «Accept» su una bozza già spostata non cambia nulla (lo spostamento vale già come accettazione).
+- **Chiusura (2026-12-09):** sha finale d5df67b. A1–A4 soddisfatti.
 
 ## T4 · Board esagonale con pedine, stati e spostamento manuale   [todo]
 Tipo: fetta verticale
