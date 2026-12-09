@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
+from pydantic_core import InitErrorDetails, PydanticCustomError, ValidationError
 
 from helmuth.db.engine import connect
 from helmuth.domain.models import BoardStep, DecisionState
@@ -26,8 +27,24 @@ class TransitionReviewRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_correction_fields(self) -> "TransitionReviewRequest":
-        if self.outcome == "corrected" and self.statement is None:
-            raise ValueError("statement is required when correcting a transition")
+        if self.outcome != "corrected":
+            return self
+        errors: list[InitErrorDetails] = []
+        for field_name in ("state", "statement", "tile_id"):
+            if field_name not in self.model_fields_set:
+                errors.append({"type": "missing", "loc": (field_name,), "input": None})
+        if "statement" in self.model_fields_set and self.statement is None:
+            errors.append(
+                {
+                    "type": PydanticCustomError(
+                        "value_error", "statement is required when correcting a transition"
+                    ),
+                    "loc": ("statement",),
+                    "input": None,
+                }
+            )
+        if errors:
+            raise ValidationError.from_exception_data(self.__class__.__name__, errors)
         return self
 
 

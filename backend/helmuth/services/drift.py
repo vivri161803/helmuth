@@ -182,12 +182,15 @@ def _optional_uuid(value: Any) -> UUID | None:
     return value if isinstance(value, UUID) else UUID(str(value))
 
 
+TRANSITION_EVENT_TYPES = ("transition_proposed", "evidence_added", "transition_reviewed")
+
+
 def _build_pending_transition(
     decision: Decision,
     transition_events: Sequence[Mapping[Any, Any]],
     board_url: str | None,
 ) -> PendingTransition:
-    proposed = transition_events[0]
+    proposed = next(row for row in transition_events if row["type"] == "transition_proposed")
     proposed_payload: dict[str, Any] = proposed["payload"] or {}
     raw_from = proposed_payload.get("from_state")
     from_state = DecisionState(raw_from) if raw_from else None
@@ -202,9 +205,11 @@ def _build_pending_transition(
         for entry in (proposed_payload.get("evidence") or [])
         if isinstance(entry, Mapping) and entry.get("ref")
     ]
-    for row in transition_events[1:]:
+    for row in transition_events:
+        last_seq = max(last_seq, int(row["seq"]))
+        if row["type"] != "evidence_added":
+            continue
         payload: dict[str, Any] = row["payload"] or {}
-        last_seq = int(row["seq"])
         to_state = DecisionState(payload["to_state"])
         relation = payload["relation"]
         if to_state == DecisionState.SUPERSEDED:
@@ -271,7 +276,7 @@ async def list_pending_transitions(
                     events.c.tenant_id == tenant_id,
                     events.c.board_id == board_id,
                     events.c.decision_id.in_([d.id for d in open_decisions]),
-                    events.c.type.in_(("transition_proposed", "evidence_added")),
+                    events.c.type.in_(TRANSITION_EVENT_TYPES),
                 )
                 .order_by(events.c.seq)
             )
@@ -340,7 +345,7 @@ async def _load_transition_events(
     board_id: UUID,
     decision_id: UUID,
     transition_id: UUID,
-) -> tuple[list[Mapping[Any, Any]], list[Mapping[Any, Any]]]:
+) -> list[Mapping[Any, Any]]:
     event_rows = (
         (
             await conn.execute(
@@ -355,9 +360,7 @@ async def _load_transition_events(
                     events.c.tenant_id == tenant_id,
                     events.c.board_id == board_id,
                     events.c.decision_id == decision_id,
-                    events.c.type.in_(
-                        ("transition_proposed", "evidence_added", "transition_reviewed")
-                    ),
+                    events.c.type.in_(TRANSITION_EVENT_TYPES),
                 )
                 .order_by(events.c.seq)
             )
@@ -366,22 +369,16 @@ async def _load_transition_events(
         .all()
     )
     transition_events: list[Mapping[Any, Any]] = []
-    review_events: list[Mapping[Any, Any]] = []
     for row in event_rows:
         payload = row["payload"] or {}
         if row["type"] == "transition_proposed" and row["id"] == transition_id:
             transition_events.append(row)
         elif (
-            row["type"] == "evidence_added"
+            row["type"] in ("evidence_added", "transition_reviewed")
             and _optional_uuid(payload.get("transition_id")) == transition_id
         ):
             transition_events.append(row)
-        elif (
-            row["type"] == "transition_reviewed"
-            and _optional_uuid(payload.get("transition_id")) == transition_id
-        ):
-            review_events.append(row)
-    return transition_events, review_events
+    return transition_events
 
 
 async def _build_review_facts(
@@ -425,7 +422,12 @@ async def _build_review_facts(
     if correction is None:
         raise ApiError(422, "validation_error", "Correction fields are required")
     if correction.state is None and decision.origin != "emerged":
-        raise ApiError(422, "validation_error", "State is required for baseline decisions")
+        raise ApiError(
+            422,
+            "validation_error",
+            "State is required for baseline decisions",
+            detail=[{"loc": ["body", "state"], "msg": "State is required for baseline decisions"}],
+        )
     if correction.tile_id is not None and not await _is_live_tile(
         conn, tenant_id, board_id, correction.tile_id
     ):
@@ -576,18 +578,17 @@ async def confirm_transition(
         decision = eventstore.decision_from_row(decision_row)
         if decision.last_transition_id != transition_id:
             raise ApiError(409, "invalid_state", "Only the latest transition can be reviewed")
-        transition_events, review_events = await _load_transition_events(
+        transition_events = await _load_transition_events(
             conn, tenant_id, board_id, decision_id, transition_id
         )
-        if not transition_events:
+        if not any(row["type"] == "transition_proposed" for row in transition_events):
             raise ApiError(404, "not_found", f"Transition {transition_id} not found")
         site_url, project_key, app_id, environment_id = await _url_context(
             conn, tenant_id, board_id
         )
         board_url = _board_url(site_url, project_key, app_id, environment_id, decision_id)
         snapshot = _build_pending_transition(decision, transition_events, board_url)
-        latest_seq = max([snapshot.last_seq, *(int(row["seq"]) for row in review_events)])
-        if expected_seq != latest_seq:
+        if expected_seq != snapshot.last_seq:
             raise ApiError(
                 409,
                 "stale_seq",
