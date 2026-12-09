@@ -86,7 +86,7 @@ Registro:
   - **Da riportare nel design doc:** il FIT contiene `context.siteUrl`, quindi `tenants.site_url` non richiede `serverInfo`; il FIT contiene `app.installation.id`, la chiave che la documentazione consiglia; base URL di Confluence dal `cloudId`; `storage.inScopeEUD: true` nel remote; nome del modello di embedding `openai/text-embedding-3-small`; le risposte di OpenRouter portano `usage.cost`; `mcp` 2.x ha rinominato `FastMCP` (file 36); D1 su Fly; D2 su `preUninstall`; D3 sul timeout; lettura di `decision` da `extension.location`; Teamwork Graph che richiede un nome di operazione `azienda_operazione`.
 2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
 
-## T1 · Collegare un repository e vedere la board con le 7 tile   [todo]
+## T1 · Collegare un repository e vedere la board con le 7 tile   [in-corso]
 Tipo: tracer bullet
 Fonte: CUJ 1 (prima parte); Decisioni (D6, D9, D19); Piano, «Event store: tipi di fatto», «API del backend» (errori, `GET /api/board`, `setup/repository/verify`, `setup/board`), file 6, 7, 8, 11, 17, 19–23, 27 (tile proposte), 35, 37, 39; Non-Functional Requirements (sicurezza)
 Dipende da: T0
@@ -101,7 +101,9 @@ Accettazione:
 - T1-A5 — Dati due siti diversi, quando ciascuno legge la propria board, allora nessuno dei due vede board, eventi o token dell'altro.
 Fuori scope: estrazione delle decisioni, modifica delle tile nel wizard, documenti di specifica suggeriti, progetto demo.
 Registro:
-- **Prima di iniziare (richiesta dell'utente, 2026-12-09):** chiedere all'utente di cancellare la pagina Confluence «Helmuth probe …» rimasta nel suo spazio personale dalle prove di T0, e aspettare la conferma prima di avviare l'implementazione.
+- Pagina Confluence «Helmuth probe …» delle prove di T0: cancellata dall'utente (confermato il 2026-12-09).
+- Preflight: Antigravity disponibile (agy 1.5.27, prova riuscita; la risposta ripete il JSON più volte, vale il primo oggetto).
+- base: 43fe5bf
 
 ## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
 Tipo: fetta verticale
