@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -32,6 +33,8 @@ STATUS_CATEGORIES = {
 }
 WONT_DO = "Won't Do"
 WONT_DO_LABEL = "wont-do"
+WONT_DO_NAME = re.compile(r"won.?t\s*do", re.IGNORECASE)
+TARGET_STATUS_NAMES = {"todo": "To Do", "in_progress": "In Progress", "done": "Done"}
 DEPENDENCY_FILES = {
     "requirements.txt",
     "pyproject.toml",
@@ -64,6 +67,22 @@ def _is_dependency_file(path: str) -> bool:
     return (
         name in DEPENDENCY_FILES or lowered.startswith("config/") or name.endswith(CONFIG_SUFFIXES)
     )
+
+
+def _status_name(transition: dict[str, Any]) -> str:
+    return str((transition.get("to") or {}).get("name") or transition.get("name") or "")
+
+
+def _preferred(options: list[dict[str, Any]], target: str) -> dict[str, Any]:
+    wanted = TARGET_STATUS_NAMES.get(target, "").casefold()
+    for transition in options:
+        if _status_name(transition).casefold() == wanted:
+            return transition
+    if target == "done":
+        for transition in options:
+            if not WONT_DO_NAME.search(_status_name(transition)):
+                return transition
+    return options[0]
 
 
 def _issue_ref(key: str) -> str:
@@ -102,7 +121,7 @@ class DemoLoader:
         if not options:
             return False
         if target != "wont_do":
-            await self.jira.transition(issue_key, str(options[0]["id"]))
+            await self.jira.transition(issue_key, str(_preferred(options, target)["id"]))
             return True
         for transition in options:
             allowed = (

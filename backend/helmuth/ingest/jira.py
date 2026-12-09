@@ -63,7 +63,9 @@ class JiraClient:
         await self._call("PUT", f"/issue/{issue_key}/properties/{name}", body=value)
 
     async def transitions(self, issue_key: str) -> list[dict[str, Any]]:
-        result = await self._call("GET", f"/issue/{issue_key}/transitions")
+        result = await self._call(
+            "GET", f"/issue/{issue_key}/transitions", params={"expand": "transitions.fields"}
+        )
         return list((result or {}).get("transitions") or [])
 
     async def transition(
