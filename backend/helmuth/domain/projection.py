@@ -10,10 +10,15 @@ from helmuth.domain.models import (
     Decision,
     DecisionCreated,
     DecisionMoved,
+    DecisionState,
+    EvidenceAdded,
+    EvidenceAttached,
     Fact,
     StoredEvent,
     Tile,
     TileCreated,
+    TransitionProposed,
+    TransitionReviewed,
 )
 
 
@@ -29,6 +34,16 @@ def _occupied_slots(state: BoardState, tile_id: UUID) -> set[int]:
         if decision.ruin_tile_id == tile_id and decision.ruin_slot is not None:
             used.add(decision.ruin_slot)
     return used
+
+
+def _update_decision(
+    state: BoardState, decision_id: UUID, changes: dict[str, object]
+) -> BoardState:
+    existing = state.decisions.get(decision_id)
+    if existing is None:
+        raise ValueError(f"unknown decision: {decision_id}")
+    updated = existing.model_copy(update=changes)
+    return state.model_copy(update={"decisions": {**state.decisions, decision_id: updated}})
 
 
 def apply(state: BoardState, fact: Fact) -> BoardState:
@@ -69,6 +84,47 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
         return state.model_copy(update={"decisions": decisions})
     if isinstance(fact, BaselineConfirmed):
         return state.model_copy(update={"status": "active", "time_zero": fact.time_zero})
+    if isinstance(fact, TransitionProposed):
+        return _update_decision(
+            state,
+            fact.decision_id,
+            {
+                "state": fact.to_state,
+                "pending_state": fact.to_state,
+                "pending_tile_id": fact.new_tile_id,
+                "open_transition_id": fact.transition_id,
+                "last_transition_id": fact.transition_id,
+            },
+        )
+    if isinstance(fact, EvidenceAdded):
+        return _update_decision(
+            state,
+            fact.decision_id,
+            {
+                "state": fact.to_state,
+                "pending_state": fact.to_state,
+                "pending_tile_id": fact.new_tile_id,
+            },
+        )
+    if isinstance(fact, EvidenceAttached):
+        return state
+    if isinstance(fact, TransitionReviewed):
+        existing = state.decisions.get(fact.decision_id)
+        if existing is None:
+            raise ValueError(f"unknown decision: {fact.decision_id}")
+        final: DecisionState = existing.pending_state or existing.state
+        if fact.outcome == "corrected" and fact.corrected_state is not None:
+            final = fact.corrected_state
+        return _update_decision(
+            state,
+            fact.decision_id,
+            {
+                "state": final,
+                "pending_state": None,
+                "pending_tile_id": None,
+                "open_transition_id": None,
+            },
+        )
     raise ValueError(f"unknown fact type: {fact.type}")
 
 

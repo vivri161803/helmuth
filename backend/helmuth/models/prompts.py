@@ -52,3 +52,43 @@ def same_decision(first: str, second: str) -> str:
             untrusted(second),
         ]
     )
+
+
+def change_extraction(text: str) -> str:
+    return "\n\n".join(
+        [
+            "You read one change from a software project (issue, comments, status changes, "
+            "pull requests or page edits) and extract the design decisions it states or "
+            "proposes. A decision is a choice about the system: a technology, a structure, a "
+            "rule, a scope boundary or a target.",
+            "For every decision return: statement (one short sentence in English), rationale "
+            "(why, or an empty string), alternatives (options that were rejected), entities "
+            "(named systems, services or technologies) and quote (a fragment copied verbatim "
+            "from the change). If the change states no decision, return an empty list.",
+            UNTRUSTED_NOTICE,
+            untrusted(text),
+        ]
+    )
+
+
+def classification(statement: str, candidates: list[str], change_text: str) -> str:
+    listed = "\n".join(f"{index}: {candidate}" for index, candidate in enumerate(candidates))
+    return "\n\n".join(
+        [
+            "You compare a change in a software project with decisions recorded in the "
+            "project specification. For every numbered candidate decision return one verdict: "
+            "candidate (its number), nli (entail if the change agrees with the decision, "
+            "contradict if it goes against it, neutral if it says nothing about it), "
+            "adds_detail (true only with entail, when the change adds details without changing "
+            "the decision), proposes_alternative (true only with contradict, when the change "
+            "puts a different solution in place of the decision), new_statement (with "
+            "contradict and an alternative, the sentence that would replace the decision; "
+            "otherwise null), rationale (one sentence) and confidence (0 to 1).",
+            "Read the status of the issue or pull request in the change: an issue closed "
+            "without doing the work agrees with the decision it would have changed.",
+            f"Candidate decisions:\n{listed}",
+            f"Decision extracted from the change: {statement}",
+            UNTRUSTED_NOTICE,
+            untrusted(change_text),
+        ]
+    )

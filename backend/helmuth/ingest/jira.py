@@ -88,3 +88,53 @@ class JiraClient:
             f"/issue/{issue_key}/remotelink",
             body={"object": {"url": url, "title": title}},
         )
+
+
+SEARCH_FIELDS = (
+    "summary,description,status,resolution,labels,issuetype,created,updated,creator,reporter"
+)
+PAGE_SIZE = 100
+
+
+class JiraReader(JiraClient):
+    async def search_updated(
+        self, project_key: str, since: str, properties: list[str]
+    ) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        token: str | None = None
+        jql = f'project = "{project_key}" AND updated >= "{since}" ORDER BY updated ASC'
+        while True:
+            params: dict[str, Any] = {
+                "jql": jql,
+                "fields": SEARCH_FIELDS,
+                "properties": ",".join(properties),
+                "maxResults": PAGE_SIZE,
+            }
+            if token:
+                params["nextPageToken"] = token
+            page = await self._call("GET", "/search/jql", params=params) or {}
+            found.extend(page.get("issues") or [])
+            token = page.get("nextPageToken")
+            if page.get("isLast", True) or not token:
+                return found
+
+    async def _paged(
+        self, path: str, key: str, extra: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        start = 0
+        while True:
+            params = {**(extra or {}), "startAt": start, "maxResults": PAGE_SIZE}
+            page = await self._call("GET", path, params=params) or {}
+            batch = page.get(key) or []
+            items.extend(batch)
+            start += len(batch)
+            total = page.get("total")
+            if not batch or page.get("isLast") or (total is not None and start >= int(total)):
+                return items
+
+    async def comments(self, issue_key: str) -> list[dict[str, Any]]:
+        return await self._paged(f"/issue/{issue_key}/comment", "comments", {"orderBy": "created"})
+
+    async def changelog(self, issue_key: str) -> list[dict[str, Any]]:
+        return await self._paged(f"/issue/{issue_key}/changelog", "values")

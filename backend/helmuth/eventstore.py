@@ -17,9 +17,13 @@ from helmuth.domain.models import (
     Decision,
     DecisionCreated,
     DecisionMoved,
+    EvidenceAdded,
+    EvidenceAttached,
     Fact,
     StoredEvent,
     Tile,
+    TransitionProposed,
+    TransitionReviewed,
 )
 
 DECISION_COLUMNS = [column for column in decisions.c if column.name != "embedding"]
@@ -137,7 +141,10 @@ async def _save_decisions(
 def _event_decision_id(fact: Fact) -> UUID | None:
     if isinstance(fact, DecisionCreated):
         return fact.decision.id
-    if isinstance(fact, DecisionMoved):
+    if isinstance(
+        fact,
+        DecisionMoved | TransitionProposed | EvidenceAdded | EvidenceAttached | TransitionReviewed,
+    ):
         return fact.decision_id
     return None
 
@@ -177,8 +184,12 @@ async def append(
         tile_changes = projection.changed_tiles(state, after)
         decision_changes = projection.changed_decisions(state, after)
         event_occurred_at = _event_occurred_at(fact, occurred_at, recorded_at)
+        event_values: dict[str, Any] = {}
+        if isinstance(fact, TransitionProposed):
+            event_values["id"] = fact.transition_id
         await conn.execute(
             events.insert().values(
+                **event_values,
                 tenant_id=tenant_id,
                 board_id=board_id,
                 seq=seq,

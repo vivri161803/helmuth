@@ -4,6 +4,7 @@ import { ApiError, getBoard, moveDecision, type BoardResponse, type Decision } f
 import { HexBoard } from './board/HexBoard';
 import { UI_COLORS } from './board/sprites/palette';
 import { PawnPanel } from './panel/PawnPanel';
+import { PendingBanner } from './pending/PendingBanner';
 import { BaselineReview } from './review/BaselineReview';
 import { JobProgress } from './jobs/JobProgress';
 import { SetupWizard } from './setup/SetupWizard';
@@ -29,12 +30,13 @@ function describeError(error: unknown): string {
 }
 
 type ActiveBoardViewProps = {
+  onReload: () => void;
   projectKey: string;
   board: BoardResponse;
   onBoardUpdated: (board: BoardResponse) => void;
 };
 
-function ActiveBoardView({ projectKey, board, onBoardUpdated }: ActiveBoardViewProps) {
+function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: ActiveBoardViewProps) {
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
@@ -83,6 +85,7 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated }: ActiveBoardViewP
       }}
     >
       <h1 style={{ marginTop: 0, marginBottom: 12, fontSize: 20 }}>Helmuth</h1>
+      <PendingBanner board={board} onReload={onReload} />
       {moveError ? (
         <p role="alert" style={{ color: UI_COLORS.terracotta, marginTop: 0 }}>
           {moveError}
@@ -162,6 +165,7 @@ export function App() {
       projectKey={projectKey}
       board={board}
       onBoardUpdated={handleBoardUpdated}
+      onReload={refresh}
     />
   );
 }

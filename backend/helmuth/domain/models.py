@@ -104,8 +104,75 @@ class BaselineConfirmed(BaseModel):
     time_zero: datetime
 
 
+class Evidence(BaseModel):
+    source: Literal["jira", "confluence", "bitbucket"]
+    ref: str
+    url: str | None = None
+    excerpt: str = ""
+    occurred_at: datetime
+    nli: Literal["entail", "contradict", "neutral"]
+    adds_detail: bool = False
+    proposes_alternative: bool = False
+    committed: bool = False
+    confidence: float = 0.0
+    raw_event_ids: list[UUID] = Field(default_factory=list)
+
+
+Relation = Literal["confirms", "details", "challenges", "supersedes", "abandons", "unrelated"]
+
+
+class TransitionProposed(BaseModel):
+    type: Literal["transition_proposed"] = "transition_proposed"
+    transition_id: UUID
+    decision_id: UUID
+    from_state: DecisionState | None
+    to_state: DecisionState
+    relation: Relation
+    new_statement: str | None = None
+    new_tile_id: UUID | None = None
+    evidence: list[Evidence]
+    confidence: float = 0.0
+    change_id: str = ""
+    rationale: str = ""
+
+
+class EvidenceAdded(BaseModel):
+    type: Literal["evidence_added"] = "evidence_added"
+    transition_id: UUID
+    decision_id: UUID
+    evidence: list[Evidence]
+    to_state: DecisionState
+    relation: Relation
+    new_statement: str | None = None
+    new_tile_id: UUID | None = None
+
+
+class EvidenceAttached(BaseModel):
+    type: Literal["evidence_attached"] = "evidence_attached"
+    decision_id: UUID
+    evidence: list[Evidence]
+
+
+class TransitionReviewed(BaseModel):
+    type: Literal["transition_reviewed"] = "transition_reviewed"
+    transition_id: UUID
+    decision_id: UUID
+    outcome: Literal["confirmed", "corrected"]
+    corrected_state: DecisionState | None = None
+    corrected_statement: str | None = None
+    corrected_tile_id: UUID | None = None
+
+
 Fact = Annotated[
-    BoardCreated | TileCreated | DecisionCreated | DecisionMoved | BaselineConfirmed,
+    BoardCreated
+    | TileCreated
+    | DecisionCreated
+    | DecisionMoved
+    | BaselineConfirmed
+    | TransitionProposed
+    | EvidenceAdded
+    | EvidenceAttached
+    | TransitionReviewed,
     Field(discriminator="type"),
 ]
 

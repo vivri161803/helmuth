@@ -8,6 +8,7 @@ from sqlalchemy import select
 from helmuth.api.errors import ApiError
 from helmuth.db.engine import connect
 from helmuth.db.tables import jobs
+from helmuth.services import board_admin
 from helmuth.tenancy import Context
 
 router = APIRouter(prefix="/api")
@@ -38,3 +39,12 @@ async def get_job(job_id: UUID, ctx: Context) -> JobResponse:
     if row is None:
         raise ApiError(404, "not_found", "Job not found")
     return JobResponse.model_validate(dict(row))
+
+
+class RefreshResponse(BaseModel):
+    job_id: UUID
+
+
+@router.post("/refresh", response_model=RefreshResponse)
+async def refresh(ctx: Context) -> RefreshResponse:
+    return RefreshResponse(job_id=await board_admin.refresh(ctx))

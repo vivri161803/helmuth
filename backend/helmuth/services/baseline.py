@@ -215,4 +215,9 @@ async def review_baseline(
                     )
                     .values(embedding=[float(value) for value in embedding])
                 )
-    return None
+    return await start_replay(ctx, board["id"])
+
+
+async def start_replay(ctx: RequestContext, board_id: UUID) -> UUID:
+    tokens = {"system": ctx.invocation.system_token} if ctx.invocation.system_token else None
+    return await queue.enqueue(ctx.engine, ctx.tenant_id, board_id, "replay", tokens=tokens)

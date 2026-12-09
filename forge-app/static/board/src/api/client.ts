@@ -31,6 +31,7 @@ export type JobSummary = Schemas['JobSummary'];
 export type ConfluenceSpace = Schemas['ConfluenceSpace'];
 export type DemoRequest = Schemas['DemoRequest'];
 export type DemoResponse = Schemas['DemoResponse'];
+export type RefreshResponse = Schemas['RefreshResponse'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -114,4 +115,8 @@ export function getConfluenceSpaces(): Promise<ConfluenceSpace[]> {
 
 export function startDemo(body: DemoRequest): Promise<DemoResponse> {
   return request<DemoResponse>('POST', '/api/setup/demo', body);
+}
+
+export function startRefresh(): Promise<RefreshResponse> {
+  return request<RefreshResponse>('POST', '/api/refresh');
 }
