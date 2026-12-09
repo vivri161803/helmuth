@@ -198,7 +198,7 @@ Registro:
 - MINORI: (1) `move_decision` legge la decisione prima del lock sulla board: con due spostamenti concorrenti `from_tile` può essere vecchio; (2) spostare nella stessa tile (o in «Altro» se è già lì) scrive comunque `decision_moved` e un esempio etichettato (la UI lo evita, l'API no); (3) `move` non rifiuta decisioni con `dismissed_at`; (4) in panchina le pedine usano set e colore fissi; (5) il test delle anteprime non prova l'isolamento tra tenant (il filtro c'è nel codice).
 - **Chiusura (2026-12-09):** sha finale f208682. A1–A4 soddisfatti. Deviazioni D6 e D7 accettate (due correzioni ai test congelati).
 
-## T5 · Scenario del progetto demo   [todo]
+## T5 · Scenario del progetto demo   [in-corso]
 Tipo: fetta verticale
 Fonte: G1, G3; Decisioni (D17, D22); Riferimento di dominio, «Valutazione»; Piano, file 40, DI37
 Dipende da: T0
@@ -210,7 +210,8 @@ Accettazione:
 - T5-A2 — Dato lo scenario, quando si contano gli elementi, allora le quantità rientrano negli intervalli del piano, ogni tipo di drift (contestazione, sostituzione, abbandono, decisione nuova, cambio di tile) compare sia nella parte di taratura sia in quella di misura, e almeno un drift si prova solo con una pagina di lavoro.
 - T5-A3 — Dato lo scenario, quando si controllano le date, allora tutti gli eventi cadono nelle 8 settimane dopo la data della spec, nell'ordine della storia.
 Fuori scope: caricamento sul sito (T6), valutazione (T11).
-Registro: —
+Registro:
+- base: 4f4e15b
 
 ## T6 · «Carica progetto demo»   [todo]
 Tipo: fetta verticale
