@@ -1,0 +1,63 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:projectPage:
+    - key: helmuth-project-page
+      title: Helmuth
+      resource: board
+      resolver:
+        endpoint: helmuth-api
+  confluence:spacePage:
+    - key: helmuth-space-page
+      title: Helmuth
+      route: helmuth
+      resource: space-link
+  trigger:
+    - key: helmuth-uninstalled-trigger
+      endpoint: helmuth-uninstalled
+      events:
+        - avi:forge:uninstalled:app
+  endpoint:
+    - key: helmuth-api
+      remote: helmuth-backend
+      auth:
+        appSystemToken:
+          enabled: true
+        appUserToken:
+          enabled: true
+    - key: helmuth-uninstalled
+      remote: helmuth-backend
+      route:
+        path: /forge/uninstalled
+      auth:
+        appSystemToken:
+          enabled: true
+
+resources:
+  - key: board
+    path: static/board/dist
+  - key: space-link
+    path: static/space-link
+
+remotes:
+  - key: helmuth-backend
+    baseUrl: https://helmuth-dev.fly.dev
+    operations:
+      - compute
+      - storage
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:content.property:confluence
+    - write:content.property:confluence
+    - read:app-system-token
+    - read:app-user-token
