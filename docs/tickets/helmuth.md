@@ -43,6 +43,7 @@ Registro:
 - Forge (2026-12-09): login fatto dall'utente; Developer Space `codegeist_hackathon` creato dall'utente; `forge register Helmuth` riuscito (termini accettati su autorizzazione dell'utente), id `ari:cloud:ecosystem::app/5c0757b0-719c-4ec6-a5cb-ce59e4f7b53b`, ambienti development, staging e production. Q11: il nome è libero. `FORGE_APP_ID` in `backend/.env`. `forge lint` pulito dopo aver aggiunto `storage.inScopeEUD: true` al remote: il lint lo richiede quando `operations` contiene `storage`; vale `true` perché il backend salva contenuti di Jira e Confluence e id di account (nessuna data residency, coerente con i Non-Goals su «Runs on Atlassian»). Il design non nomina il campo: da aggiungere al file 3.
 - Nota per T17: `uv.lock` ha `mcp` 2.x, dove `FastMCP` è stato rinominato `MCPServer` (`mcp.server.mcpserver`) con altre API cambiate; il file 36 del design cita `FastMCP`. Da decidere in T17: adattare il file 36 alla 2.x oppure fissare `mcp<2`.
 - Memoria misurata: il processo con tutte le dipendenze importate occupa circa 134 MB (RSS, prima di qualsiasi job).
+- Fly (2026-12-09): app `helmuth-dev` (org personal, `fra`) creata, segreti `DATABASE_URL` e `FORGE_APP_ID` caricati da `backend/.env`, deploy con `--ha=false` riuscito. `https://helmuth-dev.fly.dev/health` risponde 200 senza token e 401 `invalid_fit` con un token finto. Configurazione secondo la deviazione D1.
 2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
 
 ## T1 · Collegare un repository e vedere la board con le 7 tile   [todo]
@@ -423,4 +424,8 @@ Registro: —
 - **Nome (Q11)** — risolta: si controlla in T0 con `forge register`; se il nome è preso, T0 va in `attesa-umano` per la scelta di un nome nuovo.
 
 ## Deviazioni
-(compilata da implement)
+### D1 · T0 · Ambiente di sviluppo su Fly che si spegne quando non serve   [accettata]
+Il design dice: container sempre acceso con `min_machines_running = 1` (D10, file 16), senza distinguere sviluppo e produzione.
+La realtà: il piano Free di Fly include 5 USD al mese; due macchine sempre accese li superano e, oltre la soglia, si paga tutto il mese. Il backend appena avviato occupa circa 134 MB.
+Proposta: `helmuth-dev` con 256 MB, `auto_stop_machines = "stop"`, `min_machines_running = 0` e 256 MB di swap; `helmuth-prod` con 512 MB sempre accesa, creata in T21. Limite: in sviluppo un job lungo si può interrompere se la macchina si spegne.
+Impatto: file 16 (`fly.toml`, un file per ambiente), T21. Decisione dell'utente del 2026-12-09: accettata. Il design doc va aggiornato.

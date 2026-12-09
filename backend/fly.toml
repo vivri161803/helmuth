@@ -1,5 +1,6 @@
 app = "helmuth-dev"
 primary_region = "fra"
+swap_size_mb = 256
 
 [build]
   dockerfile = "Dockerfile"
@@ -10,9 +11,9 @@ primary_region = "fra"
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = "stop"
   auto_start_machines = true
-  min_machines_running = 1
+  min_machines_running = 0
 
   [[http_service.checks]]
     grace_period = "10s"
@@ -23,4 +24,4 @@ primary_region = "fra"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "512mb"
+  memory = "256mb"
