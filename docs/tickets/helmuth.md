@@ -277,7 +277,7 @@ Registro:
 - MINORI: (1) `_new_tile` chiama embedding e giudice dentro la transazione che tiene il lock sulla board: da spostare prima del lock (utile con T8); (2) `_transition_history` e `_snapshots` rileggono tutta la storia della board: da filtrare per decisione o transizione; (3) l'impegno usa l'istantanea più recente della issue (scelta locale 5); (4) il messaggio del banner per `budget_exceeded` dice che il replay riprende domani da solo, ma serve premere di nuovo «Refresh»; (5) il revisore di conformità chiede un test UI per `restart_during_download`, che però esiste già (`it.each` in `PendingBanner.test.tsx`).
 - **Chiusura (2026-12-09):** sha finale a1160c5. A1–A5 soddisfatti.
 
-## T8 · Confermare o correggere una transizione   [in-corso]
+## T8 · Confermare o correggere una transizione   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 3; G4; Riferimento di dominio, «Human in the loop»; Decisioni (D12); Piano, `POST /api/transitions/{id}/review`, `GET /api/transitions/pending`, file 13, 33 (`confirm_transition`), DI24, DI35
 Dipende da: T4, T7
@@ -303,8 +303,12 @@ Registro:
 - Obiezione del master su (a): il design (riga `transition_reviewed`) permette esplicitamente di rivedere di nuovo una transizione già confermata se è l'ultima della decisione, per annullare una sostituzione confermata. Non si corregge; resta aperto per la verifica.
 - Giro di fix affidato ad Antigravity: (b) e il MINORE insieme (con `corrected` i campi `state` e `tile_id` obbligatori nel corpo, `null` ammesso = «Altro»), (d) `last_seq` unico per controllo e risposta, compresi i `transition_reviewed`.
 - agy: tentativo 3 avviato (rilievi della review)
+- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, esito FATTO. Verifica del master: backend 171 passati (5 nuovi in `test_review_body.py`), frontend 54, lint/build/`check:api` puliti, test congelati intatti, nessun commento. Commit 14509ce (`fix(T8): review`).
+- Verifica del fix: correttezza OK (obiezione del master accettata: la nuova revisione di una transizione già rivista è prevista dal design); conformità OK.
+- MINORI: i pulsanti del pannello sono in inglese («Confirm», «Correct»), coerenti con il resto dell'interfaccia; `mypy .` sui test segnala annotazioni mancanti (solo test, non in CI).
+- **Chiusura (2026-12-09):** sha finale 14509ce. A1–A4 soddisfatti. Deviazioni D10 e D11 accettate.
 
-## T9 · Confluence e Bitbucket nel replay   [todo]
+## T9 · Confluence e Bitbucket nel replay   [in-corso]
 Tipo: fetta verticale
 Fonte: G3; Decisioni (D6, D15, D21); Piano, file 26 (Confluence, Bitbucket), 28 (`bitbucket.py`, `payload_links.py`, versioni Confluence), 29 (riassunto dei diff), DI16
 Dipende da: T7
@@ -317,7 +321,9 @@ Accettazione:
 - T9-A3 — Dato una PR mergiata che cambia `package.json` e cita una issue già discussa, quando il replay la elabora, allora issue e PR formano un solo cambiamento, la prova riporta solo i pacchetti cambiati (mai il diff grezzo né valori di configurazione) e la PR conta come definitiva; una PR rifiutata conta come proposta.
 - T9-A4 — Dato una board demo, quando l'utente preme «Aggiorna», allora gli eventi Bitbucket preparati entrano con le loro date simulate senza chiamare Bitbucket.
 Fuori scope: Teamwork Graph (T20).
-Registro: —
+Registro:
+- base: 14509ce
+- Test scritti in anticipo (in `.egm/helmuth/next-tests/`) mentre Antigravity implementava T8, su decisione dell'utente («solo test in anticipo»).
 
 ## T10 · Decisioni nuove e primo contatto   [todo]
 Tipo: fetta verticale
