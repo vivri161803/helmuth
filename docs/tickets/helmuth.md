@@ -116,7 +116,7 @@ Registro:
 - MINORI: (1) le 7 tile sono in due copie (`domain/default_tiles.py` e `src/setup/defaultTiles.ts`) senza un test che le leghi: da sistemare in T2 o T6, con un endpoint che le serva o un controllo di coerenza; (2) `eventstore._load_state` filtra `boards` e `tiles` solo per `board_id` (protetto dall'`UPDATE … WHERE tenant_id` precedente, ma la regola vuole `tenant_id` in ogni query); (3) con 409 `board_exists` il wizard mostra l'errore ma non ricarica la pagina, quindi il rimando all'altro progetto compare solo dopo un ricaricamento; (4) un URL del repository con query string viene rifiutato come non valido.
 - **Chiusura (2026-12-09):** sha finale bc4de8f. A1–A5 soddisfatti. Deviazione D5 accettata (correzione di due test congelati).
 
-## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
+## T2 · Estrarre le decisioni dai documenti di specifica   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 1; G2; Technical Plan, «Flusso della pipeline A (baseline)», «Livello modelli»; Riferimento di dominio, «Pipeline A», «Schema della decisione»; Decisioni (D3, D16, D18, D20); Piano, file 12 (sola lettura), 24, 25, 28 (Confluence e file del repository), 30, 32; Non-Functional Requirements (privacy, costi)
 Dipende da: T1
@@ -129,7 +129,8 @@ Accettazione:
 - T2-A3 — Dato un tenant che ha già speso il suo tetto giornaliero, quando avvia l'estrazione, allora l'app risponde che il tetto di spesa è raggiunto e non chiama i modelli.
 - T2-A4 — Dato un'estrazione fallita (modello non disponibile o tetto raggiunto a metà), quando l'utente preme «Riprova l'estrazione», allora l'estrazione riparte da capo senza decisioni doppie.
 Fuori scope: revisione e conferma della baseline, replay, Teamwork Graph.
-Registro: —
+Registro:
+- base: 9177b5e
 
 ## T3 · Rivedere e confermare la baseline   [todo]
 Tipo: fetta verticale
