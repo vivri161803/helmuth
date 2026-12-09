@@ -295,6 +295,14 @@ Registro:
 - test congelati: ef070dc — backend/tests/integration/replay/test_transitions.py, forge-app/static/board/src/panel/PawnReview.test.tsx. Scelte fissate dai test: solo le correzioni salvano esempi etichettati (`relation`, più `tile` se cambia la tile), la conferma no; `GET /api/transitions/pending` risponde `items[]`; il 409 `stale_seq` porta in `detail` lo stesso oggetto di `/pending`.
 - agy: tentativo 1 avviato
 - agy: conversation c46286ea-3ce4-44ba-946e-3a2dc1a846b8, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D10.
+- D10 accettata: test corretto nel commit 6700485. **Test congelati ora: 6700485**.
+- agy: tentativo 2 avviato
+- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, esito FATTO. Verifica del master: HEAD invariato, solo file di produzione, backend 166 passati, frontend 54, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
+- esecutore: agy (tentativi 2: il primo fermato da D10) — commit e89ec39
+- review: correttezza DA SISTEMARE (IMPORTANTI: (a) una transizione già rivista si può rivedere di nuovo; (b) `tile_id` omesso nella correzione sposta la pedina in «Altro»); conformità DA SISTEMARE (IMPORTANTI: (c) campi in più in `transition_reviewed` non dichiarati, risolto con D11; (d) `expected_seq` confrontato con un valore diverso dal `last_seq` restituito in `detail`; MINORE: con `corrected` `state` e `tile_id` dovrebbero essere obbligatori).
+- Obiezione del master su (a): il design (riga `transition_reviewed`) permette esplicitamente di rivedere di nuovo una transizione già confermata se è l'ultima della decisione, per annullare una sostituzione confermata. Non si corregge; resta aperto per la verifica.
+- Giro di fix affidato ad Antigravity: (b) e il MINORE insieme (con `corrected` i campi `state` e `tile_id` obbligatori nel corpo, `null` ammesso = «Altro»), (d) `last_seq` unico per controllo e risposta, compresi i `transition_reviewed`.
+- agy: tentativo 3 avviato (rilievi della review)
 
 ## T9 · Confluence e Bitbucket nel replay   [todo]
 Tipo: fetta verticale
@@ -618,3 +626,9 @@ La realtà: in `backend/tests/integration/replay/test_transitions.py` (congelato
 Proposta: (1) in `_correct` usare come predefinito la tile attuale della pedina (`stack.postgres()["tile_id"]`), come fa la UI che precompila il form; (2) in quel test leggere la decisione da `stack.board()["decisions"]` e verificare anche che il testo sia diventato «MongoDB is the primary database».
 Impatto: solo T8.
 Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.
+
+### D11 · T8 · Campi in più nel fatto `transition_reviewed`   [accettata]
+Il design dice: `transition_reviewed` porta `transition_id`, `outcome` e i campi `corrected_*` (tabella «Event store: tipi di fatto»).
+La realtà: per tenere pura la proiezione il fatto porta anche `decision_id`, `confirmed_state` e `new_statement` (stato e testo resi definitivi alla conferma, copiati dall'ultimo fatto della transizione) e `dismissed_at` (decisione `emerged` tolta dalla board). Il master l'aveva permesso nel task di Antigravity senza registrarlo; segnalato dal revisore di conformità.
+Proposta: tenere i campi e aggiornare la riga del design doc.
+Impatto: T10 (`dismissed_at`), T12, T13. Decisione del master del 2026-12-09, nel giro di fix di T8 (scelta di documentazione, nessun cambio di comportamento): design doc aggiornato.
