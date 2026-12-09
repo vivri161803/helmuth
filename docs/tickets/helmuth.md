@@ -86,7 +86,7 @@ Registro:
   - **Da riportare nel design doc:** il FIT contiene `context.siteUrl`, quindi `tenants.site_url` non richiede `serverInfo`; il FIT contiene `app.installation.id`, la chiave che la documentazione consiglia; base URL di Confluence dal `cloudId`; `storage.inScopeEUD: true` nel remote; nome del modello di embedding `openai/text-embedding-3-small`; le risposte di OpenRouter portano `usage.cost`; `mcp` 2.x ha rinominato `FastMCP` (file 36); D1 su Fly; D2 su `preUninstall`; D3 sul timeout; lettura di `decision` da `extension.location`; Teamwork Graph che richiede un nome di operazione `azienda_operazione`.
 2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
 
-## T1 · Collegare un repository e vedere la board con le 7 tile   [in-corso]
+## T1 · Collegare un repository e vedere la board con le 7 tile   [fatto]
 Tipo: tracer bullet
 Fonte: CUJ 1 (prima parte); Decisioni (D6, D9, D19); Piano, «Event store: tipi di fatto», «API del backend» (errori, `GET /api/board`, `setup/repository/verify`, `setup/board`), file 6, 7, 8, 11, 17, 19–23, 27 (tile proposte), 35, 37, 39; Non-Functional Requirements (sicurezza)
 Dipende da: T0
@@ -109,7 +109,12 @@ Registro:
 - Ripresa (2026-12-09): preflight rifatto, Antigravity disponibile (prova riuscita, `git status` invariato).
 - Passo 4A: codice scritto (migrazione `0001_initial` con tutte le tabelle del file 17, `db/`, `domain/models.py`, `projection.py`, `default_tiles.py`, `eventstore.py`, `crypto.py`, `tenancy.py` con `require_context`, `ingest/bitbucket.py`, `services/setup.py`, `services/board_read.py`, router `board.py` e `setup.py`, gestori di 422 e 500; pagina con `SetupWizard`, `HexBoard`, client tipizzato). Non ancora committato: due test congelati sono sbagliati, deviazione D5.
 - Con le due correzioni di D5 applicate in prova e poi annullate: backend 44 passati, frontend 5 passati; `ruff`, `mypy`, `eslint`, `build` e `check:api` puliti. File di test congelati intatti (`git diff 4e99f34` vuoto).
+- D5 accettata dall'utente: test corretti nel commit 11b3da9. **Test congelati ora: 11b3da9** (stessi file).
+- esecutore: claude — commit bc4de8f
 - Scelte locali: le 7 tile proposte stanno anche in `src/setup/defaultTiles.ts`, perché il test congelato del wizard non prevede una chiamata che le legga dal backend (il design le vuole condivise con `default_tiles.py`); `POST /api/baseline/extract` dopo la creazione non si chiama ancora (T2); file 8 e 39 (proiezione della timeline e casi condivisi) rinviati ai ticket della timeline e delle pedine.
+- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 44 test backend e 5 frontend passati, test congelati intatti rispetto a 11b3da9, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti. Immagine Docker costruita con `alembic.ini` e la migrazione `0001`.
+- MINORI: (1) le 7 tile sono in due copie (`domain/default_tiles.py` e `src/setup/defaultTiles.ts`) senza un test che le leghi: da sistemare in T2 o T6, con un endpoint che le serva o un controllo di coerenza; (2) `eventstore._load_state` filtra `boards` e `tiles` solo per `board_id` (protetto dall'`UPDATE … WHERE tenant_id` precedente, ma la regola vuole `tenant_id` in ogni query); (3) con 409 `board_exists` il wizard mostra l'errore ma non ricarica la pagina, quindi il rimando all'altro progetto compare solo dopo un ricaricamento; (4) un URL del repository con query string viene rifiutato come non valido.
+- **Chiusura (2026-12-09):** sha finale bc4de8f. A1–A5 soddisfatti. Deviazione D5 accettata (correzione di due test congelati).
 
 ## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
 Tipo: fetta verticale
