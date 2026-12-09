@@ -349,8 +349,7 @@ issues:
     at: '2026-01-25T15:00:00Z'
   comments:
   - id: c1
-    body: 'Celery and the Redis broker removed from the deployment. Nothing replaces them: the remaining
-      jobs run inside each service.'
+    body: Celery and the Redis broker removed from the deployment. Nothing replaces them.
     at: '2026-01-25T14:00:00Z'
 - key: I9
   title: Bump FastAPI to the latest patch release
