@@ -198,7 +198,7 @@ Registro:
 - MINORI: (1) `move_decision` legge la decisione prima del lock sulla board: con due spostamenti concorrenti `from_tile` può essere vecchio; (2) spostare nella stessa tile (o in «Altro» se è già lì) scrive comunque `decision_moved` e un esempio etichettato (la UI lo evita, l'API no); (3) `move` non rifiuta decisioni con `dismissed_at`; (4) in panchina le pedine usano set e colore fissi; (5) il test delle anteprime non prova l'isolamento tra tenant (il filtro c'è nel codice).
 - **Chiusura (2026-12-09):** sha finale f208682. A1–A4 soddisfatti. Deviazioni D6 e D7 accettate (due correzioni ai test congelati).
 
-## T5 · Scenario del progetto demo   [in-corso]
+## T5 · Scenario del progetto demo   [fatto]
 Tipo: fetta verticale
 Fonte: G1, G3; Decisioni (D17, D22); Riferimento di dominio, «Valutazione»; Piano, file 40, DI37
 Dipende da: T0
@@ -214,7 +214,11 @@ Registro:
 - base: 4f4e15b
 - test congelati: c140dda — backend/tests/unit/test_scenario.py. Formato fissato dai test: chiavi del file 40; riferimenti agli eventi `issue:I12`, `status:I12:n`, `comment:I12:c1`, `page:P1:vn`, `pr:PR3`, `pr_comment:PR3:c1`, `commit:<hash>`; etichette `challenged`, `superseded`, `abandoned`, `new`, `tile_change`; rumore tra 25% e 35% degli eventi; quota `tune` tra 55% e 75%.
 - esecutore: claude — commit 3f40e33. Scenario «Ledgerly» (fatturazione): 30 decisioni, 34 issue, 4 pagine di lavoro, 12 PR, 13 drift (DR7 provato solo dalla pagina P2), rumore circa 30%. Generato con uno script temporaneo fuori dal repository; nel repository c'è solo il YAML. Suite backend verde.
-- **Interrotto (limite d'uso raggiunto):** manca il Passo 5 (doppia revisione) e la chiusura. Si riprende da lì.
+- review: correttezza DA SISTEMARE (1 BLOCCANTE: DR13 non era un cambio di tile; 3 IMPORTANTI: DR7 provato da una pagina pubblicata non può essere `challenged`, DR3 e DR11 con un'alternativa nel testo); conformità DA SISTEMARE (UP017 nel test congelato, nessuna issue `wont_do`, più DR13 e DR3). D8 accettata dall'utente (commit 47c5c7a).
+- Giro di fix (e29c419): DR13 ora su D11 (fatture modificabili per 24 ore, tile Functional scope); DR7 `superseded` con decisione presa nella pagina P2 v2 (log a 7 giorni); descrizioni di I8 e I20 senza alternative; I19 c1 proposta esplicita; prove di DR1 completate (P1 v2, I4 c2, I5, commento della PR2); issue I35 «Migrate invoices to MongoDB» chiusa `wont_do` (né rumore né prova). Rumore 26,8%. Backend 108 passati, `ruff` pulito.
+- Verifica del fix: conformità OK; correttezza con un residuo su DR3 (il commento di I8 citava i job «dentro ogni servizio», leggibile come alternativa). Decisione dell'utente: togliere la frase; fatto nel commit 44f5cc8, verificato OK.
+- MINORI: il classificatore della tile potrebbe lasciare il nuovo testo di DR13 in Data model, da controllare in T11. Lo script che genera lo scenario non è nel repository: le modifiche future si fanno direttamente sul YAML.
+- **Chiusura (2026-12-09):** sha finale 44f5cc8. A1–A3 soddisfatti. Deviazione D8 accettata.
 
 ## T6 · «Carica progetto demo»   [todo]
 Tipo: fetta verticale
