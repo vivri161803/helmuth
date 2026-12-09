@@ -104,6 +104,8 @@ Registro:
 - Pagina Confluence «Helmuth probe …» delle prove di T0: cancellata dall'utente (confermato il 2026-12-09).
 - Preflight: Antigravity disponibile (agy 1.5.27, prova riuscita; la risposta ripete il JSON più volte, vale il primo oggetto).
 - base: 43fe5bf
+- test congelati: 4e99f34 — backend/tests/integration/conftest.py, backend/tests/integration/data.py, backend/tests/integration/test_setup_repository.py, backend/tests/integration/test_tenancy.py, forge-app/static/board/src/setup/SetupWizard.test.tsx. Prima del congelamento ho tolto dalla fixture `fake_bitbucket` la sostituzione di `httpx.Client` sincrono: intercettava anche il `TestClient` di FastAPI e avrebbe fatto fallire i test anche con il codice giusto (il backend è tutto asincrono, DI8).
+- Interrotto su richiesta dell'utente (riavvio della sessione) dopo il Passo 3. Si riprende dal Passo 4A: implementazione. Le integrazioni richiedono Docker acceso.
 
 ## T2 · Estrarre le decisioni dai documenti di specifica   [todo]
 Tipo: fetta verticale
