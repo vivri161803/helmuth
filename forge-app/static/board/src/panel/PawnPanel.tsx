@@ -230,15 +230,15 @@ export function PawnPanel({
                         <li key={`${fact.seq}-${idx}`} style={{ fontSize: 11 }}>
                           {item.url ? (
                             <a href={item.url} target="_blank" rel="noreferrer">
-                              {item.title ?? item.ref}
+                              {item.ref}
                             </a>
                           ) : (
-                            <span>{item.title ?? item.ref}</span>
+                            <span>{item.ref}</span>
                           )}
-                          {item.section ? <span> · {item.section}</span> : null}
-                          {item.quote ? (
+                          <span> · {item.source}</span>
+                          {item.excerpt ? (
                             <blockquote style={{ margin: '2px 0 0', fontStyle: 'italic' }}>
-                              {item.quote}
+                              {item.excerpt}
                             </blockquote>
                           ) : null}
                         </li>

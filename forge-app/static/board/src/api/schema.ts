@@ -335,7 +335,7 @@ export interface components {
         };
         /** DecisionHistoryResponse */
         DecisionHistoryResponse: {
-            decision: components["schemas"]["Decision"];
+            decision: components["schemas"]["HistoryDecision"];
             /** Facts */
             facts: components["schemas"]["HistoryFact"][];
             /** Pending */
@@ -403,16 +403,14 @@ export interface components {
         };
         /** EvidenceItem */
         EvidenceItem: {
-            /** Kind */
-            kind: string;
-            /** Quote */
-            quote?: string | null;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Occurred At */
+            occurred_at?: string | null;
             /** Ref */
             ref: string;
-            /** Section */
-            section?: string | null;
-            /** Title */
-            title?: string | null;
+            /** Source */
+            source: string;
             /** Url */
             url?: string | null;
         };
@@ -441,6 +439,25 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HistoryDecision */
+        HistoryDecision: {
+            /** Board Url */
+            board_url?: string | null;
+            /** First Contact At */
+            first_contact_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Spec Statement */
+            spec_statement?: string | null;
+            state: components["schemas"]["DecisionState"];
+            /** Statement */
+            statement: string;
+            /** Tile Id */
+            tile_id?: string | null;
         };
         /** HistoryFact */
         HistoryFact: {

@@ -62,7 +62,9 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
             slot = existing.slot
         else:
             slot = layout.first_free_slot(fact.to_tile, _occupied_slots(state, fact.to_tile))
-        moved = existing.model_copy(update={"tile_id": fact.to_tile, "slot": slot})
+        moved = existing.model_copy(
+            update={"tile_id": fact.to_tile, "slot": slot, "needs_reassign": False}
+        )
         decisions = {**state.decisions, moved.id: moved}
         return state.model_copy(update={"decisions": decisions})
     if isinstance(fact, BaselineConfirmed):

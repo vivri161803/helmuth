@@ -531,7 +531,7 @@
       "DecisionHistoryResponse": {
         "properties": {
           "decision": {
-            "$ref": "#/components/schemas/Decision"
+            "$ref": "#/components/schemas/HistoryDecision"
           },
           "facts": {
             "items": {
@@ -706,11 +706,7 @@
       },
       "EvidenceItem": {
         "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "quote": {
+          "excerpt": {
             "anyOf": [
               {
                 "type": "string"
@@ -719,33 +715,27 @@
                 "type": "null"
               }
             ],
-            "title": "Quote"
+            "title": "Excerpt"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
           },
           "ref": {
             "title": "Ref",
             "type": "string"
           },
-          "section": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Section"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
+          "source": {
+            "title": "Source",
+            "type": "string"
           },
           "url": {
             "anyOf": [
@@ -760,7 +750,7 @@
           }
         },
         "required": [
-          "kind",
+          "source",
           "ref"
         ],
         "title": "EvidenceItem",
@@ -814,6 +804,75 @@
           "fit"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HistoryDecision": {
+        "properties": {
+          "board_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Url"
+          },
+          "first_contact_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Contact At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "spec_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Statement"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DecisionState"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "tile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Id"
+          }
+        },
+        "required": [
+          "id",
+          "statement",
+          "state"
+        ],
+        "title": "HistoryDecision",
         "type": "object"
       },
       "HistoryFact": {

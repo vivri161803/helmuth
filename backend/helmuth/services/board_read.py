@@ -9,6 +9,7 @@ from helmuth.db.engine import connect
 from helmuth.db.tables import decisions, jobs, tiles
 from helmuth.domain import projection
 from helmuth.models import budget
+from helmuth.services import drift
 from helmuth.tenancy import RequestContext, find_board
 
 
@@ -110,3 +111,9 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
         response["pending_count"] = pending_count
         response["steps"] = board_steps
     return response
+
+
+async def read_decision_history(ctx: RequestContext, decision_id: UUID) -> dict[str, Any]:
+    async with connect(ctx.engine) as conn:
+        history = await drift.get_decision_history(conn, ctx.tenant_id, decision_id)
+    return {**history, "pending": []}

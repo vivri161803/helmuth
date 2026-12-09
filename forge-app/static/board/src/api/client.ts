@@ -9,6 +9,7 @@ export type BoardStep = Schemas['BoardStep'];
 export type Decision = Schemas['Decision'];
 export type DecisionState = Schemas['DecisionState'];
 export type DecisionHistoryResponse = Schemas['DecisionHistoryResponse'];
+export type HistoryDecision = Schemas['HistoryDecision'];
 export type HistoryFact = Schemas['HistoryFact'];
 export type EvidenceItem = Schemas['EvidenceItem'];
 export type RealignPreviewItem = Schemas['RealignPreviewItem'];

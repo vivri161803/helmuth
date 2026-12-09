@@ -54,26 +54,38 @@ export function Pawn({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.max(1, Math.floor((size - 4) / 10));
-    const offset = Math.floor((size - scale * 10) / 2);
+    const draw = (pixelVisible: boolean) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.max(1, Math.floor((size - 4) / 10));
+      const offset = Math.floor((size - scale * 10) / 2);
 
-    if (ruin) {
-      drawRuinSprite(ctx, pawnSet, scale, offset, offset);
-    } else {
-      const swatch = resolveTileColor(tileColor);
-      drawPawnSprite(ctx, pawnSet, swatch, scale, offset, offset);
-    }
+      if (ruin) {
+        drawRuinSprite(ctx, pawnSet, scale, offset, offset);
+      } else {
+        const swatch = resolveTileColor(tileColor);
+        drawPawnSprite(ctx, pawnSet, swatch, scale, offset, offset);
+      }
 
-    if (showBorder) {
-      drawAccentBorder(ctx, canvas.width, canvas.height);
-    }
-    if (showBlinkPixel) {
-      drawAccentPixel(ctx, canvas.width, true);
-    }
-    if (provisional) {
-      drawProvisionalBox(ctx, canvas.width, canvas.height);
-    }
+      if (showBorder) {
+        drawAccentBorder(ctx, canvas.width, canvas.height);
+      }
+      if (showBlinkPixel) {
+        drawAccentPixel(ctx, canvas.width, pixelVisible);
+      }
+      if (provisional) {
+        drawProvisionalBox(ctx, canvas.width, canvas.height);
+      }
+    };
+
+    let visible = true;
+    draw(visible);
+    if (!showBlinkPixel) return;
+
+    const timer = window.setInterval(() => {
+      visible = !visible;
+      draw(visible);
+    }, 600);
+    return () => window.clearInterval(timer);
   }, [pawnSet, tileColor, size, ruin, showBorder, showBlinkPixel, provisional]);
 
   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
