@@ -158,9 +158,12 @@ class TransitionReviewed(BaseModel):
     transition_id: UUID
     decision_id: UUID
     outcome: Literal["confirmed", "corrected"]
+    confirmed_state: DecisionState | None = None
+    new_statement: str | None = None
     corrected_state: DecisionState | None = None
     corrected_statement: str | None = None
     corrected_tile_id: UUID | None = None
+    dismissed_at: datetime | None = None
 
 
 Fact = Annotated[

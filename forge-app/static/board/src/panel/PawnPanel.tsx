@@ -2,8 +2,12 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   ApiError,
   getDecisionHistory,
+  getPendingTransitions,
+  reviewTransition,
   type Decision,
   type DecisionHistoryResponse,
+  type DecisionState,
+  type PendingTransition,
   type Tile,
 } from '../api/client';
 import { resolveTileColor, UI_COLORS } from '../board/sprites/palette';
@@ -14,6 +18,7 @@ type PawnPanelProps = {
   refreshVersion: number;
   moving?: boolean;
   onMove: (decisionId: string, tileId: string | null) => Promise<void> | void;
+  onReviewed?: () => Promise<void> | void;
   onClose: () => void;
 };
 
@@ -25,6 +30,18 @@ type HistoryState =
   | { kind: 'loading' }
   | { kind: 'ready'; data: DecisionHistoryResponse }
   | { kind: 'error'; message: string };
+
+type PendingResult =
+  | { key: string; kind: 'ready'; transition: PendingTransition | null }
+  | { key: string; kind: 'error'; message: string };
+
+const DECISION_STATES: DecisionState[] = [
+  'confirmed',
+  'challenged',
+  'superseded',
+  'abandoned',
+  'new',
+];
 
 const STATE_LABELS: Record<Decision['state'], string> = {
   confirmed: 'Confirmed',
@@ -52,10 +69,21 @@ export function PawnPanel({
   refreshVersion,
   moving = false,
   onMove,
+  onReviewed,
   onClose,
 }: PawnPanelProps) {
   const requestKey = `${decision.id}:${refreshVersion}`;
+  const pendingKey = decision.open_transition_id
+    ? `${decision.id}:${decision.open_transition_id}:${refreshVersion}`
+    : null;
   const [result, setResult] = useState<HistoryResult | null>(null);
+  const [pendingResult, setPendingResult] = useState<PendingResult | null>(null);
+  const [correcting, setCorrecting] = useState(false);
+  const [correctedState, setCorrectedState] = useState<DecisionState>('confirmed');
+  const [correctedStatement, setCorrectedStatement] = useState('');
+  const [correctedTileId, setCorrectedTileId] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -71,8 +99,42 @@ export function PawnPanel({
     };
   }, [decision.id, requestKey]);
 
+  useEffect(() => {
+    if (!pendingKey) return;
+    let active = true;
+    getPendingTransitions()
+      .then((response) => {
+        if (!active) return;
+        const match = response.items.find((item) => item.decision_id === decision.id) ?? null;
+        setPendingResult({ key: pendingKey, kind: 'ready', transition: match });
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setPendingResult({ key: pendingKey, kind: 'error', message: errorMessage(error) });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [decision.id, pendingKey]);
+
   const history: HistoryState =
     result && result.key === requestKey ? result : { kind: 'loading' };
+
+  const activeTransition =
+    pendingKey &&
+    pendingResult &&
+    pendingResult.key === pendingKey &&
+    pendingResult.kind === 'ready'
+      ? pendingResult.transition
+      : null;
+  const pendingError =
+    pendingKey &&
+    pendingResult &&
+    pendingResult.key === pendingKey &&
+    pendingResult.kind === 'error'
+      ? pendingResult.message
+      : null;
 
   const liveTiles = tiles.filter((tile) => !tile.deleted_at);
   const currentTile = decision.tile_id
@@ -85,6 +147,78 @@ export function PawnPanel({
   const handleTileChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextTileId = event.target.value === '' ? null : event.target.value;
     void onMove(decision.id, nextTileId);
+  };
+
+  const handleReviewError = (error: unknown) => {
+    if (
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.error === 'stale_seq' &&
+      error.detail &&
+      typeof error.detail === 'object'
+    ) {
+      if (pendingKey) {
+        setPendingResult({
+          key: pendingKey,
+          kind: 'ready',
+          transition: error.detail as PendingTransition,
+        });
+      }
+      setCorrecting(false);
+      setReviewError(
+        'New evidence arrived while you were reviewing this transition. Please review it again.',
+      );
+      return;
+    }
+    setReviewError(errorMessage(error));
+  };
+
+  const handleConfirm = async () => {
+    if (!activeTransition) return;
+    setSubmitting(true);
+    setReviewError(null);
+    try {
+      await reviewTransition(activeTransition.transition_id, {
+        outcome: 'confirmed',
+        expected_seq: activeTransition.last_seq,
+      });
+      setCorrecting(false);
+      await onReviewed?.();
+    } catch (error: unknown) {
+      handleReviewError(error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openCorrection = () => {
+    if (!activeTransition) return;
+    setCorrectedState(activeTransition.to_state);
+    setCorrectedStatement(activeTransition.new_statement ?? decision.statement);
+    setCorrectedTileId(activeTransition.new_tile_id ?? decision.tile_id ?? '');
+    setReviewError(null);
+    setCorrecting(true);
+  };
+
+  const handleSaveCorrection = async () => {
+    if (!activeTransition) return;
+    setSubmitting(true);
+    setReviewError(null);
+    try {
+      await reviewTransition(activeTransition.transition_id, {
+        outcome: 'corrected',
+        expected_seq: activeTransition.last_seq,
+        state: correctedState,
+        statement: correctedStatement,
+        tile_id: correctedTileId === '' ? null : correctedTileId,
+      });
+      setCorrecting(false);
+      await onReviewed?.();
+    } catch (error: unknown) {
+      handleReviewError(error);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -176,6 +310,199 @@ export function PawnPanel({
         <div style={{ fontSize: 12, fontFamily: 'monospace' }}>
           First contact: {formatDate(decision.first_contact_at)}
         </div>
+      ) : null}
+
+      {pendingError ? (
+        <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
+          {pendingError}
+        </p>
+      ) : null}
+
+      {activeTransition ? (
+        <section
+          aria-label="Pending transition"
+          style={{
+            border: `1px solid ${UI_COLORS.anthracite}`,
+            background: '#fff',
+            padding: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
+            Proposed change
+          </div>
+          <div style={{ fontSize: 12 }}>
+            {activeTransition.from_state ? STATE_LABELS[activeTransition.from_state] : 'None'}
+            {' → '}
+            <strong>{STATE_LABELS[activeTransition.to_state]}</strong>
+            {' · '}
+            <span>{activeTransition.relation}</span>
+          </div>
+          {activeTransition.new_statement ? (
+            <p style={{ margin: 0, fontSize: 12 }}>{activeTransition.new_statement}</p>
+          ) : null}
+          {activeTransition.evidence && activeTransition.evidence.length > 0 ? (
+            <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {activeTransition.evidence.map((item, idx) => (
+                <li key={`${item.ref}-${idx}`} style={{ fontSize: 12 }}>
+                  {item.url ? (
+                    <a href={item.url} target="_blank" rel="noreferrer">
+                      {item.ref}
+                    </a>
+                  ) : (
+                    <span>{item.ref}</span>
+                  )}
+                  <span> · {item.source}</span>
+                  {item.excerpt ? (
+                    <blockquote style={{ margin: '2px 0 0', fontStyle: 'italic' }}>
+                      {item.excerpt}
+                    </blockquote>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {reviewError ? (
+            <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
+              {reviewError}
+            </p>
+          ) : null}
+          {correcting ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label htmlFor="pawn-correct-state" style={{ fontSize: 12, fontWeight: 600 }}>
+                  State
+                </label>
+                <select
+                  id="pawn-correct-state"
+                  value={correctedState}
+                  disabled={submitting}
+                  onChange={(event) => setCorrectedState(event.target.value as DecisionState)}
+                  style={{
+                    padding: '6px 8px',
+                    border: `1px solid ${UI_COLORS.anthracite}`,
+                    background: '#fff',
+                    fontSize: 13,
+                  }}
+                >
+                  {DECISION_STATES.map((state) => (
+                    <option key={state} value={state}>
+                      {STATE_LABELS[state]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label htmlFor="pawn-correct-statement" style={{ fontSize: 12, fontWeight: 600 }}>
+                  Statement
+                </label>
+                <textarea
+                  id="pawn-correct-statement"
+                  value={correctedStatement}
+                  disabled={submitting}
+                  rows={3}
+                  onChange={(event) => setCorrectedStatement(event.target.value)}
+                  style={{
+                    padding: '6px 8px',
+                    border: `1px solid ${UI_COLORS.anthracite}`,
+                    background: '#fff',
+                    fontSize: 13,
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label htmlFor="pawn-correct-tile" style={{ fontSize: 12, fontWeight: 600 }}>
+                  Tile
+                </label>
+                <select
+                  id="pawn-correct-tile"
+                  value={correctedTileId}
+                  disabled={submitting}
+                  onChange={(event) => setCorrectedTileId(event.target.value)}
+                  style={{
+                    padding: '6px 8px',
+                    border: `1px solid ${UI_COLORS.anthracite}`,
+                    background: '#fff',
+                    fontSize: 13,
+                  }}
+                >
+                  {liveTiles.map((tile) => (
+                    <option key={tile.id} value={tile.id}>
+                      {tile.title}
+                    </option>
+                  ))}
+                  <option value="">Other</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={submitting || correctedStatement.trim() === ''}
+                  onClick={() => void handleSaveCorrection()}
+                  style={{
+                    background: UI_COLORS.anthracite,
+                    color: '#fff',
+                    border: `1px solid ${UI_COLORS.anthracite}`,
+                    cursor: 'pointer',
+                    padding: '4px 10px',
+                    fontSize: 12,
+                  }}
+                >
+                  Save correction
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setCorrecting(false)}
+                  style={{
+                    background: 'transparent',
+                    border: `1px solid ${UI_COLORS.anthracite}`,
+                    cursor: 'pointer',
+                    padding: '4px 10px',
+                    fontSize: 12,
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleConfirm()}
+                style={{
+                  background: UI_COLORS.anthracite,
+                  color: '#fff',
+                  border: `1px solid ${UI_COLORS.anthracite}`,
+                  cursor: 'pointer',
+                  padding: '4px 10px',
+                  fontSize: 12,
+                }}
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={openCorrection}
+                style={{
+                  background: 'transparent',
+                  border: `1px solid ${UI_COLORS.anthracite}`,
+                  cursor: 'pointer',
+                  padding: '4px 10px',
+                  fontSize: 12,
+                }}
+              >
+                Correct
+              </button>
+            </div>
+          )}
+        </section>
       ) : null}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

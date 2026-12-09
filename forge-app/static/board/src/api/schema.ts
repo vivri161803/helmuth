@@ -208,6 +208,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transitions/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending */
+        get: operations["pending_api_transitions_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transitions/{transition_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_transitions__transition_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -596,6 +630,70 @@ export interface components {
             /** Tile Id */
             tile_id?: string | null;
         };
+        /** PendingEvidence */
+        PendingEvidence: {
+            /** Committed */
+            committed: boolean;
+            /**
+             * Excerpt
+             * @default
+             */
+            excerpt: string;
+            /** Nli */
+            nli: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Ref */
+            ref: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** PendingTransition */
+        PendingTransition: {
+            /** Board Url */
+            board_url?: string | null;
+            /** Confidence */
+            confidence: number;
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
+            /** Evidence */
+            evidence?: components["schemas"]["PendingEvidence"][];
+            from_state: components["schemas"]["DecisionState"] | null;
+            /** Last Seq */
+            last_seq: number;
+            /** New Statement */
+            new_statement?: string | null;
+            /** New Tile Id */
+            new_tile_id?: string | null;
+            /** Pending Tile Id */
+            pending_tile_id?: string | null;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "confirms" | "details" | "challenges" | "supersedes" | "abandons" | "unrelated";
+            /** Statement */
+            statement: string;
+            to_state: components["schemas"]["DecisionState"];
+            /**
+             * Transition Id
+             * Format: uuid
+             */
+            transition_id: string;
+        };
+        /** PendingTransitionsResponse */
+        PendingTransitionsResponse: {
+            /** Items */
+            items: components["schemas"]["PendingTransition"][];
+        };
         /** RealignPreviewItem */
         RealignPreviewItem: {
             /** Body */
@@ -725,6 +823,26 @@ export interface components {
             sources?: components["schemas"]["TileSources"];
             /** Title */
             title: string;
+        };
+        /** TransitionReviewRequest */
+        TransitionReviewRequest: {
+            /** Expected Seq */
+            expected_seq: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "confirmed" | "corrected";
+            state?: components["schemas"]["DecisionState"] | null;
+            /** Statement */
+            statement?: string | null;
+            /** Tile Id */
+            tile_id?: string | null;
+        };
+        /** TransitionReviewResponse */
+        TransitionReviewResponse: {
+            /** Steps */
+            steps: components["schemas"]["BoardStep"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -1159,6 +1277,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_api_transitions_pending_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingTransitionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_transitions__transition_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                transition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransitionReviewResponse"];
                 };
             };
             /** @description Validation Error */

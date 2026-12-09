@@ -73,6 +73,12 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
     [decisions, projectKey, onBoardUpdated],
   );
 
+  const handleReviewed = useCallback(async () => {
+    const refreshed = await getBoard(projectKey);
+    onBoardUpdated(refreshed);
+    setHistoryVersion((version) => version + 1);
+  }, [projectKey, onBoardUpdated]);
+
   return (
     <main
       style={{
@@ -101,11 +107,13 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
         />
         {selectedDecision ? (
           <PawnPanel
+            key={selectedDecision.id}
             decision={selectedDecision}
             tiles={tiles}
             refreshVersion={historyVersion}
             moving={moving}
             onMove={handleMoveDecision}
+            onReviewed={handleReviewed}
             onClose={() => setSelectedDecisionId(null)}
           />
         ) : null}

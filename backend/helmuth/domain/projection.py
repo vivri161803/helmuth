@@ -77,9 +77,15 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
             slot = existing.slot
         else:
             slot = layout.first_free_slot(fact.to_tile, _occupied_slots(state, fact.to_tile))
-        moved = existing.model_copy(
-            update={"tile_id": fact.to_tile, "slot": slot, "needs_reassign": False}
-        )
+        changes: dict[str, object] = {
+            "tile_id": fact.to_tile,
+            "slot": slot,
+            "needs_reassign": False,
+        }
+        if not fact.manual and existing.tile_id is not None and existing.tile_id != fact.to_tile:
+            changes["ruin_tile_id"] = existing.tile_id
+            changes["ruin_slot"] = existing.slot
+        moved = existing.model_copy(update=changes)
         decisions = {**state.decisions, moved.id: moved}
         return state.model_copy(update={"decisions": decisions})
     if isinstance(fact, BaselineConfirmed):
@@ -112,19 +118,31 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
         existing = state.decisions.get(fact.decision_id)
         if existing is None:
             raise ValueError(f"unknown decision: {fact.decision_id}")
-        final: DecisionState = existing.pending_state or existing.state
-        if fact.outcome == "corrected" and fact.corrected_state is not None:
-            final = fact.corrected_state
-        return _update_decision(
-            state,
-            fact.decision_id,
-            {
-                "state": final,
-                "pending_state": None,
-                "pending_tile_id": None,
-                "open_transition_id": None,
-            },
-        )
+        review_changes: dict[str, object] = {
+            "pending_state": None,
+            "pending_tile_id": None,
+            "open_transition_id": None,
+        }
+        if fact.outcome == "confirmed":
+            final: DecisionState = fact.confirmed_state or existing.pending_state or existing.state
+            review_changes["state"] = final
+            if final == DecisionState.SUPERSEDED and fact.new_statement:
+                review_changes["statement"] = fact.new_statement
+            if final == DecisionState.CONFIRMED:
+                review_changes["ruin_tile_id"] = None
+                review_changes["ruin_slot"] = None
+        else:
+            if fact.corrected_state is None and existing.origin == "emerged":
+                review_changes["dismissed_at"] = fact.dismissed_at
+                review_changes["slot"] = None
+            elif fact.corrected_state is not None:
+                review_changes["state"] = fact.corrected_state
+                if fact.corrected_state == DecisionState.CONFIRMED:
+                    review_changes["ruin_tile_id"] = None
+                    review_changes["ruin_slot"] = None
+            if fact.corrected_statement is not None:
+                review_changes["statement"] = fact.corrected_statement
+        return _update_decision(state, fact.decision_id, review_changes)
     raise ValueError(f"unknown fact type: {fact.type}")
 
 

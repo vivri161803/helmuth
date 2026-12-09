@@ -32,6 +32,11 @@ export type ConfluenceSpace = Schemas['ConfluenceSpace'];
 export type DemoRequest = Schemas['DemoRequest'];
 export type DemoResponse = Schemas['DemoResponse'];
 export type RefreshResponse = Schemas['RefreshResponse'];
+export type PendingEvidence = Schemas['PendingEvidence'];
+export type PendingTransition = Schemas['PendingTransition'];
+export type PendingTransitionsResponse = Schemas['PendingTransitionsResponse'];
+export type TransitionReviewRequest = Schemas['TransitionReviewRequest'];
+export type TransitionReviewResponse = Schemas['TransitionReviewResponse'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -119,4 +124,19 @@ export function startDemo(body: DemoRequest): Promise<DemoResponse> {
 
 export function startRefresh(): Promise<RefreshResponse> {
   return request<RefreshResponse>('POST', '/api/refresh');
+}
+
+export function getPendingTransitions(): Promise<PendingTransitionsResponse> {
+  return request<PendingTransitionsResponse>('GET', '/api/transitions/pending');
+}
+
+export function reviewTransition(
+  transitionId: string,
+  body: TransitionReviewRequest,
+): Promise<TransitionReviewResponse> {
+  return request<TransitionReviewResponse>(
+    'POST',
+    `/api/transitions/${encodeURIComponent(transitionId)}/review`,
+    body,
+  );
 }
