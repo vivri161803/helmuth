@@ -90,7 +90,7 @@ async def get_decision_history(ctx: Context, body: DecisionHistoryRequest) -> Ro
         f"- {fact['occurred_at'].date().isoformat()}: {fact['summary']}"
         for fact in history["facts"]
     )
-    return RovoResponse(summary="\n".join(lines), items=history["facts"])
+    return RovoResponse(summary="\n".join(lines), items=history)
 
 
 @router.post("/check_against_spec", response_model=RovoResponse)
