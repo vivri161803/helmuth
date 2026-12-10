@@ -37,7 +37,7 @@ class RovoResponse(BaseModel):
     items: Any
 
 
-class DecisionHistoryResponse(RovoResponse):
+class RovoDecisionHistoryResponse(RovoResponse):
     decision: dict[str, Any]
 
 
@@ -83,10 +83,10 @@ async def get_drift_summary(ctx: Context, body: DriftSummaryRequest) -> RovoResp
     return RovoResponse(summary=text, items=result)
 
 
-@router.post("/get_decision_history", response_model=DecisionHistoryResponse)
+@router.post("/get_decision_history", response_model=RovoDecisionHistoryResponse)
 async def get_decision_history(
     ctx: Context, body: DecisionHistoryRequest
-) -> DecisionHistoryResponse:
+) -> RovoDecisionHistoryResponse:
     async with connect(ctx.engine) as conn:
         await _active_board_id(conn, ctx)
         history = await drift.get_decision_history(conn, ctx.tenant_id, body.decision_id)
@@ -96,7 +96,7 @@ async def get_decision_history(
         f"- {fact['occurred_at'].date().isoformat()}: {fact['summary']}"
         for fact in history["facts"]
     )
-    return DecisionHistoryResponse(
+    return RovoDecisionHistoryResponse(
         summary="\n".join(lines), items=history["facts"], decision=history["decision"]
     )
 

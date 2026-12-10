@@ -570,6 +570,14 @@ export interface components {
              */
             decision_id: string;
         };
+        /** DecisionHistoryResponse */
+        DecisionHistoryResponse: {
+            decision: components["schemas"]["HistoryDecision"];
+            /** Facts */
+            facts: components["schemas"]["HistoryFact"][];
+            /** Pending */
+            pending?: components["schemas"]["RealignPreviewItem"][];
+        };
         /**
          * DecisionState
          * @enum {string}
@@ -978,6 +986,17 @@ export interface components {
             /** Tile Id */
             tile_id?: string | null;
         };
+        /** RovoDecisionHistoryResponse */
+        RovoDecisionHistoryResponse: {
+            /** Decision */
+            decision: {
+                [key: string]: unknown;
+            };
+            /** Items */
+            items: unknown;
+            /** Summary */
+            summary: string;
+        };
         /** RovoRequest */
         RovoRequest: {
             /** Context */
@@ -1090,25 +1109,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-        };
-        /** DecisionHistoryResponse */
-        helmuth__api__decisions__DecisionHistoryResponse: {
-            decision: components["schemas"]["HistoryDecision"];
-            /** Facts */
-            facts: components["schemas"]["HistoryFact"][];
-            /** Pending */
-            pending?: components["schemas"]["RealignPreviewItem"][];
-        };
-        /** DecisionHistoryResponse */
-        helmuth__api__rovo__DecisionHistoryResponse: {
-            /** Decision */
-            decision: {
-                [key: string]: unknown;
-            };
-            /** Items */
-            items: unknown;
-            /** Summary */
-            summary: string;
         };
     };
     responses: never;
@@ -1278,7 +1278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["helmuth__api__decisions__DecisionHistoryResponse"];
+                    "application/json": components["schemas"]["DecisionHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1813,7 +1813,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["helmuth__api__rovo__DecisionHistoryResponse"];
+                    "application/json": components["schemas"]["RovoDecisionHistoryResponse"];
                 };
             };
             /** @description Validation Error */
