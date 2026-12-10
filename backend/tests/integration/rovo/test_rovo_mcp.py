@@ -66,7 +66,7 @@ def _manifest() -> dict[str, Any]:
 
 
 def _rovo_actions() -> list[dict[str, Any]]:
-    return _manifest()["modules"]["rovo:action"]
+    return _manifest()["modules"]["action"]
 
 
 def test_T15_A1_check_against_spec_cita_decisione_sezione_e_link(stack):
