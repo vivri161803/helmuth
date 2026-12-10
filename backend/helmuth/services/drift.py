@@ -80,7 +80,7 @@ def _board_url(
     base = site_url.rstrip("/")
     return (
         f"{base}/jira/software/projects/{jira_project_key}"
-        f"/apps/{app_id}/{environment_id}?decision={decision_id}"
+        f"/apps/{app_id}/{environment_id.rsplit('/', 1)[-1]}?decision={decision_id}"
     )
 
 

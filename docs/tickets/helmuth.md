@@ -501,6 +501,7 @@ Registro:
 - Decisione dell'utente del 2026-12-10: opzione (a). Fix 5a01167: modello Rovo rinominato in `RovoDecisionHistoryResponse`, `openapi.json` e `schema.ts` rigenerati; `tsc --noEmit`, build della board e `check:api` puliti; suite verde (backend 289, frontend 83); test congelati invariati da efe2804.
 - Verifica sul solo punto: correttezza OK, conformità OK; nessun rilievo nuovo.
 - **Chiusura (2026-12-10):** sha finale 5a01167. A1–A4 coperti dai test; restano le verifiche manuali sul sito elencate sopra.
+- Prova sul demo site Forge (2026-12-10; il sito di sviluppo gratuito non ha Rovo): A1 verificato, la risposta cita «PostgreSQL 16», la sezione «Data model» e il testo. Payload delle action (D4) e `siteUrl` (D14) funzionano. Il link alla pedina non apriva la board: il FIT porta l'ambiente come ARI (`ari:cloud:ecosystem::environment/<app>/<env>`), e il link ora usa solo l'ultimo segmento; test nuovo `tests/unit/test_board_url_environment.py`. Due agenti «Helmuth» in Rovo (installazione Jira e Confluence): da decidere.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
