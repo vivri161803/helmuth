@@ -68,7 +68,10 @@ async def request_json(
             )
             if not retryable or attempt == ATTEMPTS - 1:
                 status = response.status_code if response is not None else None
-                raise AtlassianError(f"{status or 'no response'} from Atlassian", status)
+                raise AtlassianError(
+                    f"{status or 'no response'} from Atlassian on {method} {httpx.URL(url).path}",
+                    status,
+                )
             await asyncio.sleep(_wait_seconds(response, attempt))
     raise AtlassianError("no response from Atlassian")
 

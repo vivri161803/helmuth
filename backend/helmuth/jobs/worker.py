@@ -126,6 +126,7 @@ async def run_job(engine: AsyncEngine, job: dict[str, Any]) -> None:
             result = await handler(run)
     except JobFailed as failure:
         error = failure.code
+        logger.warning("job %s failed: %s (%r)", job_id, failure.code, failure.__cause__)
     except BudgetExceeded:
         error = "budget_exceeded"
     except ModelUnavailable:

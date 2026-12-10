@@ -130,7 +130,8 @@ class DemoLoader:
             if any(value.get("name") == WONT_DO for value in allowed):
                 await self.jira.transition(issue_key, str(transition["id"]), resolution=WONT_DO)
                 return True
-        await self.jira.transition(issue_key, str(options[0]["id"]), add_label=WONT_DO_LABEL)
+        await self.jira.add_label(issue_key, WONT_DO_LABEL)
+        await self.jira.transition(issue_key, str(options[0]["id"]))
         return True
 
     async def create_issues(self) -> None:

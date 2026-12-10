@@ -244,6 +244,7 @@ Registro:
 - Verifica del fix: correttezza OK, conformità OK.
 - MINORI: (1) se l'accodamento di `build_baseline` fallisce dopo il commit della board, la board resta in bozza senza estrazione (si può avviare con «Extract decisions»); (2) se una transizione manca, le successive della stessa issue non si tentano (c'è l'avviso); (3) dopo un caricamento fallito a metà, le issue e le pagine già create restano e un nuovo tentativo le duplica (il wizard lo dice); (4) un segnaposto verso una issue non ancora creata resterebbe letterale nella descrizione (lo scenario attuale non ne ha); (5) con zero spazi Confluence il wizard mostra un elenco vuoto senza spiegazione.
 - **Chiusura (2026-12-09):** sha finale 700df97. A1–A5 soddisfatti. Deviazione D9 accettata, design doc aggiornato.
+- Correzione dopo la prova sul sito (2026-12-10): il caricamento demo si fermava al 58% con `upstream_error` sulla issue `wont_do`: nel progetto Kanban del sito la transizione verso Done non ha campi, e Jira rifiuta l'etichetta `wont-do` passata insieme alla transizione. Ora l'etichetta si aggiunge con una modifica della issue (`PUT /issue/{key}`) e poi si fa la transizione; test nuovo `tests/unit/test_demo_wont_do_label.py`, test congelati di T6 invariati. Diagnosi: `AtlassianError` riporta metodo e percorso, il worker scrive nei log la causa dei job falliti. Suite backend verde (290).
 
 ## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [fatto]
 Tipo: fetta verticale

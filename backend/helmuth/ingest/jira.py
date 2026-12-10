@@ -113,14 +113,16 @@ class JiraClient:
         issue_key: str,
         transition_id: str,
         resolution: str | None = None,
-        add_label: str | None = None,
     ) -> None:
         body: dict[str, Any] = {"transition": {"id": transition_id}}
         if resolution:
             body["fields"] = {"resolution": {"name": resolution}}
-        if add_label:
-            body["update"] = {"labels": [{"add": add_label}]}
         await self._call("POST", f"/issue/{issue_key}/transitions", body=body)
+
+    async def add_label(self, issue_key: str, label: str) -> None:
+        await self._call(
+            "PUT", f"/issue/{issue_key}", body={"update": {"labels": [{"add": label}]}}
+        )
 
     async def add_remote_link(self, issue_key: str, url: str, title: str) -> None:
         await self._call(
