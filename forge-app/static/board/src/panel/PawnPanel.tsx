@@ -11,6 +11,7 @@ import {
   type Tile,
 } from '../api/client';
 import { resolveTileColor, UI_COLORS } from '../board/sprites/palette';
+import { RealignPreview } from './RealignPreview';
 
 type PawnPanelProps = {
   decision: Decision;
@@ -137,6 +138,16 @@ export function PawnPanel({
     pendingResult.kind === 'error'
       ? pendingResult.message
       : null;
+
+  const staleLinks =
+    history.kind === 'ready'
+      ? history.data.facts
+          .filter((fact) => fact.type === 'realignment_stale')
+          .flatMap((fact) => fact.evidence ?? [])
+      : [];
+  const hasStaleRealignment =
+    history.kind === 'ready' &&
+    history.data.facts.some((fact) => fact.type === 'realignment_stale');
 
   const liveTiles = tiles.filter((tile) => !tile.deleted_at);
   const currentTile = decision.tile_id
@@ -320,6 +331,35 @@ export function PawnPanel({
           {pendingError}
         </p>
       ) : null}
+
+      {hasStaleRealignment ? (
+        <section
+          aria-label="Realignment warning"
+          style={{
+            border: `1px solid ${UI_COLORS.terracotta}`,
+            padding: 10,
+            fontSize: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          <span>
+            An action was taken on a verdict that was later corrected. Check it by hand:
+          </span>
+          {staleLinks.map((item, idx) =>
+            item.url ? (
+              <a key={`${item.ref}-${idx}`} href={item.url} target="_blank" rel="noreferrer">
+                {item.ref}
+              </a>
+            ) : (
+              <span key={`${item.ref}-${idx}`}>{item.ref}</span>
+            ),
+          )}
+        </section>
+      ) : null}
+
+      {!readOnly ? <RealignPreview decision={decision} onExecuted={onReviewed} /> : null}
 
       {activeTransition ? (
         <section

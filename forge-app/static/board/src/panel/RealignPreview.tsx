@@ -1,0 +1,247 @@
+import { useState } from 'react';
+import {
+  ApiError,
+  executeRealignment,
+  previewRealignment,
+  type Decision,
+  type RealignKind,
+  type RealignPreviewResponse,
+} from '../api/client';
+import { UI_COLORS } from '../board/sprites/palette';
+
+type BoardAction = Exclude<RealignKind, 'update_spec'>;
+
+type RealignPreviewProps = {
+  decision: Decision;
+  onExecuted?: () => Promise<void> | void;
+};
+
+type TicketBody = {
+  summary?: string;
+  description?: string;
+  issue_type?: string;
+  project_key?: string;
+  assignee_name?: string | null;
+};
+
+const ACTIONS_BY_STATE: Record<Decision['state'], RealignKind[]> = {
+  confirmed: [],
+  superseded: ['update_spec', 'open_ticket', 'accept'],
+  abandoned: ['update_spec', 'open_ticket', 'accept'],
+  new: ['update_spec', 'open_ticket', 'accept'],
+  challenged: ['open_ticket', 'accept'],
+};
+
+const SUGGESTED_BY_STATE: Partial<Record<Decision['state'], RealignKind>> = {
+  superseded: 'update_spec',
+  abandoned: 'update_spec',
+  new: 'accept',
+  challenged: 'open_ticket',
+};
+
+const ACTION_LABELS: Record<BoardAction, string> = {
+  open_ticket: 'Open ticket',
+  accept: 'Accept',
+};
+
+function isBoardAction(kind: RealignKind): kind is BoardAction {
+  return kind === 'open_ticket' || kind === 'accept';
+}
+
+export function realignActions(decision: Decision): BoardAction[] {
+  const reviewed = !decision.open_transition_id && Boolean(decision.last_transition_id);
+  const inDrift = decision.state !== 'confirmed' && !decision.accepted_at;
+  if (!reviewed || !inDrift) return [];
+  return ACTIONS_BY_STATE[decision.state].filter(isBoardAction);
+}
+
+function failureMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return 'The action could not be completed.';
+}
+
+const buttonStyle = {
+  border: `1px solid ${UI_COLORS.anthracite}`,
+  cursor: 'pointer',
+  padding: '4px 10px',
+  fontSize: 12,
+} as const;
+
+export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
+  const [mode, setMode] = useState<BoardAction | null>(null);
+  const [reason, setReason] = useState('');
+  const [ticket, setTicket] = useState<RealignPreviewResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const actions = realignActions(decision);
+  const transitionId = decision.last_transition_id;
+  if (actions.length === 0 || !transitionId) return null;
+  const suggested = SUGGESTED_BY_STATE[decision.state];
+
+  const reset = () => {
+    setMode(null);
+    setReason('');
+    setTicket(null);
+    setFailure(null);
+  };
+
+  const startTicket = async () => {
+    setMode('open_ticket');
+    setTicket(null);
+    setFailure(null);
+    setBusy(true);
+    try {
+      setTicket(
+        await previewRealignment({
+          kind: 'open_ticket',
+          decision_id: decision.id,
+          transition_id: transitionId,
+        }),
+      );
+    } catch (error: unknown) {
+      setFailure(failureMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startAccept = () => {
+    setMode('accept');
+    setTicket(null);
+    setFailure(null);
+  };
+
+  const confirm = async () => {
+    if (busy || !mode) return;
+    if (mode === 'accept' && reason.trim() === '') return;
+    if (mode === 'open_ticket' && !ticket) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const preview =
+        mode === 'accept'
+          ? await previewRealignment({
+              kind: 'accept',
+              decision_id: decision.id,
+              transition_id: transitionId,
+              reason: reason.trim(),
+            })
+          : ticket;
+      if (!preview) return;
+      await executeRealignment(preview.preview_id);
+      reset();
+      await onExecuted?.();
+    } catch (error: unknown) {
+      setFailure(failureMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ticketBody = (ticket?.body ?? {}) as TicketBody;
+  const canConfirm =
+    !busy && (mode === 'accept' ? reason.trim() !== '' : mode === 'open_ticket' && !!ticket);
+
+  return (
+    <section
+      aria-label="Realign"
+      style={{
+        border: `1px solid ${UI_COLORS.terracotta}`,
+        background: '#fff',
+        padding: 10,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>Realign</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {actions.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === kind}
+            onClick={() => (kind === 'accept' ? startAccept() : void startTicket())}
+            style={{
+              ...buttonStyle,
+              background: kind === suggested ? UI_COLORS.anthracite : 'transparent',
+              color: kind === suggested ? '#fff' : UI_COLORS.anthracite,
+              fontWeight: mode === kind ? 700 : 400,
+            }}
+          >
+            {ACTION_LABELS[kind]}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'accept' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label htmlFor="realign-reason" style={{ fontSize: 12, fontWeight: 600 }}>
+            Reason
+          </label>
+          <textarea
+            id="realign-reason"
+            value={reason}
+            disabled={busy}
+            rows={3}
+            onChange={(event) => setReason(event.target.value)}
+            style={{
+              padding: '6px 8px',
+              border: `1px solid ${UI_COLORS.anthracite}`,
+              background: '#fff',
+              fontSize: 13,
+              fontFamily: 'inherit',
+            }}
+          />
+        </div>
+      ) : null}
+
+      {mode === 'open_ticket' && busy && !ticket ? (
+        <p style={{ margin: 0, fontSize: 12 }}>Preparing the ticket…</p>
+      ) : null}
+
+      {mode === 'open_ticket' && ticket ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
+            New {ticketBody.issue_type ?? 'issue'} in {ticketBody.project_key}
+          </div>
+          <strong>{ticketBody.summary}</strong>
+          <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{ticketBody.description}</p>
+          <div>
+            {ticketBody.assignee_name ? `Assignee: ${ticketBody.assignee_name}` : 'Unassigned'}
+          </div>
+        </div>
+      ) : null}
+
+      {failure ? (
+        <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
+          {failure}
+        </p>
+      ) : null}
+
+      {mode ? (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            disabled={!canConfirm}
+            onClick={() => void confirm()}
+            style={{ ...buttonStyle, background: UI_COLORS.anthracite, color: '#fff' }}
+          >
+            Confirm action
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={reset}
+            style={{ ...buttonStyle, background: 'transparent' }}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

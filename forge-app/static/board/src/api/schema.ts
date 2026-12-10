@@ -123,6 +123,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realign/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_realign_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realign/{preview_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_realign__preview_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realign/{preview_id}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Execute */
+        post: operations["execute_api_realign__preview_id__execute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/refresh": {
         parameters: {
             query?: never;
@@ -694,6 +745,19 @@ export interface components {
             /** Items */
             items: components["schemas"]["PendingTransition"][];
         };
+        /** RealignExecuteResponse */
+        RealignExecuteResponse: {
+            /** External Ref */
+            external_ref?: string | null;
+            /** External Url */
+            external_url?: string | null;
+            /** External Version */
+            external_version?: string | null;
+            /** Status */
+            status: string;
+            /** Steps */
+            steps?: components["schemas"]["BoardStep"][];
+        };
         /** RealignPreviewItem */
         RealignPreviewItem: {
             /** Body */
@@ -707,6 +771,72 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /** Status */
+            status: string;
+            /** Suggested */
+            suggested: boolean;
+        };
+        /** RealignPreviewRequest */
+        RealignPreviewRequest: {
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_spec" | "open_ticket" | "accept";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Transition Id
+             * Format: uuid
+             */
+            transition_id: string;
+        };
+        /** RealignPreviewResponse */
+        RealignPreviewResponse: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_spec" | "open_ticket" | "accept";
+            /**
+             * Preview Id
+             * Format: uuid
+             */
+            preview_id: string;
+            /** Suggested */
+            suggested: boolean;
+        };
+        /** RealignPreviewState */
+        RealignPreviewState: {
+            /** Body */
+            body: {
+                [key: string]: unknown;
+            };
+            /** External Ref */
+            external_ref?: string | null;
+            /** External Url */
+            external_url?: string | null;
+            /** External Version */
+            external_version?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "update_spec" | "open_ticket" | "accept";
+            /**
+             * Preview Id
+             * Format: uuid
+             */
+            preview_id: string;
             /** Status */
             status: string;
             /** Suggested */
@@ -1100,6 +1230,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_realign_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RealignPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealignPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_realign__preview_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                preview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealignPreviewState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    execute_api_realign__preview_id__execute_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                preview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealignExecuteResponse"];
                 };
             };
             /** @description Validation Error */

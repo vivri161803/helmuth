@@ -11,13 +11,22 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from helmuth import eventstore
 from helmuth.api.errors import ApiError
 from helmuth.db.engine import connect
-from helmuth.db.tables import boards, decisions, events, labeled_examples, tenants, tiles
+from helmuth.db.tables import (
+    boards,
+    decisions,
+    events,
+    labeled_examples,
+    realign_previews,
+    tenants,
+    tiles,
+)
 from helmuth.domain.models import (
     BoardStep,
     Decision,
     DecisionMoved,
     DecisionState,
     Fact,
+    RealignmentStale,
     Relation,
     TransitionReviewed,
 )
@@ -74,6 +83,13 @@ def _board_url(
     )
 
 
+async def board_url_for(
+    conn: AsyncConnection, tenant_id: UUID, board_id: UUID, decision_id: UUID
+) -> str | None:
+    site_url, project_key, app_id, environment_id = await _url_context(conn, tenant_id, board_id)
+    return _board_url(site_url, project_key, app_id, environment_id, decision_id)
+
+
 async def _url_context(
     conn: AsyncConnection, tenant_id: UUID, board_id: UUID
 ) -> tuple[str | None, str | None, str | None, str | None]:
@@ -126,12 +142,66 @@ def _summarize_fact(event_type: str, payload: dict[str, Any], tile_titles: dict[
         return "Transition confirmed."
     if event_type == "first_contact":
         return "First contact with code recorded."
+    if event_type == "realignment_previewed":
+        return f"Previewed the action {_realign_label(payload)}."
+    if event_type == "realignment_executed":
+        return _summarize_realignment(payload)
+    if event_type == "realignment_stale":
+        target = f" ({payload['external_ref']})" if payload.get("external_ref") else ""
+        return (
+            f"The transition was reviewed again after the action {_realign_label(payload)}"
+            f"{target}: the action was taken on a verdict that was later corrected, "
+            "check it by hand."
+        )
     return f"{event_type.replace('_', ' ').capitalize()}."
+
+
+REALIGN_LABELS = {
+    "accept": "Accept",
+    "open_ticket": "Open ticket",
+    "update_spec": "Update the spec",
+}
+REALIGN_SOURCES = {"open_ticket": "jira", "update_spec": "confluence"}
+
+
+def _realign_label(payload: Mapping[str, Any]) -> str:
+    kind = str(payload.get("kind") or "")
+    return REALIGN_LABELS.get(kind, kind.replace("_", " "))
+
+
+def _summarize_realignment(payload: Mapping[str, Any]) -> str:
+    kind = payload.get("kind")
+    if kind == "accept":
+        return f"Accepted the current version: {payload.get('reason') or ''}".rstrip()
+    if kind == "open_ticket":
+        return f"Opened ticket {payload.get('external_ref')} to realign the specification."
+    return f"Updated the specification page {payload.get('external_ref')}."
+
+
+def _realignment_evidence(
+    event_type: str, payload: Mapping[str, Any], occurred_at: datetime
+) -> list[dict[str, Any]]:
+    if event_type not in ("realignment_executed", "realignment_stale"):
+        return []
+    if not payload.get("external_ref"):
+        return []
+    return [
+        {
+            "source": REALIGN_SOURCES.get(str(payload.get("kind")), "jira"),
+            "ref": str(payload["external_ref"]),
+            "url": payload.get("external_url"),
+            "excerpt": None,
+            "occurred_at": occurred_at,
+        }
+    ]
 
 
 def _extract_evidence(
     event_type: str, payload: dict[str, Any], occurred_at: datetime
 ) -> list[dict[str, Any]]:
+    realignment = _realignment_evidence(event_type, payload, occurred_at)
+    if realignment:
+        return realignment
     raw_evidence = payload.get("evidence")
     if isinstance(raw_evidence, list):
         items: list[dict[str, Any]] = []
@@ -185,6 +255,7 @@ def _optional_uuid(value: Any) -> UUID | None:
 
 
 TRANSITION_EVENT_TYPES = ("transition_proposed", "evidence_added", "transition_reviewed")
+REALIGNMENT_EVENT_TYPES = ("realignment_previewed", "realignment_executed", "realignment_stale")
 
 
 def _build_pending_transition(
@@ -341,7 +412,7 @@ async def _refresh_decision_embedding(
         )
 
 
-async def _load_transition_events(
+async def load_transition_events(
     conn: AsyncConnection,
     tenant_id: UUID,
     board_id: UUID,
@@ -362,7 +433,7 @@ async def _load_transition_events(
                     events.c.tenant_id == tenant_id,
                     events.c.board_id == board_id,
                     events.c.decision_id == decision_id,
-                    events.c.type.in_(TRANSITION_EVENT_TYPES),
+                    events.c.type.in_(TRANSITION_EVENT_TYPES + REALIGNMENT_EVENT_TYPES),
                 )
                 .order_by(events.c.seq)
             )
@@ -376,7 +447,7 @@ async def _load_transition_events(
         if row["type"] == "transition_proposed" and row["id"] == transition_id:
             transition_events.append(row)
         elif (
-            row["type"] in ("evidence_added", "transition_reviewed")
+            row["type"] != "transition_proposed"
             and _optional_uuid(payload.get("transition_id")) == transition_id
         ):
             transition_events.append(row)
@@ -516,6 +587,27 @@ async def _record_correction_examples(
         )
 
 
+def _stale_realignments(
+    decision_id: UUID, transition_id: UUID, transition_events: Sequence[Mapping[Any, Any]]
+) -> list[Fact]:
+    stale: list[Fact] = []
+    for row in transition_events:
+        if row["type"] != "realignment_executed":
+            continue
+        payload: Mapping[str, Any] = row["payload"] or {}
+        stale.append(
+            RealignmentStale(
+                transition_id=transition_id,
+                decision_id=decision_id,
+                preview_id=UUID(str(payload["preview_id"])),
+                kind=payload["kind"],
+                external_ref=payload.get("external_ref"),
+                external_url=payload.get("external_url"),
+            )
+        )
+    return stale
+
+
 async def confirm_transition(
     engine: AsyncEngine,
     tenant_id: UUID,
@@ -580,7 +672,7 @@ async def confirm_transition(
         decision = eventstore.decision_from_row(decision_row)
         if decision.last_transition_id != transition_id:
             raise ApiError(409, "invalid_state", "Only the latest transition can be reviewed")
-        transition_events = await _load_transition_events(
+        transition_events = await load_transition_events(
             conn, tenant_id, board_id, decision_id, transition_id
         )
         if not any(row["type"] == "transition_proposed" for row in transition_events):
@@ -599,6 +691,16 @@ async def confirm_transition(
             )
         facts, tile_changed = await _build_review_facts(
             conn, tenant_id, board_id, decision, transition_id, snapshot, outcome, correction
+        )
+        facts.extend(_stale_realignments(decision.id, transition_id, transition_events))
+        await conn.execute(
+            update(realign_previews)
+            .where(
+                realign_previews.c.tenant_id == tenant_id,
+                realign_previews.c.transition_id == transition_id,
+                realign_previews.c.status == "pending",
+            )
+            .values(status="discarded")
         )
         steps = await eventstore.append(conn, tenant_id, board_id, facts, actor)
         if outcome == "corrected" and correction is not None:

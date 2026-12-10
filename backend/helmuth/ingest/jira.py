@@ -26,10 +26,13 @@ class JiraClient:
         granted = (result or {}).get("permissions") or {}
         return [name for name in permissions if not (granted.get(name) or {}).get("havePermission")]
 
-    async def issue_type(self, project_key: str, preferred: str = "Task") -> dict[str, str]:
+    async def standard_issue_types(self, project_key: str) -> list[dict[str, Any]]:
         result = await self._call("GET", f"/issue/createmeta/{project_key}/issuetypes")
         types = (result or {}).get("issueTypes") or (result or {}).get("values") or []
-        standard = [kind for kind in types if not kind.get("subtask")]
+        return [kind for kind in types if not kind.get("subtask")]
+
+    async def issue_type(self, project_key: str, preferred: str = "Task") -> dict[str, str]:
+        standard = await self.standard_issue_types(project_key)
         for kind in standard:
             if kind.get("name") == preferred:
                 return {"id": str(kind["id"])}
@@ -40,19 +43,55 @@ class JiraClient:
     async def create_issue(
         self, project_key: str, issue_type: dict[str, str], summary: str, description: str
     ) -> str:
-        result = await self._call(
-            "POST",
-            "/issue",
-            body={
-                "fields": {
-                    "project": {"key": project_key},
-                    "issuetype": issue_type,
-                    "summary": summary,
-                    "description": text_to_adf(description),
-                }
-            },
+        key, _ = await self.create_issue_with_link(project_key, issue_type, summary, description)
+        return key
+
+    async def create_issue_with_link(
+        self,
+        project_key: str,
+        issue_type: dict[str, str],
+        summary: str,
+        description: str,
+        *,
+        labels: list[str] | None = None,
+        assignee_account_id: str | None = None,
+        properties: dict[str, Any] | None = None,
+    ) -> tuple[str, str | None]:
+        fields: dict[str, Any] = {
+            "project": {"key": project_key},
+            "issuetype": issue_type,
+            "summary": summary,
+            "description": text_to_adf(description),
+        }
+        if labels:
+            fields["labels"] = labels
+        if assignee_account_id:
+            fields["assignee"] = {"accountId": assignee_account_id}
+        body: dict[str, Any] = {"fields": fields}
+        if properties:
+            body["properties"] = [{"key": key, "value": value} for key, value in properties.items()]
+        result = await self._call("POST", "/issue", body=body)
+        return str(result["key"]), result.get("self")
+
+    async def has_property(self, issue_key: str, name: str) -> bool:
+        try:
+            await self._call("GET", f"/issue/{issue_key}/properties/{name}")
+        except AtlassianError as error:
+            if error.status == 404:
+                return False
+            raise
+        return True
+
+    async def assignable_user(self, project_key: str, account_id: str) -> str | None:
+        found = await self._call(
+            "GET",
+            "/user/assignable/search",
+            params={"project": project_key, "accountId": account_id},
         )
-        return str(result["key"])
+        for user in found or []:
+            if user.get("accountId") == account_id and user.get("active", True):
+                return str(user.get("displayName") or account_id)
+        return None
 
     async def add_comment(self, issue_key: str, text: str) -> str:
         result = await self._call(

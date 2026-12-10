@@ -15,6 +15,9 @@ from helmuth.domain.models import (
     EvidenceAttached,
     Fact,
     FirstContact,
+    RealignmentExecuted,
+    RealignmentPreviewed,
+    RealignmentStale,
     StoredEvent,
     Tile,
     TileCreated,
@@ -143,10 +146,28 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
                     review_changes["ruin_slot"] = None
             if fact.corrected_statement is not None:
                 review_changes["statement"] = fact.corrected_statement
+        if review_changes.get("state", existing.state) != existing.state:
+            review_changes["accepted_at"] = None
         return _update_decision(state, fact.decision_id, review_changes)
     if isinstance(fact, FirstContact):
         return _update_decision(state, fact.decision_id, {"first_contact_at": fact.date})
+    if isinstance(fact, RealignmentExecuted):
+        return _apply_realignment(state, fact)
+    if isinstance(fact, RealignmentPreviewed | RealignmentStale):
+        return state
     raise ValueError(f"unknown fact type: {fact.type}")
+
+
+def _apply_realignment(state: BoardState, fact: RealignmentExecuted) -> BoardState:
+    existing = state.decisions.get(fact.decision_id)
+    if existing is None:
+        raise ValueError(f"unknown decision: {fact.decision_id}")
+    if fact.kind == "open_ticket":
+        return state
+    changes: dict[str, object] = {"accepted_at": fact.executed_at}
+    if existing.state in (DecisionState.SUPERSEDED, DecisionState.NEW):
+        changes["state"] = DecisionState.CONFIRMED
+    return _update_decision(state, fact.decision_id, changes)
 
 
 def changed_tiles(before: BoardState, after: BoardState) -> list[Tile]:

@@ -37,6 +37,11 @@ export type PendingTransition = Schemas['PendingTransition'];
 export type PendingTransitionsResponse = Schemas['PendingTransitionsResponse'];
 export type TransitionReviewRequest = Schemas['TransitionReviewRequest'];
 export type TransitionReviewResponse = Schemas['TransitionReviewResponse'];
+export type RealignPreviewRequest = Schemas['RealignPreviewRequest'];
+export type RealignPreviewResponse = Schemas['RealignPreviewResponse'];
+export type RealignPreviewState = Schemas['RealignPreviewState'];
+export type RealignExecuteResponse = Schemas['RealignExecuteResponse'];
+export type RealignKind = RealignPreviewRequest['kind'];
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -138,5 +143,16 @@ export function reviewTransition(
     'POST',
     `/api/transitions/${encodeURIComponent(transitionId)}/review`,
     body,
+  );
+}
+
+export function previewRealignment(body: RealignPreviewRequest): Promise<RealignPreviewResponse> {
+  return request<RealignPreviewResponse>('POST', '/api/realign/preview', body);
+}
+
+export function executeRealignment(previewId: string): Promise<RealignExecuteResponse> {
+  return request<RealignExecuteResponse>(
+    'POST',
+    `/api/realign/${encodeURIComponent(previewId)}/execute`,
   );
 }

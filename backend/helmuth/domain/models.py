@@ -173,6 +173,42 @@ class FirstContact(BaseModel):
     refs: list[str] = Field(default_factory=list)
 
 
+RealignKind = Literal["update_spec", "open_ticket", "accept"]
+
+
+class RealignmentPreviewed(BaseModel):
+    type: Literal["realignment_previewed"] = "realignment_previewed"
+    preview_id: UUID
+    transition_id: UUID
+    decision_id: UUID
+    kind: RealignKind
+    suggested: bool = False
+    preview: dict[str, Any] = Field(default_factory=dict)
+
+
+class RealignmentExecuted(BaseModel):
+    type: Literal["realignment_executed"] = "realignment_executed"
+    preview_id: UUID
+    transition_id: UUID
+    decision_id: UUID
+    kind: RealignKind
+    executed_at: datetime
+    reason: str | None = None
+    external_ref: str | None = None
+    external_url: str | None = None
+    external_version: str | None = None
+
+
+class RealignmentStale(BaseModel):
+    type: Literal["realignment_stale"] = "realignment_stale"
+    transition_id: UUID
+    decision_id: UUID
+    preview_id: UUID
+    kind: RealignKind
+    external_ref: str | None = None
+    external_url: str | None = None
+
+
 Fact = Annotated[
     BoardCreated
     | TileCreated
@@ -183,7 +219,10 @@ Fact = Annotated[
     | EvidenceAdded
     | EvidenceAttached
     | TransitionReviewed
-    | FirstContact,
+    | FirstContact
+    | RealignmentPreviewed
+    | RealignmentExecuted
+    | RealignmentStale,
     Field(discriminator="type"),
 ]
 

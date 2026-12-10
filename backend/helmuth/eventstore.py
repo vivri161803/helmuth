@@ -21,6 +21,9 @@ from helmuth.domain.models import (
     EvidenceAttached,
     Fact,
     FirstContact,
+    RealignmentExecuted,
+    RealignmentPreviewed,
+    RealignmentStale,
     StoredEvent,
     Tile,
     TransitionProposed,
@@ -149,7 +152,10 @@ def _event_decision_id(fact: Fact) -> UUID | None:
         | EvidenceAdded
         | EvidenceAttached
         | TransitionReviewed
-        | FirstContact,
+        | FirstContact
+        | RealignmentPreviewed
+        | RealignmentExecuted
+        | RealignmentStale,
     ):
         return fact.decision_id
     return None
