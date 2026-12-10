@@ -3,7 +3,9 @@ import asyncio
 import hashlib
 import itertools
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+import os
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -22,6 +24,28 @@ DEFAULT_CACHE_DIR = EVAL_DIR / "results" / "cache"
 
 class SpendLimitExceeded(RuntimeError):
     pass
+
+
+@contextmanager
+def budget_floor(max_usd: float) -> Iterator[None]:
+    from helmuth.config import get_settings
+
+    previous_tenant = os.environ.get("TENANT_DAILY_BUDGET_USD")
+    previous_global = os.environ.get("GLOBAL_DAILY_BUDGET_USD")
+    current = get_settings()
+    os.environ["TENANT_DAILY_BUDGET_USD"] = str(max(current.tenant_daily_budget_usd, max_usd))
+    os.environ["GLOBAL_DAILY_BUDGET_USD"] = str(max(current.global_daily_budget_usd, max_usd))
+    try:
+        yield
+    finally:
+        if previous_tenant is None:
+            os.environ.pop("TENANT_DAILY_BUDGET_USD", None)
+        else:
+            os.environ["TENANT_DAILY_BUDGET_USD"] = previous_tenant
+        if previous_global is None:
+            os.environ.pop("GLOBAL_DAILY_BUDGET_USD", None)
+        else:
+            os.environ["GLOBAL_DAILY_BUDGET_USD"] = previous_global
 
 
 def default_grid() -> dict[str, list[float]]:
@@ -124,6 +148,46 @@ async def _current_spend(engine: Any, tenant_id: UUID) -> float:
     return float(total)
 
 
+def _dedupe_extracted(
+    extracted_items: Sequence[dict[str, Any]],
+    threshold: float,
+    same_answers: Mapping[tuple[Any, ...], bool],
+) -> list[dict[str, Any]]:
+    from helmuth.pipeline.similarity import cosine
+
+    kept: list[dict[str, Any]] = []
+    for item in extracted_items:
+        duplicate = False
+        for existing in kept:
+            if cosine(item["vector"], existing["vector"]) < threshold:
+                continue
+            key_a = ("same_decision", existing["statement"], item["statement"])
+            key_b = ("same_decision", item["statement"], existing["statement"])
+            if same_answers.get(key_a, same_answers.get(key_b, False)):
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(item)
+    return kept
+
+
+def _predict_tile(
+    statement: str,
+    best_tile_idx: int,
+    best_tile_score: float,
+    tile_titles: Sequence[str],
+    high: float,
+    low: float,
+    answers: Mapping[Any, Any],
+) -> str | None:
+    if best_tile_score >= high:
+        return tile_titles[best_tile_idx]
+    if best_tile_score < low:
+        return None
+    area = int(answers.get(("tile_choice", statement), -1))
+    return tile_titles[area] if 0 <= area < len(tile_titles) else None
+
+
 async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
     import fake_ingest
     import metrics
@@ -131,18 +195,15 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
 
     from helmuth.config import get_settings
     from helmuth.db.engine import connect, create_engine
-    from helmuth.db.tables import chunks, link_map, raw_events, spec_documents, tiles
+    from helmuth.db.tables import boards, chunks, link_map, raw_events, spec_documents, tiles
     from helmuth.demo.scenario import load_scenario
-    from helmuth.domain import aggregation
     from helmuth.ingest.grouping import group
     from helmuth.ingest.normalize import normalize
     from helmuth.jobs import replay
     from helmuth.models import budget, embeddings, judge, prompts
     from helmuth.pipeline import classify, dedupe, extraction, quote_check, tile_assign
-    from helmuth.pipeline.retrieval import Candidate as RetrievalCandidate
     from helmuth.pipeline.similarity import cosine
 
-    settings = get_settings()
     grid = default_grid()
     min_low = min(grid["TILE_ASSIGN_LOW"])
     max_high = max(grid["TILE_ASSIGN_HIGH"])
@@ -153,7 +214,8 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
     annotated = scenario["decisions"]
     planted_drifts = scenario["drifts"]
 
-    with fake_ingest.postgres_database():
+    with budget_floor(args.max_usd), fake_ingest.postgres_database():
+        settings = get_settings()
         engine = create_engine()
         try:
             ingested = await fake_ingest.ingest_scenario(engine, scenario)
@@ -198,6 +260,11 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                     return result, max(0.0, after - before)
 
                 async with connect(engine) as conn:
+                    board_row = dict(
+                        (await conn.execute(select(boards).where(boards.c.id == ingested.board_id)))
+                        .mappings()
+                        .one()
+                    )
                     chunk_rows = list(
                         (
                             await conn.execute(
@@ -260,6 +327,8 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                         start, end = located
                         extracted_items.append(
                             {
+                                "idx": len(extracted_items),
+                                "chunk_id": chunk_row["id"],
                                 "statement": item.statement,
                                 "quote": chunk_row["text"][start:end],
                             }
@@ -322,6 +391,7 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                         if snap.get("key"):
                             snapshots[f"jira:issue:{snap['key']}"] = snap
 
+                time_zero = board_row["time_zero"]
                 normalized = [
                     normalize(
                         raw_row["id"],
@@ -331,26 +401,21 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                         raw_row["payload"],
                     )
                     for raw_row in raw_rows
+                    if time_zero is None or raw_row["occurred_at"] >= time_zero
                 ]
                 changes = group(normalized, edge_rows, settings.grouping_window_days)
 
-                baseline_pairs = [
-                    (ann["id"], ann["statement"], ann_vec)
-                    for ann, ann_vec in zip(annotated, ann_vectors, strict=True)
-                ]
-                change_records: list[dict[str, Any]] = []
-                questions: list[tuple[Any, ...]] = []
-                options = [(idx, target.text) for idx, target in enumerate(targets)]
-
+                same_questions: list[tuple[Any, ...]] = []
+                tile_questions: list[tuple[Any, ...]] = []
                 for i in range(len(extracted_items)):
                     if min_low <= extracted_items[i]["best_tile_score"] < max_high:
-                        questions.append(("tile_choice", extracted_items[i]["statement"]))
+                        tile_questions.append(("tile_choice", extracted_items[i]["statement"]))
                     for j in range(i + 1, len(extracted_items)):
                         if (
                             cosine(extracted_items[i]["vector"], extracted_items[j]["vector"])
                             >= min_dedupe
                         ):
-                            questions.append(
+                            same_questions.append(
                                 (
                                     "same_decision",
                                     extracted_items[i]["statement"],
@@ -358,6 +423,52 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                                 )
                             )
 
+                options = [(idx, target.text) for idx, target in enumerate(targets)]
+                prefetched: dict[tuple[Any, ...], tuple[Any, float]] = {}
+
+                async def prefetch_question(question: tuple[Any, ...]) -> Any:
+                    if question in prefetched:
+                        return prefetched[question][0]
+                    kind = question[0]
+                    if kind == "same_decision":
+                        prompt = prompts.same_decision(question[1], question[2])
+                        res, cost = await cached_judge("same_decision", dedupe.SameDecision, prompt)
+                        answer: Any = res.same
+                    elif kind == "tile_choice":
+                        prompt = prompts.tile_choice(question[1], options)
+                        res, cost = await cached_judge(
+                            "tile_choice", tile_assign.TileChoice, prompt
+                        )
+                        answer = res.area
+                    elif kind == "classify":
+                        prompt = prompts.classification(question[1], list(question[2]), question[3])
+                        res, cost = await cached_judge("classify", classify.Classification, prompt)
+                        answer = res.verdicts
+                    else:
+                        prompt = prompts.confirm_new_decision(
+                            question[1], list(question[2]), question[3]
+                        )
+                        res, cost = await cached_judge(
+                            "confirm_new", classify.NewDecisionConfirmation, prompt
+                        )
+                        answer = res.adopted
+                    await check_spend()
+                    prefetched[question] = (answer, cost)
+                    return answer
+
+                same_answers: dict[tuple[Any, ...], bool] = {}
+                for question in dict.fromkeys(same_questions):
+                    same_answers[question] = bool(await prefetch_question(question))
+
+                kept_by_dedupe: dict[float, list[dict[str, Any]]] = {}
+                distinct_baselines: dict[tuple[int, ...], list[dict[str, Any]]] = {}
+                for dedupe_t in grid["DEDUPE_THRESHOLD"]:
+                    kept = _dedupe_extracted(extracted_items, dedupe_t, same_answers)
+                    kept_by_dedupe[dedupe_t] = kept
+                    key = tuple(item["idx"] for item in kept)
+                    distinct_baselines.setdefault(key, kept)
+
+                extracted_changes: list[tuple[replay.PreparedChange, list[dict[str, Any]]]] = []
                 for change in changes:
                     prepared = replay._prepare(change, snapshots)
                     extract_prompt = prompts.change_extraction(prepared.text)
@@ -365,115 +476,123 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                         "extract_change", extraction.Extraction, extract_prompt
                     )
                     await check_spend()
-                    for dec in found_change.decisions:
-                        if not dec.statement.strip():
-                            continue
-                        vec = (await cached_embed([dec.statement]))[0]
-                        ranked = sorted(
-                            (
-                                (ann_id, stmt, cosine(vec, ann_vec))
-                                for ann_id, stmt, ann_vec in baseline_pairs
-                            ),
-                            key=lambda item: item[2],
-                            reverse=True,
-                        )[: settings.retrieval_top_k]
-                        cand_objs = [
-                            RetrievalCandidate(
-                                decision_id=UUID(int=idx), statement=stmt, similarity=sim
-                            )
-                            for idx, (_, stmt, sim) in enumerate(ranked)
-                        ]
-                        idx_to_ann = {
-                            UUID(int=idx): ann_id for idx, (ann_id, _, _) in enumerate(ranked)
-                        }
-                        best_sim = max((c.similarity for c in cand_objs), default=0.0)
-                        cls_prompt = prompts.classification(
-                            dec.statement, [c.statement for c in cand_objs], prepared.text
+                    valid_decisions = [d for d in found_change.decisions if d.statement.strip()]
+                    if not valid_decisions:
+                        continue
+                    dec_vectors = await cached_embed([d.statement for d in valid_decisions])
+                    extracted_changes.append(
+                        (
+                            prepared,
+                            [
+                                {
+                                    "statement": dec.statement,
+                                    "quote": dec.quote,
+                                    "vector": vec,
+                                }
+                                for dec, vec in zip(valid_decisions, dec_vectors, strict=True)
+                            ],
                         )
-                        cls_result, _ = await cached_judge(
-                            "classify", classify.Classification, cls_prompt
-                        )
-                        await check_spend()
-                        transitions: list[tuple[str, str]] = []
-                        related = False
-                        for verdict in cls_result.verdicts:
-                            if not (0 <= verdict.candidate < len(cand_objs)):
-                                continue
-                            if verdict.nli == "neutral":
-                                continue
-                            related = True
-                            ev = replay._evidence(prepared, verdict)
-                            rel = aggregation.relation_for(ev)
-                            if rel in replay.CHANGING_RELATIONS:
-                                ann_id = idx_to_ann[cand_objs[verdict.candidate].decision_id]
-                                transitions.append((ann_id, rel))
-                        confirm_q: tuple[Any, ...] | None = None
-                        if not related and prepared.committed and best_sim < max_new:
-                            confirm_q = (
-                                "confirm_new",
-                                dec.statement,
-                                tuple(c.statement for c in cand_objs),
-                                prepared.text,
-                            )
-                            questions.append(confirm_q)
-                        change_records.append(
-                            {
-                                "statement": dec.statement,
-                                "quote": dec.quote,
-                                "vector": vec,
-                                "transitions": transitions,
-                                "related": related,
-                                "committed": prepared.committed,
-                                "best_sim": best_sim,
-                                "confirm_q": confirm_q,
-                            }
-                        )
-
-                spent_so_far = await check_spend()
-                remaining_usd = max(0.0, args.max_usd - spent_so_far)
-
-                async def _ask_async(question: tuple[Any, ...]) -> tuple[Any, float]:
-                    kind = question[0]
-                    if kind == "tile_choice":
-                        prompt = prompts.tile_choice(question[1], options)
-                        res, cost = await cached_judge(
-                            "tile_choice", tile_assign.TileChoice, prompt
-                        )
-                        return res.area, cost
-                    if kind == "same_decision":
-                        prompt = prompts.same_decision(question[1], question[2])
-                        res, cost = await cached_judge("same_decision", dedupe.SameDecision, prompt)
-                        return res.same, cost
-                    prompt = prompts.confirm_new_decision(
-                        question[1], list(question[2]), question[3]
                     )
-                    res, cost = await cached_judge(
-                        "confirm_new", classify.NewDecisionConfirmation, prompt
-                    )
-                    return res.adopted, cost
 
-                prefetched: dict[tuple[Any, ...], tuple[Any, float]] = {}
-                running_spend = spent_so_far
-                for question in dict.fromkeys(questions):
-                    answer, cost = await _ask_async(question)
-                    running_spend += cost
-                    if running_spend > args.max_usd:
-                        raise SpendLimitExceeded(
-                            f"Spent {running_spend:.4f} USD exceeds "
-                            f"--max-usd ({args.max_usd:.2f} USD)"
-                        )
-                    prefetched[question] = (answer, cost)
+                baseline_change_plan: dict[tuple[int, ...], list[list[dict[str, Any]]]] = {}
+                new_statement_texts: set[str] = set()
+                confirm_questions: list[tuple[Any, ...]] = []
+
+                for baseline_key, baseline_items in distinct_baselines.items():
+                    plan_for_baseline: list[list[dict[str, Any]]] = []
+                    for prepared, dec_list in extracted_changes:
+                        dec_entries: list[dict[str, Any]] = []
+                        for dec in dec_list:
+                            ranked = sorted(
+                                (
+                                    (
+                                        item["idx"],
+                                        item["statement"],
+                                        cosine(dec["vector"], item["vector"]),
+                                    )
+                                    for item in baseline_items
+                                ),
+                                key=lambda pair: pair[2],
+                                reverse=True,
+                            )[: settings.retrieval_top_k]
+                            cand_stmts = tuple(stmt for _, stmt, _ in ranked)
+                            best_sim = max((sim for _, _, sim in ranked), default=0.0)
+                            verdicts: list[classify.RelationVerdict] = []
+                            if cand_stmts:
+                                cls_q: tuple[Any, ...] = (
+                                    "classify",
+                                    dec["statement"],
+                                    cand_stmts,
+                                    prepared.text,
+                                )
+                                verdicts = list(await prefetch_question(cls_q))
+                            paired: dict[int, classify.RelationVerdict] = {}
+                            for verdict in verdicts:
+                                if (
+                                    0 <= verdict.candidate < len(ranked)
+                                    and verdict.candidate not in paired
+                                ):
+                                    paired[verdict.candidate] = verdict
+                            non_neutral: list[tuple[int, classify.RelationVerdict, Any]] = []
+                            for pos in sorted(paired):
+                                verdict = paired[pos]
+                                if verdict.nli == "neutral":
+                                    continue
+                                if verdict.new_statement:
+                                    new_statement_texts.add(verdict.new_statement)
+                                non_neutral.append(
+                                    (ranked[pos][0], verdict, replay._evidence(prepared, verdict))
+                                )
+                            related = bool(non_neutral)
+                            confirm_q: tuple[Any, ...] | None = None
+                            if not related and prepared.committed and best_sim < max_new:
+                                confirm_q = (
+                                    "confirm_new",
+                                    dec["statement"],
+                                    cand_stmts,
+                                    prepared.text,
+                                )
+                                confirm_questions.append(confirm_q)
+                            dec_entries.append(
+                                {
+                                    "statement": dec["statement"],
+                                    "quote": dec["quote"],
+                                    "vector": dec["vector"],
+                                    "committed": prepared.committed,
+                                    "best_sim": best_sim,
+                                    "related": related,
+                                    "non_neutral": non_neutral,
+                                    "confirm_q": confirm_q,
+                                }
+                            )
+                        plan_for_baseline.append(dec_entries)
+                    baseline_change_plan[baseline_key] = plan_for_baseline
+
+                new_stmt_tile_info: dict[str, tuple[int, float]] = {}
+                if new_statement_texts:
+                    ordered_new_stmts = sorted(new_statement_texts)
+                    new_stmt_vecs = await cached_embed(ordered_new_stmts)
+                    for stmt, vec in zip(ordered_new_stmts, new_stmt_vecs, strict=True):
+                        scores = [cosine(vec, tv) for tv in tile_vectors]
+                        best_idx = max(range(len(targets)), key=lambda i: scores[i])
+                        best_score = scores[best_idx]
+                        new_stmt_tile_info[stmt] = (best_idx, best_score)
+                        if min_low <= best_score < max_high:
+                            tile_questions.append(("tile_choice", stmt))
+
+                all_questions = list(
+                    dict.fromkeys([*same_questions, *tile_questions, *confirm_questions])
+                )
+                for question in all_questions:
+                    await prefetch_question(question)
+
+                spent_before_grid = await check_spend()
+                remaining_usd = max(0.0, args.max_usd - spent_before_grid)
 
                 def call_cached(question: tuple[Any, ...]) -> tuple[Any, float]:
-                    return prefetched[question]
+                    return prefetched[question][0], 0.0
 
                 expected_by_id = {item["id"]: item for item in annotated}
-                expected_relation_map = {
-                    "superseded": "supersedes",
-                    "tile_change": "supersedes",
-                    "challenged": "challenges",
-                    "abandoned": "abandons",
-                }
                 tune_annotated = [item for item in annotated if item.get("split") == "tune"]
                 tune_ann_ids = {item["id"] for item in tune_annotated}
 
@@ -485,26 +604,10 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                     if low > high:
                         return -1.0
 
-                    kept: list[dict[str, Any]] = []
-                    for item in extracted_items:
-                        duplicate = False
-                        for existing in kept:
-                            if cosine(item["vector"], existing["vector"]) < dedupe_t:
-                                continue
-                            key_a = ("same_decision", existing["statement"], item["statement"])
-                            key_b = ("same_decision", item["statement"], existing["statement"])
-                            same = answers.get(key_a, answers.get(key_b, False))
-                            if same:
-                                duplicate = True
-                                break
-                        if not duplicate:
-                            kept.append(item)
-
-                    tune_kept = [
-                        item
-                        for item in kept
-                        if item["match"] is None or item["match"] in tune_ann_ids
-                    ]
+                    kept = kept_by_dedupe[dedupe_t]
+                    baseline_key = tuple(item["idx"] for item in kept)
+                    kept_with_splits = metrics.assign_unmatched_splits(kept, annotated)
+                    tune_kept = [item for item in kept_with_splits if item.get("split") == "tune"]
                     matched_kept = [item for item in kept if item["match"] in tune_ann_ids]
                     dedupe_prec = len(matched_kept) / len(tune_kept) if tune_kept else 0.0
                     dedupe_rec = (
@@ -514,68 +617,120 @@ async def _run_tuning_async(args: argparse.Namespace) -> dict[str, float]:
                     )
                     dedupe_f1 = metrics.f1_score(dedupe_prec, dedupe_rec)
 
+                    baseline_tiles: dict[int, str | None] = {}
+                    decision_to_ann: dict[int, str] = {}
                     tile_hits = 0
-                    for item in matched_kept:
-                        ann = expected_by_id[item["match"]]
-                        expected_tile = None if ann.get("tile") == "other" else ann.get("tile")
-                        score = item["best_tile_score"]
-                        if score >= high:
-                            predicted_tile: str | None = tile_titles[item["best_tile_idx"]]
-                        elif score < low:
-                            predicted_tile = None
-                        else:
-                            area = answers.get(("tile_choice", item["statement"]), -1)
-                            predicted_tile = (
-                                tile_titles[area] if 0 <= area < len(tile_titles) else None
-                            )
-                        if predicted_tile == expected_tile:
-                            tile_hits += 1
+                    for item in kept:
+                        predicted_tile = _predict_tile(
+                            item["statement"],
+                            item["best_tile_idx"],
+                            item["best_tile_score"],
+                            tile_titles,
+                            high,
+                            low,
+                            answers,
+                        )
+                        baseline_tiles[item["idx"]] = predicted_tile
+                        if item["match"] is not None:
+                            decision_to_ann[item["idx"]] = item["match"]
+                        if item["match"] in tune_ann_ids:
+                            ann = expected_by_id[item["match"]]
+                            expected_tile = None if ann.get("tile") == "other" else ann.get("tile")
+                            if predicted_tile == expected_tile:
+                                tile_hits += 1
                     tile_acc = tile_hits / len(matched_kept) if matched_kept else 0.0
 
-                    found_drifts: set[str] = set()
-                    produced: list[dict[str, Any]] = []
-                    for rec in change_records:
-                        for ann_id, rel in rec["transitions"]:
-                            matched_drift = None
-                            for drift in planted_drifts:
-                                expected_rel = expected_relation_map.get(drift.get("label", ""))
-                                if drift.get("decision") == ann_id and expected_rel == rel:
-                                    matched_drift = drift["id"]
-                                    found_drifts.add(drift["id"])
-                                    break
-                            produced.append({"planted": matched_drift})
-                        if (
-                            not rec["related"]
-                            and rec["committed"]
-                            and rec["best_sim"] < new_t
-                            and rec["confirm_q"] is not None
-                            and answers.get(rec["confirm_q"], False)
-                        ):
-                            matched_new = None
-                            for drift in planted_drifts:
-                                if drift.get("label") != "new":
-                                    continue
-                                d_vec = new_drift_vectors.get(drift["id"])
-                                if metrics.decision_matches(
-                                    rec["quote"], rec["vector"], None, d_vec
+                    change_updates: list[dict[int, dict[str, Any]]] = []
+                    emerged_rows: list[dict[str, Any]] = []
+                    for dec_entries in baseline_change_plan[baseline_key]:
+                        best_for_change: dict[int, tuple[float, dict[str, Any]]] = {}
+                        for entry in dec_entries:
+                            for dec_idx, verdict, evidence in entry["non_neutral"]:
+                                new_tile: str | None = None
+                                if (
+                                    verdict.new_statement
+                                    and verdict.new_statement in new_stmt_tile_info
                                 ):
-                                    matched_new = drift["id"]
-                                    found_drifts.add(drift["id"])
-                                    break
-                            produced.append({"planted": matched_new})
+                                    idx_t, score_t = new_stmt_tile_info[verdict.new_statement]
+                                    new_tile = _predict_tile(
+                                        verdict.new_statement,
+                                        idx_t,
+                                        score_t,
+                                        tile_titles,
+                                        high,
+                                        low,
+                                        answers,
+                                    )
+                                current = best_for_change.get(dec_idx)
+                                if current is None or verdict.confidence > current[0]:
+                                    best_for_change[dec_idx] = (
+                                        verdict.confidence,
+                                        {"evidence": evidence, "new_tile_id": new_tile},
+                                    )
+                            if (
+                                not entry["related"]
+                                and entry["committed"]
+                                and entry["best_sim"] < new_t
+                                and entry["confirm_q"] is not None
+                                and answers.get(entry["confirm_q"], False)
+                            ):
+                                emerged_rows.append(
+                                    {
+                                        "id": f"emerged-{len(emerged_rows)}",
+                                        "quote": entry["quote"],
+                                        "embedding": entry["vector"],
+                                    }
+                                )
+                        if best_for_change:
+                            change_updates.append(
+                                {dec_idx: info for dec_idx, (_, info) in best_for_change.items()}
+                            )
 
-                    d_recall = metrics.drift_recall(planted_drifts, found_drifts, split="tune")[
-                        "value"
+                    simulated = metrics.simulate_board_transitions(
+                        change_updates, initial_tiles=baseline_tiles
+                    )
+                    synthetic_events = [
+                        {
+                            "type": "transition_proposed",
+                            "id": item["transition_id"],
+                            "decision_id": item["decision_id"],
+                            "actor": "system",
+                            "payload": {
+                                "transition_id": item["transition_id"],
+                                "from_state": item["from_state"],
+                                "to_state": item["to_state"],
+                                "relation": item["relation"],
+                                "new_tile_id": item["new_tile_id"],
+                            },
+                        }
+                        for item in simulated
                     ]
-                    f_drifts = metrics.false_drifts(produced)["value"]
-                    tune_produced = [item for item in produced if item["planted"] is not None]
-                    d_prec = len(tune_produced) / len(produced) if produced else 0.0
+                    drift_eval = metrics.evaluate_drifts(
+                        synthetic_events,
+                        emerged_rows,
+                        decision_to_ann,
+                        baseline_tiles,
+                        planted_drifts,
+                        new_drift_vectors,
+                    )
+                    d_recall = metrics.drift_recall(
+                        planted_drifts, drift_eval["found"], split="tune"
+                    )["value"]
+                    f_drifts = metrics.false_drifts(drift_eval["produced"])["value"]
+                    matched_produced = [
+                        item for item in drift_eval["produced"] if item["planted"] is not None
+                    ]
+                    d_prec = (
+                        len(matched_produced) / len(drift_eval["produced"])
+                        if drift_eval["produced"]
+                        else 0.0
+                    )
                     drift_f1 = metrics.f1_score(float(d_prec), float(d_recall))
                     penalty = (10.0 + f_drifts) if f_drifts > 3 else 0.0
                     return dedupe_f1 + tile_acc + drift_f1 - penalty
 
                 return tune(
-                    questions,
+                    all_questions,
                     call_cached,
                     evaluate_grid,
                     args.out,

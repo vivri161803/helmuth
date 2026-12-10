@@ -13,22 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 
-STATUS_INFO: dict[str, tuple[str, str, str | None, list[str]]] = {
-    "todo": ("To Do", "new", None, []),
-    "in_progress": ("In Progress", "indeterminate", None, []),
-    "done": ("Done", "done", "Done", []),
-    "wont_do": ("Done", "done", "Won't Do", ["wont-do"]),
-}
-
-DEPENDENCY_FILES = {
-    "requirements.txt",
-    "pyproject.toml",
-    "package.json",
-    "docker-compose.yml",
-    "dockerfile",
-}
-CONFIG_SUFFIXES = (".yaml", ".yml", ".toml", ".json", ".ini", ".env")
-
 
 @dataclass(frozen=True)
 class IngestedScenario:
@@ -40,28 +24,6 @@ class IngestedScenario:
     tiles_by_title: dict[str, UUID]
     raw_event_count: int
     raw_refs: dict[UUID, str]
-
-
-def _iso(value: Any) -> str:
-    if isinstance(value, datetime):
-        moment = value if value.tzinfo else value.replace(tzinfo=UTC)
-        return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return str(value)
-
-
-def _when(value: Any) -> datetime:
-    if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=UTC)
-    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _is_dependency_file(path: str) -> bool:
-    lowered = path.lower()
-    name = lowered.rsplit("/", 1)[-1]
-    return (
-        name in DEPENDENCY_FILES or lowered.startswith("config/") or name.endswith(CONFIG_SUFFIXES)
-    )
 
 
 @contextmanager
@@ -87,6 +49,22 @@ def postgres_database() -> Iterator[str]:
                 os.environ["DATABASE_URL"] = previous
 
 
+def _status_tuple(status_key: str) -> tuple[str, str, str | None, list[str]]:
+    from helmuth.jobs import load_demo
+
+    category = load_demo.STATUS_CATEGORIES[status_key]
+    if status_key == "wont_do":
+        return (
+            load_demo.TARGET_STATUS_NAMES["done"],
+            category,
+            load_demo.WONT_DO,
+            [load_demo.WONT_DO_LABEL],
+        )
+    name = load_demo.TARGET_STATUS_NAMES[status_key]
+    resolution = name if status_key == "done" else None
+    return name, category, resolution, []
+
+
 def _build_jira_rows(
     tenant_id: UUID,
     board_id: UUID,
@@ -95,6 +73,7 @@ def _build_jira_rows(
     site_url: str,
 ) -> tuple[list[dict[str, Any]], dict[UUID, str]]:
     from helmuth.demo.scenario import fill
+    from helmuth.jobs import load_demo
 
     rows: list[dict[str, Any]] = []
     raw_refs: dict[UUID, str] = {}
@@ -118,7 +97,7 @@ def _build_jira_rows(
                 "kind": kind,
                 "external_id": external_id,
                 "version": version,
-                "occurred_at": _when(at),
+                "occurred_at": load_demo._when(at),
                 "payload": payload,
             }
         )
@@ -127,11 +106,11 @@ def _build_jira_rows(
         local_key = item["key"]
         key = issue_keys[local_key]
         changes = item.get("status_changes") or []
-        final_status, final_category, final_resolution, final_labels = STATUS_INFO["todo"]
+        final_status, final_category, final_resolution, final_labels = _status_tuple("todo")
         for change in changes:
-            final_status, final_category, final_resolution, final_labels = STATUS_INFO[
+            final_status, final_category, final_resolution, final_labels = _status_tuple(
                 change["status"]
-            ]
+            )
         snapshot = {
             "key": key,
             "summary": item["title"],
@@ -144,7 +123,7 @@ def _build_jira_rows(
         add(
             "issue",
             key,
-            _iso(item["created_at"]),
+            load_demo._iso(item["created_at"]),
             item["created_at"],
             {
                 "issue": snapshot,
@@ -158,7 +137,7 @@ def _build_jira_rows(
             add(
                 "comment",
                 f"{key}:{comment['id']}",
-                _iso(comment["at"]),
+                load_demo._iso(comment["at"]),
                 comment["at"],
                 {
                     "issue": snapshot,
@@ -168,9 +147,9 @@ def _build_jira_rows(
                 },
                 f"comment:{local_key}:{comment['id']}",
             )
-        prev_status, _, prev_resolution, _ = STATUS_INFO["todo"]
+        prev_status, _, prev_resolution, _ = _status_tuple("todo")
         for index, change in enumerate(changes, start=1):
-            next_status, _, next_resolution, _ = STATUS_INFO[change["status"]]
+            next_status, _, next_resolution, _ = _status_tuple(change["status"])
             change_items: list[dict[str, Any]] = [
                 {"field": "status", "fromString": prev_status, "toString": next_status}
             ]
@@ -210,6 +189,7 @@ def _build_confluence_rows(
 ) -> tuple[list[dict[str, Any]], dict[UUID, str]]:
     from helmuth.demo.scenario import fill
     from helmuth.ingest import storage
+    from helmuth.jobs import load_demo
 
     rows: list[dict[str, Any]] = []
     raw_refs: dict[UUID, str] = {}
@@ -233,7 +213,7 @@ def _build_confluence_rows(
                     "kind": "page_version",
                     "external_id": page_id,
                     "version": str(number),
-                    "occurred_at": _when(version["at"]),
+                    "occurred_at": load_demo._when(version["at"]),
                     "payload": {
                         "page_id": page_id,
                         "title": page["title"],
@@ -250,162 +230,45 @@ def _build_confluence_rows(
     return rows, raw_refs
 
 
-def _build_bitbucket_rows(
+def _bitbucket_scenario_ref(kind: str, external_id: str) -> str:
+    prefix_map = {
+        "pull_request": "pr",
+        "pr_comment": "pr_comment",
+        "commit": "commit",
+        "dependency_diff": "diff",
+    }
+    return f"{prefix_map.get(kind, kind)}:{external_id}"
+
+
+def _build_demo_loader(
+    engine: AsyncEngine,
     tenant_id: UUID,
     board_id: UUID,
+    project_key: str,
+    space_key: str,
     scenario: dict[str, Any],
     issue_keys: dict[str, str],
-) -> tuple[list[dict[str, Any]], dict[UUID, str]]:
-    from helmuth.demo.scenario import fill
+    page_ids: dict[str, str],
+) -> Any:
+    from helmuth.ingest.confluence import ConfluenceClient
+    from helmuth.ingest.jira import JiraClient
+    from helmuth.jobs.load_demo import DemoLoader
+    from helmuth.jobs.registry import JobRun
 
-    rows: list[dict[str, Any]] = []
-    raw_refs: dict[UUID, str] = {}
-
-    def add(
-        kind: str,
-        external_id: str,
-        version: str,
-        at: Any,
-        payload: dict[str, Any],
-        scenario_ref: str,
-    ) -> None:
-        raw_id = uuid4()
-        raw_refs[raw_id] = scenario_ref
-        rows.append(
-            {
-                "id": raw_id,
-                "tenant_id": tenant_id,
-                "board_id": board_id,
-                "source": "bitbucket",
-                "kind": kind,
-                "external_id": external_id,
-                "version": version,
-                "occurred_at": _when(at),
-                "payload": payload,
-            }
-        )
-
-    for pr in scenario["pull_requests"]:
-        add(
-            "pull_request",
-            pr["id"],
-            _iso(pr["created_at"]),
-            pr["created_at"],
-            {
-                "id": pr["id"],
-                "title": fill(pr["title"], issue_keys),
-                "description": fill(pr["description"], issue_keys),
-                "state": pr["state"],
-                "demo": True,
-            },
-            f"pr:{pr['id']}",
-        )
-        for comment in pr.get("comments") or []:
-            add(
-                "pr_comment",
-                f"{pr['id']}:{comment['id']}",
-                _iso(comment["at"]),
-                comment["at"],
-                {"pr": pr["id"], "body": fill(comment["body"], issue_keys)},
-                f"pr_comment:{pr['id']}:{comment['id']}",
-            )
-        commits = pr.get("commits") or []
-        for commit in commits:
-            add(
-                "commit",
-                commit["hash"],
-                commit["hash"],
-                commit["at"],
-                {
-                    "pr": pr["id"],
-                    "hash": commit["hash"],
-                    "message": fill(commit["message"], issue_keys),
-                },
-                f"commit:{commit['hash']}",
-            )
-        if not commits:
-            continue
-        last = commits[-1]
-        for diff in pr.get("diffs") or []:
-            path, _, summary = diff.partition(":")
-            clean_path = path.strip()
-            if not _is_dependency_file(clean_path):
-                continue
-            add(
-                "dependency_diff",
-                f"{last['hash']}:{clean_path}",
-                last["hash"],
-                last["at"],
-                {
-                    "pr": pr["id"],
-                    "commit": last["hash"],
-                    "path": clean_path,
-                    "summary": summary.strip(),
-                },
-                f"diff:{last['hash']}:{clean_path}",
-            )
-    return rows, raw_refs
-
-
-def _build_links(
-    tenant_id: UUID,
-    board_id: UUID,
-    scenario: dict[str, Any],
-    issue_keys: dict[str, str],
-) -> list[dict[str, Any]]:
-    from helmuth.demo.scenario import referenced_keys
-
-    edges: dict[tuple[str, str, str], datetime] = {}
-
-    def add(from_ref: str, to_ref: str, relation: str, at: Any) -> None:
-        moment = _when(at)
-        key = (from_ref, to_ref, relation)
-        if key not in edges or edges[key] < moment:
-            edges[key] = moment
-
-    for pr in scenario["pull_requests"]:
-        for local in referenced_keys(f"{pr['title']} {pr['description']}"):
-            if local in issue_keys:
-                add(
-                    f"jira:issue:{issue_keys[local]}",
-                    f"bitbucket:pr:{pr['id']}",
-                    "issue_pr",
-                    pr["created_at"],
-                )
-        for commit in pr.get("commits") or []:
-            add(
-                f"bitbucket:pr:{pr['id']}",
-                f"bitbucket:commit:{commit['hash']}",
-                "pr_commit",
-                commit["at"],
-            )
-            for local in referenced_keys(commit["message"]):
-                if local in issue_keys:
-                    add(
-                        f"jira:issue:{issue_keys[local]}",
-                        f"bitbucket:commit:{commit['hash']}",
-                        "issue_commit",
-                        commit["at"],
-                    )
-    for page in scenario["pages"]:
-        add(
-            f"jira:issue:{issue_keys[page['issue']]}",
-            f"confluence:page:{page['id']}",
-            "issue_page",
-            page["versions"][0]["at"],
-        )
-    return [
-        {
-            "tenant_id": tenant_id,
-            "board_id": board_id,
-            "from_ref": from_ref,
-            "to_ref": to_ref,
-            "relation": relation,
-            "source": "payload",
-            "observed_at": observed,
-        }
-        for (from_ref, to_ref, relation), observed in edges.items()
-    ]
+    run = JobRun(
+        engine=engine,
+        job_id=uuid4(),
+        tenant_id=tenant_id,
+        board_id=board_id,
+        type="load_demo",
+        phase="process",
+        params={"jira_project_key": project_key, "confluence_space_key": space_key},
+    )
+    loader = DemoLoader(run, JiraClient("eval", ""), ConfluenceClient("eval", ""))
+    loader.scenario = scenario
+    loader.keys = dict(issue_keys)
+    loader.pages = dict(page_ids)
+    return loader
 
 
 async def ingest_scenario(
@@ -421,6 +284,7 @@ async def ingest_scenario(
     from helmuth.domain.default_tiles import DEFAULT_TILES
     from helmuth.domain.models import BoardCreated, Fact, Tile, TileCreated
     from helmuth.ingest.storage import text_to_storage
+    from helmuth.jobs import load_demo
     from helmuth.pipeline import chunking
 
     data = load_scenario() if scenario is None else scenario
@@ -466,7 +330,7 @@ async def ingest_scenario(
         await eventstore.append(conn, tenant_id, board_id, facts, "system")
 
         spec_page = data["spec"]["page"]
-        spec_page_date = _when(spec_page["date"])
+        spec_page_date = load_demo._when(spec_page["date"])
         now = datetime.now(UTC)
         page_doc_id: UUID = (
             await conn.execute(
@@ -498,7 +362,7 @@ async def ingest_scenario(
 
         readme = data["spec"]["readme"]
         readme_path = str(readme.get("path") or "README.md")
-        readme_date = _when(readme["date"])
+        readme_date = load_demo._when(readme["date"])
         readme_doc_id: UUID = (
             await conn.execute(
                 spec_documents.insert()
@@ -531,16 +395,46 @@ async def ingest_scenario(
             update(boards).where(boards.c.id == board_id).values(time_zero=time_zero)
         )
 
+        loader = _build_demo_loader(
+            engine, tenant_id, board_id, project_key, space_key, data, issue_keys, page_ids
+        )
+        bb_rows: list[dict[str, Any]] = []
+        bb_refs: dict[UUID, str] = {}
+        for row in loader._raw_rows(board_id):
+            raw_id = uuid4()
+            bb_refs[raw_id] = _bitbucket_scenario_ref(str(row["kind"]), str(row["external_id"]))
+            bb_rows.append({"id": raw_id, **row})
+
         jira_rows, jira_refs = _build_jira_rows(tenant_id, board_id, data, issue_keys, site_url)
         conf_rows, conf_refs = _build_confluence_rows(
             tenant_id, board_id, data, issue_keys, site_url
         )
-        bb_rows, bb_refs = _build_bitbucket_rows(tenant_id, board_id, data, issue_keys)
         all_rows = [*jira_rows, *conf_rows, *bb_rows]
         if all_rows:
             await conn.execute(insert(raw_events).on_conflict_do_nothing(), all_rows)
 
-        links = _build_links(tenant_id, board_id, data, issue_keys)
+        links: list[dict[str, Any]] = list(loader._links(board_id))
+        seen_links = {(row["from_ref"], row["to_ref"], row["relation"]) for row in links}
+        for pr in data["pull_requests"]:
+            for commit in pr.get("commits") or []:
+                key = (
+                    f"bitbucket:pr:{pr['id']}",
+                    f"bitbucket:commit:{commit['hash']}",
+                    "pr_commit",
+                )
+                if key not in seen_links:
+                    seen_links.add(key)
+                    links.append(
+                        {
+                            "tenant_id": tenant_id,
+                            "board_id": board_id,
+                            "from_ref": key[0],
+                            "to_ref": key[1],
+                            "relation": key[2],
+                            "source": "payload",
+                            "observed_at": load_demo._when(commit["at"]),
+                        }
+                    )
         if links:
             await conn.execute(insert(link_map).on_conflict_do_nothing(), links)
 
