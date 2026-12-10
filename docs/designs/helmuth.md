@@ -756,7 +756,7 @@ Gli errori di tutte le API hanno la forma `{"error": <codice>, "message": <testo
 
 Controllano il tetto di spesa prima di partire, e rispondono 429 `budget_exceeded` se è raggiunto: `POST /api/setup/demo`, `POST /api/baseline/extract`, `POST /api/refresh`, `POST /api/realign/preview` con `kind: update_spec`, `GET /api/issue-check`, l'action Rovo e la funzione MCP `check_against_spec`. Le letture senza modelli non lo controllano. Gli embedding ricalcolati dopo una revisione o un'esecuzione (`refresh_embeddings`) si addebitano ma non si controllano prima, perché la scrittura è già avvenuta.
 
-Nelle richieste sincrone (anteprima di `update_spec`, `issue-check`, Rovo e MCP `check_against_spec`) le chiamate ai modelli fanno al massimo un nuovo tentativo e hanno una scadenza complessiva di 20 secondi, sotto il timeout di Forge Remote: oltre, l'API risponde 502 `upstream_error`. La politica più lunga del file 24 vale solo nei job.
+Nelle richieste sincrone (anteprima di `update_spec`, `issue-check`, Rovo e MCP `check_against_spec`) le chiamate ai modelli fanno al massimo un nuovo tentativo e hanno una scadenza complessiva di 12 secondi (deviazione D3: dalla pagina una risposta dopo 10 secondi arriva, una dopo 20 no), sotto il timeout di Forge Remote: oltre, l'API risponde 502 `upstream_error`. La politica più lunga del file 24 vale solo nei job.
 
 Un «Aggiorna» o un'estrazione con un job dello stesso tipo già in corso non è un errore: risponde 200 con l'id del job in corso.
 
@@ -1537,7 +1537,7 @@ Il file 43 non è in nessuna fase: lo scrive `to-tickets` prima di iniziare.
   Perché: quando la board nasce `time_zero` non esiste ancora, e l'event store non riscrive i fatti.
   Alternativa scartata: riscrivere `occurred_at` alla conferma, che rompe la regola «solo aggiunte».
   Difficile da cambiare: no
-- **DI43: Nelle richieste sincrone le chiamate ai modelli hanno un solo nuovo tentativo e una scadenza di 20 secondi; i tentativi lunghi valgono solo nei job.**
+- **DI43: Nelle richieste sincrone le chiamate ai modelli hanno un solo nuovo tentativo e una scadenza di 12 secondi (deviazione D3); i tentativi lunghi valgono solo nei job.**
   Perché: Forge Remote chiude la chiamata intorno ai 25 secondi, e la UI deve ricevere un errore nella forma prevista.
   Alternativa scartata: la stessa politica dei job, che supera il timeout e restituisce un errore di Forge.
   Difficile da cambiare: no

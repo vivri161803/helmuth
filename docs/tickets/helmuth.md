@@ -357,6 +357,10 @@ Fuori scope: —
 Registro:
 - base: 0396a2f
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T10/`).
+- test congelati: bb49b9d — backend/tests/integration/newdecisions/__init__.py, backend/tests/integration/newdecisions/conftest.py, backend/tests/integration/newdecisions/test_new_decisions.py, forge-app/static/board/src/panel/FirstContact.test.tsx. 10 rossi per funzionalità mancante, 5 verdi di guardia (nessuna decisione nuova da commento, issue non chiusa o contraddizione; nessun primo contatto senza PR o commit); i 2 test del pannello sono di regressione (la riga «First contact» c'è già).
+- agy: tentativo 1 avviato
+- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo file di produzione, backend 217 passati, frontend 75, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
+- esecutore: agy (tentativi 1) — commit 56353b2
 
 ## T11 · Valutazione e taratura delle soglie   [todo]
 Tipo: fetta verticale
@@ -614,11 +618,12 @@ La realtà: il payload Rovo richiede i moduli `rovo:action` e una domanda all'ag
 Proposta: verificare il payload Rovo all'inizio di T15 e il contenuto dei commenti delle PR all'inizio di T9.
 Impatto: T9, T15. Decisione dell'utente del 2026-12-09: accettata.
 
-### D3 · T0 · Scadenza delle richieste sincrone sotto i 20 secondi   [aperta]
+### D3 · T0 · Scadenza delle richieste sincrone sotto i 20 secondi   [accettata]
 Il design dice: nelle richieste sincrone le chiamate ai modelli hanno una scadenza complessiva di 20 secondi, sotto il timeout di Forge Remote, stimato intorno ai 25 (DI43, «API del backend»).
 La realtà: dalla pagina Helmuth una risposta del backend dopo 10 secondi arriva; una dopo 20 secondi non arriva (il backend risponde 200, la pagina resta appesa e poi fallisce). Il limite effettivo sta tra 10 e 20 secondi, oppure la risposta oltre una certa durata si perde.
 Proposta: scadenza complessiva di 12 secondi per le chiamate sincrone ai modelli (un solo nuovo tentativo dentro quel limite) e un timeout lato pagina, così la UI riceve sempre un errore nella forma prevista; rimisurare il limite esatto quando si scrive il primo endpoint sincrono.
 Impatto: DI43, «API del backend» (paragrafo sulle richieste sincrone), T13 (anteprima di `update_spec`), T15 (Rovo), T17 (MCP), T18 (pannello della issue). T0 non ne dipende.
+Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata la proposta (12 secondi complessivi, un solo nuovo tentativo, errore nella forma prevista oltre il limite). Design doc aggiornato (paragrafo sulle richieste sincrone e DI43). Il limite esatto si rimisura sul sito quando esiste il primo endpoint sincrono.
 
 ### D5 · T1 · Due test congelati di T1 sono sbagliati   [accettata]
 Il design dice: i test di accettazione verificano il comportamento; `GET /api/board?projectKey=` porta la chiave del progetto nella query string («API del backend»), e così la chiamano i test del backend.
