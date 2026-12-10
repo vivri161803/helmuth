@@ -326,6 +326,14 @@ Registro:
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/`) mentre Antigravity implementava T8, su decisione dell'utente («solo test in anticipo»).
 - test congelati: 7b6d46e — backend/tests/integration/sources/__init__.py, conftest.py (Confluence e Bitbucket finti), test_confluence.py, test_bitbucket.py, test_demo_replay.py. 25 rossi per funzionalità mancante, 3 verdi che controllano un «non fare nulla» (pagina di specifica e pagina fuori perimetro non lette).
 - Dal 2026-12-10 l'utente è assente fino al mattino e ha chiesto di applicare l'opzione consigliata a ogni scelta e di presentare le decisioni al rientro.
+- esecutore: claude — commit 65cd1c7. Backend 199 passati, frontend 54; `ruff`, `mypy` puliti.
+- Scelte locali:
+  - (1) il riassunto dei diff sta in `ingest/diff_summary.py` e non in `normalize.py` (file 29), per tenere separate normalizzazione e parsing dei manifest;
+  - (2) i collegamenti in `link_map` vengono da: link remoti delle issue (`GET /issue/{key}/remotelink`, 404 tollerato), chiavi delle issue nei titoli e nei rami delle PR e nei messaggi dei commit;
+  - (3) il perimetro Confluence è: pagine `issue_page` in `link_map`, più pagine fonte delle tile, meno i documenti di specifica. Le versioni già presenti in `raw_events` non si rileggono, e il paragrafo precedente viene dal payload della versione precedente (`blocks`);
+  - (4) una prova per cambiamento, con la fonte del primo evento; un cambiamento è impegnato se contiene una pagina pubblicata, una PR mergiata o una issue Done;
+  - (5) il raggruppamento attraversa gli archi anche quando l'oggetto intermedio (per esempio la issue) non ha eventi nel replay corrente;
+  - (6) i cursori di Jira e Bitbucket avanzano solo a download riuscito; per Confluence il cursore è l'elenco delle versioni già salvate.
 
 ## T10 · Decisioni nuove e primo contatto   [todo]
 Tipo: fetta verticale
@@ -389,7 +397,7 @@ Accettazione:
 Fuori scope: aggiornamento di file del repository.
 Registro: —
 
-## T14 · Timeline: rivedere la storia   [todo]
+## T14 · Timeline: rivedere la storia   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 5; G5; Decisioni (D9, D20); Piano, file 8, 14 (timeline), 15 (`Timeline`, `projection.test`), `GET /api/board` (`steps[]`), DI1, DI23, DI42
 Dipende da: T8
@@ -402,7 +410,9 @@ Accettazione:
 - T14-A3 — Dato il play, quando parte, allora avanza di 2 passi al secondo e anima solo le pedine il cui stato cambia.
 - T14-A4 — Dato l'ultimo passo, quando si confronta con la board di oggi, allora i due stati coincidono.
 Fuori scope: —
-Registro: —
+Registro:
+- base: 65cd1c7
+- Test scritti in anticipo (in `.egm/helmuth/next-tests/T14/`). Prima del congelamento il master ha spostato il file condiviso in `fixtures/board_steps.json` nella radice del repository (file 39: «fixtures/», condiviso tra Python e TypeScript), e ha corretto di conseguenza il percorso negli import dei due test.
 
 ## T15 · Agente Rovo «Helmuth»   [todo]
 Tipo: fetta verticale
