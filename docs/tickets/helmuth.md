@@ -472,7 +472,7 @@ Registro:
 - MINORI: barre dei giorni non raggiungibili da tastiera (sono `div` cliccabili); evidenziazione `data-changed` che resta dopo il play; `sameDecisionState` confronta un elenco fisso di campi; codice esistente toccato (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) per sola lettura e animazione, necessario per A2 e A3.
 - **Chiusura (2026-12-10):** sha finale 1528ae5. A1–A4 soddisfatti.
 
-## T15 · Agente Rovo «Helmuth»   [attesa-umano]
+## T15 · Agente Rovo «Helmuth»   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 6; G7; Technical Plan, «Rovo e MCP»; Riferimento di dominio, «Agente Rovo e server MCP»; Decisioni (D7, D23); Piano, file 3 (moduli Rovo), 33, 35 (`rovo.py`), «Link alla board», DI6, DI43
 Dipende da: T10
@@ -493,9 +493,12 @@ Registro:
 - review: correttezza OK (solo MINORE); conformità DA SISTEMARE (1 IMPORTANTE: `get_decision_history` di Rovo restituiva solo i fatti, senza l'oggetto `decision` del file 33).
 - fix d052add (`items` = oggetto intero: rompeva un test congelato, che si aspetta i fatti in `items`; commit fatto prima di leggere l'esito della suite) e 8008d4f (fatti in `items`, decisione nel campo `decision`). Suite backend verde (289).
 - verifica: correttezza OK; conformità: rilievo risolto, ma **BLOCCANTE nuovo**: il modello `DecisionHistoryResponse` di `api/rovo.py` ha lo stesso nome di quello di `api/decisions.py`; FastAPI rinomina entrambi gli schemi OpenAPI, `schema.ts` perde `DecisionHistoryResponse` e `tsc --noEmit` (quindi `npm run build` della board) fallisce. I test della pagina passano perché vitest non controlla i tipi.
-- **Aperto (BLOCCANTE)** — La board non si compila per un nome doppio introdotto dal fix. Opzioni: (a) **consigliata**: rinominare il modello Rovo in `RovoDecisionHistoryResponse`, rigenerare `openapi.json` e `schema.ts`, controllare `tsc --noEmit` e build, poi verifica dei revisori solo su questo punto; (b) altra correzione indicata dall'utente.
+- ~~Aperto (BLOCCANTE)~~ risolto — La board non si compilava per un nome doppio introdotto dal fix. Opzioni: (a) **consigliata**: rinominare il modello Rovo in `RovoDecisionHistoryResponse`, rigenerare `openapi.json` e `schema.ts`, controllare `tsc --noEmit` e build, poi verifica dei revisori solo su questo punto; (b) altra correzione indicata dall'utente.
 - Rilievi MINORE: `items` di `get_drift_summary` è l'oggetto (`tiles`, `changes`) mentre le altre action hanno elenchi; `synchronous_calls` trasforma ogni `TimeoutError` del blocco in errore del modello (anche un timeout del database); `since` obbligatorio per Rovo nel manifest ma facoltativo nel backend; `_in_drift` di `drift.py` esclude le decisioni scartate ed è diverso da quello di `realign.py`; voce «Other» (`tile_id` nullo) in `tiles[]` per le decisioni senza tile, non prevista dal design.
 - Verifiche manuali sul sito ancora da fare: scelta dell'action e risposta di Rovo (A1, A2), forma del payload (D4), `siteUrl` nel FIT delle action (D14), errore di A4 visto da Rovo.
+- Decisione dell'utente del 2026-12-10: opzione (a). Fix 5a01167: modello Rovo rinominato in `RovoDecisionHistoryResponse`, `openapi.json` e `schema.ts` rigenerati; `tsc --noEmit`, build della board e `check:api` puliti; suite verde (backend 289, frontend 83); test congelati invariati da efe2804.
+- Verifica sul solo punto: correttezza OK, conformità OK; nessun rilievo nuovo.
+- **Chiusura (2026-12-10):** sha finale 5a01167. A1–A4 coperti dai test; restano le verifiche manuali sul sito elencate sopra.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
