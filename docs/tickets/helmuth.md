@@ -400,7 +400,7 @@ Registro:
 - Resta a mano: eseguire `eval/tune.py` e `eval/run_eval.py` con i modelli veri (costo stimato sotto i 10 USD) e registrare nel README i numeri di G2 e G3.
 - chiuso: sha finale 55e4b63.
 
-## T12 · Riallineare: «Accetta» e «Apri ticket»   [attesa-umano]
+## T12 · Riallineare: «Accetta» e «Apri ticket»   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Riferimento di dominio, «Human in the loop» (persone collegate); Decisioni (D7, D12, D19, D23); Piano, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, file 13 (`RealignPreview`), 34 (tabella delle azioni, `open_ticket`, `accept`), DI36
 Dipende da: T8, T10
@@ -425,6 +425,9 @@ Registro:
 - verifica: correttezza OK (rilievo risolto); conformità DA SISTEMARE: resta aperto un caso.
 - **Aperto (IMPORTANTE, conformità)** — Dopo che Jira ha creato la issue, l'app legge ancora l'indirizzo del sito dal database per costruire il link. Se proprio quella lettura fallisce, la chiave della issue non viene salvata e un nuovo «Conferma» creerebbe una seconda issue uguale su Jira. È raro (serve un guasto del database in quell'istante), ma è la stessa garanzia che il design chiede. Opzioni: (a) **consigliata**: spostare la lettura del link dopo il salvataggio della chiave (o usare il link restituito da Jira se la lettura fallisce), due righe, poi verifica dei revisori solo su questo punto; (b) accettare così; (c) rimandare a un nuovo ticket.
 - Rilievi MINORE (non corretti): `realignment_stale` duplicato se la stessa transizione si rivede due volte; anteprima di «Apri ticket» che legge Jira con il token dell'utente invece di quello di sistema (D23); messaggio generico per `update_spec` e `refresh_embeddings` non chiamato (da fare in T13); ripiego senza lock tra rollback e nuovo salvataggio e nessun test del ripiego.
+- Decisione dell'utente del 2026-12-10 sul rilievo aperto: opzione (a). Fix fb4711b: la chiave della issue si salva prima di leggere l'indirizzo del sito; il ripiego costruisce il link senza database (sito dal FIT, altrimenti link di Jira). Suite verde (backend 266). Verifica dei due revisori: OK, rilievo risolto.
+- Rilievi MINORE della verifica: nel ripiego, se il FIT non porta il sito, il link salvato è quello REST di Jira; se fallisce anche il ripiego la chiave si perde (doppio guasto del database).
+- chiuso: sha finale fb4711b. A1–A5 soddisfatti.
 
 ## T13 · Riallineare: «Aggiorna la spec»   [todo]
 Tipo: fetta verticale
@@ -469,7 +472,7 @@ Registro:
 - MINORI: barre dei giorni non raggiungibili da tastiera (sono `div` cliccabili); evidenziazione `data-changed` che resta dopo il play; `sameDecisionState` confronta un elenco fisso di campi; codice esistente toccato (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) per sola lettura e animazione, necessario per A2 e A3.
 - **Chiusura (2026-12-10):** sha finale 1528ae5. A1–A4 soddisfatti.
 
-## T15 · Agente Rovo «Helmuth»   [todo]
+## T15 · Agente Rovo «Helmuth»   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 6; G7; Technical Plan, «Rovo e MCP»; Riferimento di dominio, «Agente Rovo e server MCP»; Decisioni (D7, D23); Piano, file 3 (moduli Rovo), 33, 35 (`rovo.py`), «Link alla board», DI6, DI43
 Dipende da: T10
@@ -482,7 +485,9 @@ Accettazione:
 - T15-A3 — Dato una qualsiasi delle quattro action, quando Rovo la chiama, allora non viene scritto nessun fatto e nessuna transizione viene confermata.
 - T15-A4 — Dato un modello lento o il tetto di spesa raggiunto, quando Rovo chiama `check_against_spec`, allora riceve un errore chiaro entro il tempo limite di Forge.
 Fuori scope: server MCP (T17).
-Registro: —
+Registro:
+- base: 643a176
+- D4 (forma del payload Rovo): documentazione Forge (manifest-reference/modules/rovo-action) — l'endpoint remoto riceve gli input dell'action come chiavi di primo livello più `context` (`cloudId`, `moduleKey`, eventuale `jira`/`confluence`); verifica sul sito ancora da fare.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
