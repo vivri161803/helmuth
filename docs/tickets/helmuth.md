@@ -400,7 +400,7 @@ Registro:
 - Resta a mano: eseguire `eval/tune.py` e `eval/run_eval.py` con i modelli veri (costo stimato sotto i 10 USD) e registrare nel README i numeri di G2 e G3.
 - chiuso: sha finale 55e4b63.
 
-## T12 · Riallineare: «Accetta» e «Apri ticket»   [in-corso]
+## T12 · Riallineare: «Accetta» e «Apri ticket»   [attesa-umano]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Riferimento di dominio, «Human in the loop» (persone collegate); Decisioni (D7, D12, D19, D23); Piano, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, file 13 (`RealignPreview`), 34 (tabella delle azioni, `open_ticket`, `accept`), DI36
 Dipende da: T8, T10
@@ -418,6 +418,13 @@ Registro:
 - base: 55e4b63
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T12/`); prima prova: 15 rossi per funzionalità mancante (404 su `/api/realign/*`), 1 verde di guardia (nessun `realignment_stale` senza azione eseguita); 6 rossi nella pagina.
 - test congelati: c8e59f1 — backend/tests/integration/realign/{__init__,conftest,test_realign}.py, forge-app/static/board/src/panel/RealignPreview.test.tsx.
+- Antigravity disponibile (prova del preflight superata).
+- esecutore: claude; feat 1d1c4e5. Scelte: `update_spec` risponde 409 `action_unavailable` fino a T13; anteprima di «Apri ticket» legge tipo di issue e assegnatari con il token dell'utente (in mancanza, quello di sistema); i fatti `realignment_*` della transizione contano per `last_seq`, così la revisione successiva usa il seq dell'ultimo fatto; `accepted_at` si azzera quando una revisione cambia lo stato (design, `decisions`); link della issue dal sito, altrimenti dal campo `self` della risposta di Jira.
+- review: correttezza DA SISTEMARE (1 IMPORTANTE: chiave della issue persa se il salvataggio di `external_done` fallisce, quindi un nuovo «Conferma» crea una seconda issue); conformità OK.
+- fix e49e917 (`fix(T12): review`): se il salvataggio fallisce dopo la creazione della issue, la chiave si riscrive in una transazione nuova. Suite verde (backend 266, frontend 83).
+- verifica: correttezza OK (rilievo risolto); conformità DA SISTEMARE: resta aperto un caso.
+- **Aperto (IMPORTANTE, conformità)** — Dopo che Jira ha creato la issue, l'app legge ancora l'indirizzo del sito dal database per costruire il link. Se proprio quella lettura fallisce, la chiave della issue non viene salvata e un nuovo «Conferma» creerebbe una seconda issue uguale su Jira. È raro (serve un guasto del database in quell'istante), ma è la stessa garanzia che il design chiede. Opzioni: (a) **consigliata**: spostare la lettura del link dopo il salvataggio della chiave (o usare il link restituito da Jira se la lettura fallisce), due righe, poi verifica dei revisori solo su questo punto; (b) accettare così; (c) rimandare a un nuovo ticket.
+- Rilievi MINORE (non corretti): `realignment_stale` duplicato se la stessa transizione si rivede due volte; anteprima di «Apri ticket» che legge Jira con il token dell'utente invece di quello di sistema (D23); messaggio generico per `update_spec` e `refresh_embeddings` non chiamato (da fare in T13); ripiego senza lock tra rollback e nuovo salvataggio e nessun test del ripiego.
 
 ## T13 · Riallineare: «Aggiorna la spec»   [todo]
 Tipo: fetta verticale
