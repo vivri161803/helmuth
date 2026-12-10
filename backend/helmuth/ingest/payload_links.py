@@ -24,6 +24,8 @@ def split_demo_date(text: str | None) -> tuple[str, str | None]:
     return text or "", None
 
 
-def page_id_from_url(url: str | None) -> str | None:
+def page_id_from_url(url: str | None, site_url: str | None = None) -> str | None:
+    if site_url and not (url or "").startswith(site_url.rstrip("/") + "/"):
+        return None
     match = PAGE_ID_IN_URL.search(url or "")
     return match.group(1) if match else None

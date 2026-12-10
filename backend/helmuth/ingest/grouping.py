@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from helmuth.ingest.normalize import NormalizedEvent
 
-OBJECT_RELATIONS = {"issue_pr", "issue_commit", "issue_page"}
+OBJECT_RELATIONS = {"issue_pr", "issue_commit", "issue_page", "pr_commit"}
 KIND_ORDER = {"issue": 0, "pull_request": 0, "page_version": 0, "issue_change": 1, "comment": 2}
 NUMBER = re.compile(r"(\d+)")
 

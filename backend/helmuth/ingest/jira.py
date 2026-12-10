@@ -140,7 +140,7 @@ class JiraReader(JiraClient):
     async def changelog(self, issue_key: str) -> list[dict[str, Any]]:
         return await self._paged(f"/issue/{issue_key}/changelog", "values")
 
-    async def remote_page_ids(self, issue_key: str) -> list[str]:
+    async def remote_page_ids(self, issue_key: str, site_url: str | None = None) -> list[str]:
         try:
             links = await self._call("GET", f"/issue/{issue_key}/remotelink")
         except AtlassianError as error:
@@ -149,7 +149,7 @@ class JiraReader(JiraClient):
             raise
         found: list[str] = []
         for link in links or []:
-            page_id = page_id_from_url(((link or {}).get("object") or {}).get("url"))
+            page_id = page_id_from_url(((link or {}).get("object") or {}).get("url"), site_url)
             if page_id and page_id not in found:
                 found.append(page_id)
         return found

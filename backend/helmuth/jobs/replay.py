@@ -54,6 +54,7 @@ JIRA = "jira"
 BITBUCKET = "bitbucket"
 CONFLUENCE = "confluence"
 VERSION_DATES_PROPERTY = "helmuth.demo_version_dates"
+UNREADABLE_PAGE = (403, 404)
 JIRA_PROGRESS = 15
 BITBUCKET_PROGRESS = 25
 DEMO_PROPERTIES = ["helmuth.demo_date", "helmuth.demo_comment_dates", "helmuth.demo_status_dates"]
@@ -294,7 +295,7 @@ async def _download_jira(
         out.accounts |= found.accounts
         if found.updated and found.updated > latest:
             latest = found.updated
-        for page_id in await reader.remote_page_ids(str(issue["key"])):
+        for page_id in await reader.remote_page_ids(str(issue["key"]), site_url):
             out.edges.append(
                 (
                     f"jira:issue:{issue['key']}",
@@ -344,7 +345,7 @@ async def _download_bitbucket(
                 "pull_request",
                 pr_id,
                 str(pr.get("updated_on") or created.isoformat()),
-                _bitbucket_time(demo_date) or created,
+                _bitbucket_time(demo_date) or updated or created,
                 {
                     "id": pr_id,
                     "title": title,
@@ -359,6 +360,11 @@ async def _download_bitbucket(
         )
         for key in payload_links.issue_keys(project_key, [title, branch]):
             out.edges.append((f"jira:issue:{key}", f"bitbucket:pr:{pr_id}", "issue_pr", created))
+        merge_commit = (pr.get("merge_commit") or {}).get("hash")
+        if merge_commit:
+            out.edges.append(
+                (f"bitbucket:pr:{pr_id}", f"bitbucket:commit:{merge_commit}", "pr_commit", created)
+            )
         for comment in await activity.pull_request_comments(pr_id):
             text, comment_date = payload_links.split_demo_date(
                 (comment.get("content") or {}).get("raw")
@@ -490,6 +496,64 @@ async def _known_versions(run: JobRun, board: dict[str, Any], page_id: str) -> d
         return {int(row.version): list((row.payload or {}).get("blocks") or []) for row in rows}
 
 
+async def _download_page(
+    run: JobRun,
+    board: dict[str, Any],
+    cloud_id: str,
+    token: str,
+    site_url: str | None,
+    page_id: str,
+) -> list[dict[str, Any]]:
+    client = confluence.ConfluenceClient(cloud_id, token)
+    known = await _known_versions(run, board, page_id)
+    versions = await confluence.page_versions(cloud_id, page_id, token)
+    missing = [int(v["number"]) for v in versions if int(v.get("number") or 0) not in known]
+    if not missing:
+        return []
+    simulated = await client.get_property(page_id, VERSION_DATES_PROPERTY) or []
+    blocks_by_version = dict(known)
+    rows: list[dict[str, Any]] = []
+    for number in sorted(missing):
+        page = await confluence.page_at_version(cloud_id, page_id, number, token)
+        blocks = storage.storage_blocks(page.storage_html)
+        blocks_by_version[number] = blocks
+        previous = blocks_by_version.get(number - 1)
+        if previous is None and number > 1:
+            earlier = await confluence.page_at_version(cloud_id, page_id, number - 1, token)
+            previous = storage.storage_blocks(earlier.storage_html)
+            blocks_by_version[number - 1] = previous
+        simulated_at = (
+            _parse_jira_time(str(simulated[number - 1]))
+            if isinstance(simulated, list) and len(simulated) >= number
+            else None
+        )
+        url = (
+            f"{site_url}/wiki/pages/viewpage.action?pageId={page_id}&pageVersion={number}"
+            if site_url
+            else None
+        )
+        rows.append(
+            _raw_row(
+                run,
+                board,
+                CONFLUENCE,
+                "page_version",
+                page_id,
+                str(number),
+                simulated_at or page.version_date or datetime.now(UTC),
+                {
+                    "page_id": page_id,
+                    "title": page.title,
+                    "version": number,
+                    "blocks": blocks,
+                    "added": storage.added_blocks(previous or [], blocks),
+                    "url": url,
+                },
+            )
+        )
+    return rows
+
+
 async def _download_confluence(
     run: JobRun,
     board: dict[str, Any],
@@ -498,52 +562,12 @@ async def _download_confluence(
     site_url: str | None,
     out: Downloaded,
 ) -> None:
-    client = confluence.ConfluenceClient(cloud_id, token)
     for page_id in await _confluence_perimeter(run, board, out.edges):
-        known = await _known_versions(run, board, page_id)
-        versions = await confluence.page_versions(cloud_id, page_id, token)
-        missing = [int(v["number"]) for v in versions if int(v.get("number") or 0) not in known]
-        if not missing:
-            continue
-        simulated = await client.get_property(page_id, VERSION_DATES_PROPERTY) or []
-        blocks_by_version = dict(known)
-        for number in sorted(missing):
-            page = await confluence.page_at_version(cloud_id, page_id, number, token)
-            blocks = storage.storage_blocks(page.storage_html)
-            blocks_by_version[number] = blocks
-            previous = blocks_by_version.get(number - 1)
-            if previous is None and number > 1:
-                earlier = await confluence.page_at_version(cloud_id, page_id, number - 1, token)
-                previous = storage.storage_blocks(earlier.storage_html)
-                blocks_by_version[number - 1] = previous
-            added = storage.added_blocks(previous or [], blocks)
-            simulated_at = (
-                _parse_jira_time(str(simulated[number - 1]))
-                if isinstance(simulated, list) and len(simulated) >= number
-                else None
-            )
-            occurred = simulated_at or page.version_date or datetime.now(UTC)
-            out.rows.append(
-                _raw_row(
-                    run,
-                    board,
-                    CONFLUENCE,
-                    "page_version",
-                    page_id,
-                    str(number),
-                    occurred,
-                    {
-                        "page_id": page_id,
-                        "title": page.title,
-                        "version": number,
-                        "blocks": blocks,
-                        "added": added,
-                        "url": f"{site_url}/wiki/pages/viewpage.action?pageId={page_id}"
-                        if site_url
-                        else None,
-                    },
-                )
-            )
+        try:
+            out.rows.extend(await _download_page(run, board, cloud_id, token, site_url, page_id))
+        except AtlassianError as error:
+            if error.status not in UNREADABLE_PAGE:
+                raise
 
 
 async def _save_downloaded(run: JobRun, board: dict[str, Any], out: Downloaded) -> None:
