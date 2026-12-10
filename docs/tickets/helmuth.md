@@ -308,7 +308,7 @@ Registro:
 - MINORI: i pulsanti del pannello sono in inglese («Confirm», «Correct»), coerenti con il resto dell'interfaccia; `mypy .` sui test segnala annotazioni mancanti (solo test, non in CI).
 - **Chiusura (2026-12-09):** sha finale 14509ce. A1–A4 soddisfatti. Deviazioni D10 e D11 accettate.
 
-## T9 · Confluence e Bitbucket nel replay   [in-corso]
+## T9 · Confluence e Bitbucket nel replay   [fatto]
 Tipo: fetta verticale
 Fonte: G3; Decisioni (D6, D15, D21); Piano, file 26 (Confluence, Bitbucket), 28 (`bitbucket.py`, `payload_links.py`, versioni Confluence), 29 (riassunto dei diff), DI16
 Dipende da: T7
@@ -336,6 +336,9 @@ Registro:
   - (6) i cursori di Jira e Bitbucket avanzano solo a download riuscito; per Confluence il cursore è l'elenco delle versioni già salvate.
 - review: correttezza DA SISTEMARE (IMPORTANTE: nessun arco tra una PR e il suo commit di merge, quindi uno squash senza chiave restava fuori dal cambiamento); conformità DA SISTEMARE (IMPORTANTI: un link remoto verso una pagina inesistente o di un altro sito bloccava «Aggiorna» con `upstream_error`; la riga `pull_request` usava la data di creazione invece di `updated_on`, perdendo i merge dopo `time_zero`). MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza.
 - Giro di fix (f68d863): pagine che rispondono 404 o 403 saltate; link remoti accettati solo dal `site_url` del tenant (quando è noto); `occurred_at` della PR = `demo_date`, altrimenti `updated_on`, altrimenti `created_on`; arco `pr_commit` tra PR e commit di merge (deviazione D12); URL della prova Confluence con `pageVersion`. Tre test nuovi in `backend/tests/integration/sources/test_review_fixes.py`. Test di sources, replay e demo: 94 passati.
+- Verifica del fix: correttezza OK, conformità OK.
+- MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza; mancano test per il filtro dei link di altri siti, per il 403 e per `pageVersion`.
+- **Chiusura (2026-12-10):** sha finale 13674fb. A1–A4 soddisfatti. Deviazione D12 accettata dal master su autorizzazione dell'utente.
 
 ## T10 · Decisioni nuove e primo contatto   [todo]
 Tipo: fetta verticale
@@ -668,5 +671,5 @@ Il design dice: le relazioni di `link_map` sono `issue_pr`, `issue_commit`, `iss
 La realtà: un commit di merge o di squash che non cita la chiave della issue restava fuori dal cambiamento della PR, con i suoi riassunti di dipendenze (rilievo IMPORTANTE della review di T9).
 Proposta: relazione `pr_commit` (da `bitbucket:pr:<id>` a `bitbucket:commit:<hash>`, `source: payload`) dal campo `merge_commit` della PR, usata dal raggruppamento.
 Impatto: file 17 e 29 del design, T10 (primo contatto).
-Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata; design doc da aggiornare (file 17 e 29).
+Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata; design doc aggiornato (commit 13674fb, file 17 e 29).
 
