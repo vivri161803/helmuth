@@ -388,10 +388,11 @@ async def _create_ticket(ctx: RequestContext, row: Mapping[Any, Any]) -> tuple[s
         )
     except (AtlassianError, AtlassianTokenRejected) as error:
         raise _jira_failure(error) from error
-    async with connect(ctx.engine) as conn:
-        site_url = await _site_url(conn, ctx)
-    url = f"{site_url.rstrip('/')}/browse/{key}" if site_url else api_link
-    return key, url
+    return key, api_link
+
+
+def _ticket_url(site_url: str | None, key: str, api_link: str | None) -> str | None:
+    return f"{site_url.rstrip('/')}/browse/{key}" if site_url else api_link
 
 
 async def _ensure_marker(ctx: RequestContext, row: Mapping[Any, Any]) -> None:
@@ -440,14 +441,21 @@ async def _write_external(ctx: RequestContext, preview_id: UUID) -> Mapping[Any,
             if row["kind"] != "open_ticket":
                 return row
             created = await _create_ticket(ctx, row)
-            return await _mark_external_done(conn, preview_id, *created)
+            key, api_link = created
+            site_url = await _site_url(conn, ctx)
+            return await _mark_external_done(
+                conn, preview_id, key, _ticket_url(site_url, key, api_link)
+            )
     except ApiError:
         raise
     except Exception:
         if created is None:
             raise
+        key, api_link = created
         async with connect(ctx.engine) as conn:
-            return await _mark_external_done(conn, preview_id, *created)
+            return await _mark_external_done(
+                conn, preview_id, key, _ticket_url(ctx.invocation.site_url, key, api_link)
+            )
 
 
 async def _record_execution(
