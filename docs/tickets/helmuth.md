@@ -334,6 +334,8 @@ Registro:
   - (4) una prova per cambiamento, con la fonte del primo evento; un cambiamento è impegnato se contiene una pagina pubblicata, una PR mergiata o una issue Done;
   - (5) il raggruppamento attraversa gli archi anche quando l'oggetto intermedio (per esempio la issue) non ha eventi nel replay corrente;
   - (6) i cursori di Jira e Bitbucket avanzano solo a download riuscito; per Confluence il cursore è l'elenco delle versioni già salvate.
+- review: correttezza DA SISTEMARE (IMPORTANTE: nessun arco tra una PR e il suo commit di merge, quindi uno squash senza chiave restava fuori dal cambiamento); conformità DA SISTEMARE (IMPORTANTI: un link remoto verso una pagina inesistente o di un altro sito bloccava «Aggiorna» con `upstream_error`; la riga `pull_request` usava la data di creazione invece di `updated_on`, perdendo i merge dopo `time_zero`). MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza.
+- Giro di fix (f68d863): pagine che rispondono 404 o 403 saltate; link remoti accettati solo dal `site_url` del tenant (quando è noto); `occurred_at` della PR = `demo_date`, altrimenti `updated_on`, altrimenti `created_on`; arco `pr_commit` tra PR e commit di merge (deviazione D12); URL della prova Confluence con `pageVersion`. Tre test nuovi in `backend/tests/integration/sources/test_review_fixes.py`. Test di sources, replay e demo: 94 passati.
 
 ## T10 · Decisioni nuove e primo contatto   [todo]
 Tipo: fetta verticale
@@ -413,6 +415,8 @@ Fuori scope: —
 Registro:
 - base: 65cd1c7
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T14/`). Prima del congelamento il master ha spostato il file condiviso in `fixtures/board_steps.json` nella radice del repository (file 39: «fixtures/», condiviso tra Python e TypeScript), e ha corretto di conseguenza il percorso negli import dei due test.
+- test congelati: 3731138 — fixtures/board_steps.json, forge-app/static/board/src/state/projection.test.ts, forge-app/static/board/src/timeline/Timeline.test.tsx.
+- agy: tentativo 1 avviato
 
 ## T15 · Agente Rovo «Helmuth»   [todo]
 Tipo: fetta verticale
@@ -650,3 +654,11 @@ Il design dice: `transition_reviewed` porta `transition_id`, `outcome` e i campi
 La realtà: per tenere pura la proiezione il fatto porta anche `decision_id`, `confirmed_state` e `new_statement` (stato e testo resi definitivi alla conferma, copiati dall'ultimo fatto della transizione) e `dismissed_at` (decisione `emerged` tolta dalla board). Il master l'aveva permesso nel task di Antigravity senza registrarlo; segnalato dal revisore di conformità.
 Proposta: tenere i campi e aggiornare la riga del design doc.
 Impatto: T10 (`dismissed_at`), T12, T13. Decisione del master del 2026-12-09, nel giro di fix di T8 (scelta di documentazione, nessun cambio di comportamento): design doc aggiornato.
+
+### D12 · T9 · Arco `pr_commit` tra una PR e il suo commit di merge   [accettata]
+Il design dice: le relazioni di `link_map` sono `issue_pr`, `issue_commit`, `issue_page`, `repo_pr` e `person_*` (file 17), e il raggruppamento usa `issue_pr`, `issue_commit`, `issue_page` (file 29).
+La realtà: un commit di merge o di squash che non cita la chiave della issue restava fuori dal cambiamento della PR, con i suoi riassunti di dipendenze (rilievo IMPORTANTE della review di T9).
+Proposta: relazione `pr_commit` (da `bitbucket:pr:<id>` a `bitbucket:commit:<hash>`, `source: payload`) dal campo `merge_commit` della PR, usata dal raggruppamento.
+Impatto: file 17 e 29 del design, T10 (primo contatto).
+Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata; design doc da aggiornare (file 17 e 29).
+
