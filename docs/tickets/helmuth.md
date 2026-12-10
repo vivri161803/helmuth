@@ -399,7 +399,7 @@ Accettazione:
 Fuori scope: aggiornamento di file del repository.
 Registro: —
 
-## T14 · Timeline: rivedere la storia   [in-corso]
+## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 5; G5; Decisioni (D9, D20); Piano, file 8, 14 (timeline), 15 (`Timeline`, `projection.test`), `GET /api/board` (`steps[]`), DI1, DI23, DI42
 Dipende da: T8
@@ -417,6 +417,14 @@ Registro:
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T14/`). Prima del congelamento il master ha spostato il file condiviso in `fixtures/board_steps.json` nella radice del repository (file 39: «fixtures/», condiviso tra Python e TypeScript), e ha corretto di conseguenza il percorso negli import dei due test.
 - test congelati: 3731138 — fixtures/board_steps.json, forge-app/static/board/src/state/projection.test.ts, forge-app/static/board/src/timeline/Timeline.test.tsx.
 - agy: tentativo 1 avviato
+- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo file di produzione del frontend, frontend 72 passati, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
+- esecutore: agy (tentativi 1) — commit 7913cea
+- review: correttezza OK (MINORI: barre dei giorni non raggiungibili da tastiera; evidenziazione `data-changed` che resta dopo il play); conformità DA SISTEMARE (IMPORTANTE: se la board si ricarica durante il play, la riproduzione torna indietro da `playOrigin`; MINORI: `sameDecisionState` confronta un elenco fisso di campi; il ticket dice «Codice esistente toccato: nessuno», ma per la sola lettura e l'animazione cambiano App, Bench, HexBoard, Pawn, Tile, PawnPanel e PendingBanner, modifiche necessarie per A2 e A3; barre dei giorni senza tastiera).
+- agy: tentativo 2 avviato (rilievi della review)
+- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, esito FATTO. Verifica del master: frontend 73 passati (1 nuovo, `TimelineReload.test.tsx`), lint e build puliti, test congelati intatti, nessun commento. Commit 1528ae5 (`fix(T14): review`).
+- Verifica del fix: correttezza OK, conformità OK.
+- MINORI: barre dei giorni non raggiungibili da tastiera (sono `div` cliccabili); evidenziazione `data-changed` che resta dopo il play; `sameDecisionState` confronta un elenco fisso di campi; codice esistente toccato (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) per sola lettura e animazione, necessario per A2 e A3.
+- **Chiusura (2026-12-10):** sha finale 1528ae5. A1–A4 soddisfatti.
 
 ## T15 · Agente Rovo «Helmuth»   [todo]
 Tipo: fetta verticale
