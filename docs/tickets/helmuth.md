@@ -361,6 +361,8 @@ Registro:
 - agy: tentativo 1 avviato
 - agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo file di produzione, backend 217 passati, frontend 75, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
 - esecutore: agy (tentativi 1) — commit 56353b2
+- review: correttezza OK (MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia); conformità DA SISTEMARE (IMPORTANTE: sotto `NEW_DECISION_THRESHOLD` il replay salta la classificazione dei candidati, quindi una contraddizione con coseno basso non produce più la transizione; MINORE: `first_contact` porta `decision_id`, che la tabella dei fatti non elencava; corretto dal master nel design doc, stessa logica di D11).
+- agy: tentativo 2 avviato (rilievi della review)
 
 ## T11 · Valutazione e taratura delle soglie   [todo]
 Tipo: fetta verticale
