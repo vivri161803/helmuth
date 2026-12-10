@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe)
-Criteri approvati: sì (2026-12-09)
+Criteri approvati: sì (2026-12-09); T22 da approvare
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -509,7 +509,7 @@ Registro:
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
 Fonte: CUJ 8; Non-Goals (modifica delle tile); Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate); Decisioni (D11, D19); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, file 11 (`TileEditor`), 26b, DI13
-Dipende da: T8
+Dipende da: T8, T22
 Codice esistente toccato: nessuno
 Esecutore: agy
 Obiettivo: L'utente aggiunge una tile in una posizione libera o ne cancella una. Cancellando, le pedine vanno in «Altro» e il classificatore propone per ciascuna una tile rimasta come transizione da confermare; se nessuna è adatta resta in «Altro». Le tile non si modificano.
@@ -539,7 +539,7 @@ Registro: —
 ## T18 · Pannello Helmuth nella issue   [todo]
 Tipo: fetta verticale
 Fonte: CUJ 9; G7; Decisioni (D11, D13, D18); Piano, `GET /api/issue-check`, file 3 (`jira:issuePanel`), 14b, 35b, DI18
-Dipende da: T15
+Dipende da: T15, T22
 Codice esistente toccato: nessuno
 Esecutore: agy
 Obiettivo: Aprendo una issue del progetto della board, il pannello Helmuth dice se titolo e descrizione contraddicono una decisione della spec, con citazione, sezione e link alla pedina, oppure che la issue è coerente. Riaprire una issue non modificata non richiama i modelli.
@@ -593,6 +593,23 @@ Accettazione:
 - T21-A2 — Dato il backend di produzione fermo, oppure la spesa globale del giorno sopra metà del tetto, quando il servizio di uptime fa il controllo successivo, allora l'autore riceve una mail.
 - T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–9, issue nuova più «Aggiorna», chiamata MCP, repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce.
 Fuori scope: video (attività manuale, vedi Domande aperte).
+Registro: —
+
+## T22 · Board con l'aspetto del prototipo   [todo]
+Tipo: fetta verticale
+Fonte: Board e UX (Forma, Posizioni, Colore, tabella degli stati, Timeline, Pannello laterale, Stile, Pannello della pedina); prototipo `docs/designs/helmuth-prototipo.html` (riferimento visivo, testi da tradurre in inglese); Decisioni (D9, D19, D20)
+Dipende da: T14
+Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot), `panel/` (PawnPanel, RealignPreview), `timeline/`, `pending/PendingBanner.tsx`, `review/BaselineReview.tsx`, `setup/SetupWizard.tsx`, `index.html`
+Esecutore: claude
+Obiettivo: La board ha l'aspetto del prototipo, con i testi in inglese: fondo avorio, linee antracite da 1 px, accento terracotta solo per il drift, Inter per l'interfaccia e JetBrains Mono per date e contatori, intestazione con la spec e la data, legenda degli stati con i conteggi, esagoni con titolo e contatore drift/totale, panchina «Other», timeline con barre per giorno e play, pannello della pedina con bordo a pixel nel colore del bioma, sezioni «In the spec», «Today in the work», «History» e «Realign» con l'azione suggerita in evidenza. Le pedine si spostano tra le tile anche trascinandole. Il comportamento attuale non cambia.
+Accettazione:
+- T22-A1 — Dato una board attiva, quando l'utente la apre, allora in alto vede il titolo della spec, la data mostrata dalla timeline e la legenda degli stati (Confirmed, Under discussion, Superseded, Abandoned, New) con il numero di decisioni per stato e il totale di quelle in drift.
+- T22-A2 — Dato una tile con decisioni, quando la board viene mostrata, allora la tile porta il suo titolo e il contatore «drift/totale» delle sue decisioni.
+- T22-A3 — Dato una pedina, quando l'utente la trascina su un'altra tile e la rilascia, allora l'app chiama lo stesso spostamento del menu «Move…» e la pedina passa nel primo slot libero di quella tile; rilasciata fuori da una tile, non succede nulla.
+- T22-A4 — Dato il pannello di una pedina, quando si apre, allora mostra le sezioni «In the spec», «Today in the work», «History» e, per le transizioni definitive, «Realign» con l'azione suggerita marcata «suggested».
+- T22-A5 — Dato la board, quando viene caricata nel browser, allora i caratteri Inter e JetBrains Mono vengono dal pacchetto dell'app e nessuna richiesta va a domini esterni (la Custom UI di Forge li blocca).
+- T22-A6 — Dato la board accanto al prototipo, quando l'utente li confronta (verifica manuale sul sito con screenshot), allora palette, caratteri, disposizione di intestazione, nido d'ape, panchina, timeline e pannello corrispondono, con i testi in inglese.
+Fuori scope: creazione e cancellazione delle tile e scheda della tile (T16); tema scuro (il design lo rimanda); strato meteo e biomi animati oltre a quanto già c'è; pannello della issue (T18).
 Registro: —
 
 ---
