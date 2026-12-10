@@ -370,7 +370,7 @@ Registro:
 - MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia; ora la classificazione costa una chiamata al giudice anche sotto soglia.
 - **Chiusura (2026-12-10):** sha finale cd2f49c. A1–A5 soddisfatti. Deviazione D13 accettata dal master su autorizzazione dell'utente.
 
-## T11 · Valutazione e taratura delle soglie   [in-corso]
+## T11 · Valutazione e taratura delle soglie   [fatto]
 Tipo: fetta verticale
 Fonte: G2, G3; Riferimento di dominio, «Valutazione»; Decisioni (D16, D22); Non-Functional Requirements (costi e latenza); Piano, file 42, DI14, DI31; Verification Plan (Valutazione)
 Dipende da: T10
@@ -395,6 +395,10 @@ Registro:
   - MINORI: helper copiati da `load_demo`; obiettivo della tile come accuratezza e non F1; chiave della cache; soglie predefinite usate in silenzio; `tile_change` senza controllo di `new_tile_id`.
 - agy: tentativo 2 avviato (rilievi della review)
 - agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, esito FATTO. Verifica del master: suite completa 250 passati (8 nuovi in `test_eval_review.py`), `ruff` e `mypy` puliti anche su `eval/`, test congelati intatti, nessun commento. Commit 55e4b63 (`fix(T11): review`).
+- verifica dopo il fix: correttezza OK (2 su 2 risolti), conformità OK (7 su 7 risolti); nessun nuovo BLOCCANTE o IMPORTANTE, nessun commento.
+- MINORI non corretti: `fake_ingest.py` usa membri privati di `load_demo`; nella taratura l'obiettivo della tile è l'accuratezza e non l'F1; la chiave della cache non coincide con quella delle registrazioni dei test.
+- Resta a mano: eseguire `eval/tune.py` e `eval/run_eval.py` con i modelli veri (costo stimato sotto i 10 USD) e registrare nel README i numeri di G2 e G3.
+- chiuso: sha finale 55e4b63.
 
 ## T12 · Riallineare: «Accetta» e «Apri ticket»   [in-corso]
 Tipo: fetta verticale
@@ -413,6 +417,7 @@ Fuori scope: «Aggiorna la spec» (T13).
 Registro:
 - base: 55e4b63
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T12/`); prima prova: 15 rossi per funzionalità mancante (404 su `/api/realign/*`), 1 verde di guardia (nessun `realignment_stale` senza azione eseguita); 6 rossi nella pagina.
+- test congelati: c8e59f1 — backend/tests/integration/realign/{__init__,conftest,test_realign}.py, forge-app/static/board/src/panel/RealignPreview.test.tsx.
 
 ## T13 · Riallineare: «Aggiorna la spec»   [todo]
 Tipo: fetta verticale
