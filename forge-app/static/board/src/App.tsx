@@ -110,7 +110,9 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
   }, [board, decisions, hasSteps, prevStepIndex, stepIndex]);
 
   const selectedDecision = selectedDecisionId
-    ? (decisions.find((decision) => decision.id === selectedDecisionId) ?? null)
+    ? (decisions.find(
+        (decision) => decision.id === selectedDecisionId && !decision.dismissed_at,
+      ) ?? null)
     : null;
 
   const handleStepChange = useCallback(

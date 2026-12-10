@@ -14,6 +14,7 @@ from helmuth.domain.models import (
     EvidenceAdded,
     EvidenceAttached,
     Fact,
+    FirstContact,
     StoredEvent,
     Tile,
     TileCreated,
@@ -143,6 +144,8 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
             if fact.corrected_statement is not None:
                 review_changes["statement"] = fact.corrected_statement
         return _update_decision(state, fact.decision_id, review_changes)
+    if isinstance(fact, FirstContact):
+        return _update_decision(state, fact.decision_id, {"first_contact_at": fact.date})
     raise ValueError(f"unknown fact type: {fact.type}")
 
 

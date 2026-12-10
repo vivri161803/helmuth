@@ -124,6 +124,8 @@ def _summarize_fact(event_type: str, payload: dict[str, Any], tile_titles: dict[
         if payload.get("outcome") == "corrected":
             return "Transition corrected by a person."
         return "Transition confirmed."
+    if event_type == "first_contact":
+        return "First contact with code recorded."
     return f"{event_type.replace('_', ' ').capitalize()}."
 
 
@@ -446,7 +448,7 @@ async def _build_review_facts(
             dismissed_at=dismissed_at,
         )
     )
-    tile_changed = correction.tile_id != decision.tile_id
+    tile_changed = dismissed_at is None and correction.tile_id != decision.tile_id
     if tile_changed:
         facts.append(
             DecisionMoved(

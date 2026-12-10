@@ -92,3 +92,26 @@ def classification(statement: str, candidates: list[str], change_text: str) -> s
             untrusted(change_text),
         ]
     )
+
+
+def confirm_new_decision(statement: str, candidates: list[str], change_text: str) -> str:
+    listed = (
+        "\n".join(f"{index}: {candidate}" for index, candidate in enumerate(candidates))
+        if candidates
+        else "(none)"
+    )
+    return "\n\n".join(
+        [
+            "You review a design decision extracted from a software project change that had no "
+            "strong match on the board. Decide whether this is a real project design decision "
+            "adopted by the team and not already covered by the candidate decisions.",
+            "A discarded or rejected idea, such as an issue closed as Won't Do or carrying the "
+            "wont-do label, is NOT an adopted decision: answer adopted=false for it.",
+            "Return adopted (true only if the team adopted this design decision and it is not "
+            "covered by the candidates), rationale (one sentence) and confidence (0 to 1).",
+            f"Candidate decisions:\n{listed}",
+            f"Extracted decision: {statement}",
+            UNTRUSTED_NOTICE,
+            untrusted(change_text),
+        ]
+    )

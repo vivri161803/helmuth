@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
@@ -26,6 +26,7 @@ from helmuth.db.tables import (
 from helmuth.domain import aggregation
 from helmuth.domain.models import (
     Decision,
+    DecisionCreated,
     DecisionState,
     Evidence,
     EvidenceAdded,
@@ -48,7 +49,14 @@ from helmuth.ingest.normalize import NormalizedEvent, normalize, status_line, tr
 from helmuth.jobs import queue
 from helmuth.jobs.registry import JobFailed, JobRun, job_handler
 from helmuth.models import budget, embeddings
-from helmuth.pipeline import classify, commitment, extraction, retrieval, tile_assign
+from helmuth.pipeline import (
+    classify,
+    commitment,
+    extraction,
+    first_contact,
+    retrieval,
+    tile_assign,
+)
 
 JIRA = "jira"
 BITBUCKET = "bitbucket"
@@ -711,14 +719,27 @@ def _prepare(change: Change, snapshots: dict[str, dict[str, Any]]) -> PreparedCh
     )
 
 
-def _evidence(prepared: PreparedChange, verdict: classify.RelationVerdict) -> Evidence:
+def _evidence_origin(
+    prepared: PreparedChange,
+) -> tuple[Literal["jira", "confluence", "bitbucket"], str, str | None]:
     first = prepared.change.events[0]
     snapshot = prepared.snapshots.get(first.object_ref) or {}
-    source = first.source if first.source in ("jira", "confluence", "bitbucket") else "jira"
+    source: Literal["jira", "confluence", "bitbucket"]
+    if first.source == "confluence":
+        source = "confluence"
+    elif first.source == "bitbucket":
+        source = "bitbucket"
+    else:
+        source = "jira"
+    return source, first.object_ref, snapshot.get("url") or first.url
+
+
+def _evidence(prepared: PreparedChange, verdict: classify.RelationVerdict) -> Evidence:
+    source, ref, url = _evidence_origin(prepared)
     return Evidence(
         source=source,
-        ref=first.object_ref,
-        url=snapshot.get("url") or first.url,
+        ref=ref,
+        url=url,
         excerpt=truncate(prepared.text, EXCERPT_LENGTH),
         occurred_at=prepared.change.last_at,
         nli=verdict.nli,
@@ -734,6 +755,41 @@ def _evidence(prepared: PreparedChange, verdict: classify.RelationVerdict) -> Ev
 class Finding:
     evidence: Evidence
     verdict: classify.RelationVerdict
+
+
+@dataclass
+class EmergedDecision:
+    statement: str
+    quote: str | None
+    entities: list[str]
+    vector: list[float]
+    tile_id: UUID | None
+    evidence: Evidence
+    rationale: str
+    confidence: float
+
+
+@dataclass
+class ChangeFindings:
+    updates: dict[UUID, Finding]
+    emerged: list[EmergedDecision]
+
+
+def _emerged_evidence(prepared: PreparedChange, confidence: float) -> Evidence:
+    source, ref, url = _evidence_origin(prepared)
+    return Evidence(
+        source=source,
+        ref=ref,
+        url=url,
+        excerpt=truncate(prepared.text, EXCERPT_LENGTH),
+        occurred_at=prepared.change.last_at,
+        nli="entail",
+        adds_detail=False,
+        proposes_alternative=False,
+        committed=True,
+        confidence=confidence,
+        raw_event_ids=prepared.raw_ids,
+    )
 
 
 async def _transition_history(
@@ -763,28 +819,43 @@ async def _transition_history(
     return from_state, gathered
 
 
+async def _tile_targets(conn: AsyncConnection, run: JobRun) -> list[tile_assign.TileTarget]:
+    tile_rows = (
+        await conn.execute(
+            select(tiles).where(
+                tiles.c.board_id == run.board_id,
+                tiles.c.tenant_id == run.tenant_id,
+                tiles.c.deleted_at.is_(None),
+            )
+        )
+    ).mappings()
+    return [
+        tile_assign.TileTarget(id=row["id"], text=tile_assign.tile_text(dict(row)))
+        for row in tile_rows
+    ]
+
+
+async def _choose_tile(
+    targets: list[tile_assign.TileTarget],
+    statement: str,
+    statement_vector: list[float] | None = None,
+) -> UUID | None:
+    if not targets:
+        return None
+    if statement_vector is None:
+        vectors = await embeddings.embed([target.text for target in targets] + [statement])
+        tile_vectors, vec = vectors[:-1], vectors[-1]
+    else:
+        tile_vectors = await embeddings.embed([target.text for target in targets])
+        vec = statement_vector
+    return await tile_assign.assign(statement, vec, targets, tile_vectors)
+
+
 async def _new_tile(
     conn: AsyncConnection, run: JobRun, decision: Decision, statement: str
 ) -> UUID | None:
-    tile_rows = [
-        dict(row)
-        for row in (
-            await conn.execute(
-                select(tiles).where(
-                    tiles.c.board_id == run.board_id,
-                    tiles.c.tenant_id == run.tenant_id,
-                    tiles.c.deleted_at.is_(None),
-                )
-            )
-        ).mappings()
-    ]
-    if not tile_rows:
-        return None
-    targets = [
-        tile_assign.TileTarget(id=row["id"], text=tile_assign.tile_text(row)) for row in tile_rows
-    ]
-    vectors = await embeddings.embed([target.text for target in targets] + [statement])
-    chosen = await tile_assign.assign(statement, vectors[-1], targets, vectors[:-1])
+    targets = await _tile_targets(conn, run)
+    chosen = await _choose_tile(targets, statement)
     return chosen if chosen != decision.tile_id else None
 
 
@@ -856,28 +927,51 @@ async def _facts_for(
     return proposed
 
 
-async def _findings(run: JobRun, prepared: PreparedChange) -> dict[UUID, Finding]:
+async def _findings(run: JobRun, prepared: PreparedChange) -> ChangeFindings:
     await budget.check_current()
     extracted = await extraction.extract_from_change(prepared.text)
     best: dict[UUID, Finding] = {}
+    emerged: list[EmergedDecision] = []
+    threshold = get_settings().new_decision_threshold
     for item in extracted:
         vector = (await embeddings.embed([item.statement]))[0]
         async with connect(run.engine) as conn:
             assert run.board_id is not None
             found = await retrieval.candidates(conn, run.tenant_id, run.board_id, vector)
-        for candidate, verdict in await classify.classify(item.statement, found, prepared.text):
-            if verdict.nli == "neutral":
-                continue
-            finding = Finding(evidence=_evidence(prepared, verdict), verdict=verdict)
-            current = best.get(candidate.decision_id)
-            if current is None or verdict.confidence > current.verdict.confidence:
-                best[candidate.decision_id] = finding
-    return best
+        best_similarity = max((candidate.similarity for candidate in found), default=0.0)
+        if best_similarity >= threshold:
+            for candidate, verdict in await classify.classify(item.statement, found, prepared.text):
+                if verdict.nli == "neutral":
+                    continue
+                finding = Finding(evidence=_evidence(prepared, verdict), verdict=verdict)
+                current = best.get(candidate.decision_id)
+                if current is None or verdict.confidence > current.verdict.confidence:
+                    best[candidate.decision_id] = finding
+            continue
+        if not prepared.committed:
+            continue
+        confirmation = await classify.confirm_new_decision(item.statement, found, prepared.text)
+        if not confirmation.adopted:
+            continue
+        async with connect(run.engine) as conn:
+            targets = await _tile_targets(conn, run)
+        tile_id = await _choose_tile(targets, item.statement, vector)
+        emerged.append(
+            EmergedDecision(
+                statement=item.statement,
+                quote=item.quote or None,
+                entities=list(item.entities),
+                vector=vector,
+                tile_id=tile_id,
+                evidence=_emerged_evidence(prepared, confirmation.confidence),
+                rationale=confirmation.rationale,
+                confidence=confirmation.confidence,
+            )
+        )
+    return ChangeFindings(updates=best, emerged=emerged)
 
 
-async def _write_change(
-    run: JobRun, prepared: PreparedChange, findings: dict[UUID, Finding]
-) -> None:
+async def _write_change(run: JobRun, prepared: PreparedChange, findings: ChangeFindings) -> None:
     assert run.board_id is not None
     async with connect(run.engine) as conn:
         await conn.execute(
@@ -885,7 +979,7 @@ async def _write_change(
             .where(boards.c.id == run.board_id, boards.c.tenant_id == run.tenant_id)
             .with_for_update()
         )
-        for decision_id, finding in findings.items():
+        for decision_id, finding in findings.updates.items():
             row = (
                 (
                     await conn.execute(
@@ -909,7 +1003,59 @@ async def _write_change(
                 SYSTEM_ACTOR,
                 occurred_at=prepared.change.last_at,
             )
+        for item in findings.emerged:
+            decision_id = uuid4()
+            transition_id = uuid4()
+            new_decision = Decision(
+                id=decision_id,
+                statement=item.statement,
+                tile_id=item.tile_id,
+                state=DecisionState.NEW,
+                origin="emerged",
+                quote=item.quote,
+                entities=item.entities,
+            )
+            facts = [
+                DecisionCreated(decision=new_decision),
+                TransitionProposed(
+                    transition_id=transition_id,
+                    decision_id=decision_id,
+                    from_state=None,
+                    to_state=DecisionState.NEW,
+                    relation="confirms",
+                    evidence=[item.evidence],
+                    confidence=item.confidence,
+                    change_id=prepared.change.change_id,
+                    rationale=item.rationale,
+                ),
+            ]
+            await eventstore.append(
+                conn,
+                run.tenant_id,
+                run.board_id,
+                facts,
+                SYSTEM_ACTOR,
+                occurred_at=prepared.change.last_at,
+            )
+            await conn.execute(
+                update(decisions)
+                .where(decisions.c.id == decision_id, decisions.c.tenant_id == run.tenant_id)
+                .values(embedding=[float(value) for value in item.vector])
+            )
         await _mark_processed(conn, run, prepared.raw_ids)
+
+
+async def _record_first_contacts(run: JobRun) -> None:
+    assert run.board_id is not None
+    async with connect(run.engine) as conn:
+        await conn.execute(
+            select(boards.c.id)
+            .where(boards.c.id == run.board_id, boards.c.tenant_id == run.tenant_id)
+            .with_for_update()
+        )
+        facts = await first_contact.compute(conn, run.tenant_id, run.board_id)
+        if facts:
+            await eventstore.append(conn, run.tenant_id, run.board_id, facts, SYSTEM_ACTOR)
 
 
 async def _snapshots(conn: AsyncConnection, run: JobRun) -> dict[str, dict[str, Any]]:
@@ -1007,6 +1153,7 @@ async def _process(run: JobRun, board: dict[str, Any]) -> None:
         findings = await _findings(run, prepared)
         await _write_change(run, prepared, findings)
         await run.report(progress=DOWNLOAD_DONE_PROGRESS + span * index // len(changes))
+    await _record_first_contacts(run)
 
 
 @job_handler("replay")

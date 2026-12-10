@@ -81,7 +81,7 @@ export function PawnPanel({
   const [result, setResult] = useState<HistoryResult | null>(null);
   const [pendingResult, setPendingResult] = useState<PendingResult | null>(null);
   const [correcting, setCorrecting] = useState(false);
-  const [correctedState, setCorrectedState] = useState<DecisionState>('confirmed');
+  const [correctedState, setCorrectedState] = useState<DecisionState | ''>('confirmed');
   const [correctedStatement, setCorrectedStatement] = useState('');
   const [correctedTileId, setCorrectedTileId] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -211,7 +211,7 @@ export function PawnPanel({
       await reviewTransition(activeTransition.transition_id, {
         outcome: 'corrected',
         expected_seq: activeTransition.last_seq,
-        state: correctedState,
+        state: correctedState === '' ? null : correctedState,
         statement: correctedStatement,
         tile_id: correctedTileId === '' ? null : correctedTileId,
       });
@@ -382,7 +382,7 @@ export function PawnPanel({
                   id="pawn-correct-state"
                   value={correctedState}
                   disabled={submitting}
-                  onChange={(event) => setCorrectedState(event.target.value as DecisionState)}
+                  onChange={(event) => setCorrectedState(event.target.value as DecisionState | '')}
                   style={{
                     padding: '6px 8px',
                     border: `1px solid ${UI_COLORS.anthracite}`,
@@ -395,6 +395,9 @@ export function PawnPanel({
                       {STATE_LABELS[state]}
                     </option>
                   ))}
+                  {decision.origin === 'emerged' ? (
+                    <option value="">None (remove from board)</option>
+                  ) : null}
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

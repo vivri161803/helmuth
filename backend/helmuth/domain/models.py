@@ -166,6 +166,13 @@ class TransitionReviewed(BaseModel):
     dismissed_at: datetime | None = None
 
 
+class FirstContact(BaseModel):
+    type: Literal["first_contact"] = "first_contact"
+    decision_id: UUID
+    date: datetime
+    refs: list[str] = Field(default_factory=list)
+
+
 Fact = Annotated[
     BoardCreated
     | TileCreated
@@ -175,7 +182,8 @@ Fact = Annotated[
     | TransitionProposed
     | EvidenceAdded
     | EvidenceAttached
-    | TransitionReviewed,
+    | TransitionReviewed
+    | FirstContact,
     Field(discriminator="type"),
 ]
 

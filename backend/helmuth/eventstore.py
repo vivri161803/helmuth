@@ -20,6 +20,7 @@ from helmuth.domain.models import (
     EvidenceAdded,
     EvidenceAttached,
     Fact,
+    FirstContact,
     StoredEvent,
     Tile,
     TransitionProposed,
@@ -143,7 +144,12 @@ def _event_decision_id(fact: Fact) -> UUID | None:
         return fact.decision.id
     if isinstance(
         fact,
-        DecisionMoved | TransitionProposed | EvidenceAdded | EvidenceAttached | TransitionReviewed,
+        DecisionMoved
+        | TransitionProposed
+        | EvidenceAdded
+        | EvidenceAttached
+        | TransitionReviewed
+        | FirstContact,
     ):
         return fact.decision_id
     return None
@@ -154,6 +160,8 @@ def _event_occurred_at(fact: Fact, occurred_at: datetime | None, recorded_at: da
         return occurred_at
     if isinstance(fact, BaselineConfirmed):
         return fact.time_zero
+    if isinstance(fact, FirstContact):
+        return fact.date
     return recorded_at
 
 

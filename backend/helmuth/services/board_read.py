@@ -72,6 +72,7 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
                         .where(
                             decisions.c.tenant_id == ctx.tenant_id,
                             decisions.c.board_id == board["id"],
+                            decisions.c.dismissed_at.is_(None),
                         )
                         .order_by(decisions.c.created_at, decisions.c.id)
                     )
