@@ -340,7 +340,7 @@ Registro:
 - MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza; mancano test per il filtro dei link di altri siti, per il 403 e per `pageVersion`.
 - **Chiusura (2026-12-10):** sha finale 13674fb. A1–A4 soddisfatti. Deviazione D12 accettata dal master su autorizzazione dell'utente.
 
-## T10 · Decisioni nuove e primo contatto   [in-corso]
+## T10 · Decisioni nuove e primo contatto   [fatto]
 Tipo: fetta verticale
 Fonte: G3; Riferimento di dominio, «Regole trasversali» (nessun legame forte), glossario (primo contatto); Decisioni (D24); Piano, file 22 (decisione nuova, precedenza), 31 (decisione nuova, `first_contact`)
 Dipende da: T9
@@ -364,8 +364,13 @@ Registro:
 - review: correttezza OK (MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia); conformità DA SISTEMARE (IMPORTANTE: sotto `NEW_DECISION_THRESHOLD` il replay salta la classificazione dei candidati, quindi una contraddizione con coseno basso non produce più la transizione; MINORE: `first_contact` porta `decision_id`, che la tabella dei fatti non elencava; corretto dal master nel design doc, stessa logica di D11).
 - agy: tentativo 2 avviato (rilievi della review)
 - agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito DEVIAZIONE (nessun file toccato): con la classificazione sempre attiva, il giudice finto risponde `entail` a ogni candidato quando il testo contiene «Won't Do», e il test Won't Do di T10 fallirebbe. Motivo verificato dal master: fondato, vedi D13.
+- D13 accettata (commit fd707a9). Il giro di fix non prevede un altro tentativo di Antigravity: la correzione l'ha fatta il master. Il replay classifica sempre i candidati e valuta la decisione nuova solo se nessun verdetto è non neutrale, il coseno migliore è sotto soglia e il cambiamento è impegnato. Test nuovo `backend/tests/integration/newdecisions/test_low_similarity.py`. Commit cd2f49c (`fix(T10): review`).
+- esecutore aggiornato: agy (tentativi 1) più giro di fix del master.
+- Verifica del fix: correttezza OK, conformità OK (D13 cambia solo ciò che dichiara).
+- MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia; ora la classificazione costa una chiamata al giudice anche sotto soglia.
+- **Chiusura (2026-12-10):** sha finale cd2f49c. A1–A5 soddisfatti. Deviazione D13 accettata dal master su autorizzazione dell'utente.
 
-## T11 · Valutazione e taratura delle soglie   [todo]
+## T11 · Valutazione e taratura delle soglie   [in-corso]
 Tipo: fetta verticale
 Fonte: G2, G3; Riferimento di dominio, «Valutazione»; Decisioni (D16, D22); Non-Functional Requirements (costi e latenza); Piano, file 42, DI14, DI31; Verification Plan (Valutazione)
 Dipende da: T10
@@ -377,7 +382,9 @@ Accettazione:
 - T11-A2 — Dato le soglie tarate, quando si lancia `run_eval.py --split test`, allora il report riporta precision e recall dell'estrazione, recall@K, matrice di confusione delle relazioni, recall dei drift sulla parte di misura, falsi drift su tutto lo scenario, costo e durata del replay, ognuno con il suo conteggio.
 - T11-A3 — Dato il report, quando un valore è sotto la soglia di G2, G3 o degli obiettivi di costo e durata, allora il report lo segnala come non raggiunto.
 Fuori scope: cascata Jev e reranker (rinviati da D16).
-Registro: —
+Registro:
+- base: cd2f49c
+- Test scritti in anticipo (in `.egm/helmuth/next-tests/T11/`).
 
 ## T12 · Riallineare: «Accetta» e «Apri ticket»   [todo]
 Tipo: fetta verticale
