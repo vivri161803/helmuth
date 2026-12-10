@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     embed_price: float = 0.0
     token_encryption_key: str = ""
     tile_assign_high: float = 0.55
-    tile_assign_low: float = 0.35
+    tile_assign_low: float = 0.1
     dedupe_threshold: float = 0.9
     retrieval_top_k: int = 8
     new_decision_threshold: float = 0.3

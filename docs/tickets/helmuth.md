@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe)
-Criteri approvati: sì (2026-12-09); T22 da approvare
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10)
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -505,6 +505,7 @@ Registro:
 - Il link apriva la board senza il pannello: la lettura di `decision` da `extension.location` («Link alla board», verificata al giorno 1) non era in nessun ticket. Ora la pagina apre il pannello della decisione indicata; test nuovo `panel/DecisionLink.test.tsx`; frontend 86 test verdi, lint, tipi e build puliti.
 - A2 sul demo site: «what changed since October?» risponde 0 cambiamenti, perché lo scenario demo ha date fisse tra gennaio e febbraio 2026 e Rovo intende ottobre 2026. Rovo ha inventato un link alla board (`helmuth.app/board`), perché il riepilogo non ne porta uno. «Other» ha 12 decisioni in drift. Da decidere.
 - Verifica sul demo site dopo D16 (2026-12-10, nuova installazione): A1 e A2 verificati dall'utente. Il link apre la board con il pannello della decisione; «what changed since October?» elenca drift per tile e cambiamenti con il link vero della board. Resta da vedere solo l'errore di A4 in Rovo. Aperti: due agenti «Helmuth» (installazione Jira e Confluence), molte decisioni in «Other», stile della board diverso dal prototipo (`docs/designs/helmuth-prototipo.html`, mai citato nei ticket), `POST /forge/uninstalled` ancora 404 (T19).
+- Decisioni dell'utente del 2026-12-10: due agenti «Helmuth» in Rovo (installazione Jira e Confluence; leggono lo stesso tenant, quello dell'installazione Jira): si lasciano così e il README lo spiega (in T21). «Altro»: deviazione D17, accettata. Stile della board: ticket T22, criteri approvati.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
@@ -593,7 +594,9 @@ Accettazione:
 - T21-A2 — Dato il backend di produzione fermo, oppure la spesa globale del giorno sopra metà del tetto, quando il servizio di uptime fa il controllo successivo, allora l'autore riceve una mail.
 - T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–9, issue nuova più «Aggiorna», chiamata MCP, repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce.
 Fuori scope: video (attività manuale, vedi Domande aperte).
-Registro: —
+Registro:
+- Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
+
 
 ## T22 · Board con l'aspetto del prototipo   [todo]
 Tipo: fetta verticale
@@ -781,3 +784,10 @@ La realtà: sul demo site, il 2026-12-10, Rovo intende «October» come ottobre 
 Proposta: al caricamento tutte le date dello scenario si spostano dello stesso numero di giorni interi, così l'ultima cade 3 giorni prima del giorno del caricamento (`shifted_to` in `helmuth/demo/scenario.py`, usata da `load_demo`). Ordine, distanze e ora del giorno restano uguali; `scenario.yaml` e la valutazione (`eval/`) restano con le date fisse. Nei test congelati di T6 cambia solo il fixture `scenario` di `tests/integration/demo/conftest.py`, che restituisce lo scenario spostato al giorno del test; cosa verificano i test non cambia.
 Impatto: T6 (fixture), T9 (`test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket`: la finestra 7–8 gennaio 2026 si sposta degli stessi giorni dello scenario), design (D17, file 27), README per i giudici (domanda relativa, es. «what changed in the last two months?»).
 Decisione dell'utente del 2026-12-10: accettata, opzione (a). Implementata con il link alla board nel riepilogo del drift (Rovo ne inventava uno): test nuovi `tests/unit/test_scenario_shift.py`, `tests/integration/rovo/test_rovo_board_link.py`. Suite backend: 296 verdi più il test di T9 corretto (sources 31 verdi).
+
+### D17 · T15 · Soglia bassa dell'assegnazione delle tile troppo alta   [accettata]
+Il design dice: `TILE_ASSIGN_LOW=0.35`: sotto quel coseno la decisione va in «Altro» senza chiedere al giudice (file 30); il valore iniziale si tara con `eval/tune.py` (griglia da 0,2).
+La realtà: sul demo site 26 decisioni su 37 erano in «Altro». Con `text-embedding-3-small` i coseni migliori tra decisione e tile stanno tra 0,15 e 0,52 (mediana 0,27). Interrogato a mano, il giudice ha messo in una tile sensata tutte le 22 decisioni provate tra quelle in «Altro» (es. «Python 3.12 and FastAPI» in Technology). `tune.py` non è mai stato eseguito con i modelli veri (T11).
+Proposta: `TILE_ASSIGN_LOW=0.1` in `config.py`, `.env.example`, `.env` e nei segreti Fly; griglia di `tune.py` estesa a 0,1 e 0,15. Costo: circa una chiamata al giudice in più per decisione.
+Impatto: file 30, `.env.example` (file 18), file 41 (griglia), T11 (taratura ancora da eseguire a mano). La board esistente non si riassegna: l'effetto si vede ricaricando la demo.
+Decisione dell'utente del 2026-12-10: accettata.
