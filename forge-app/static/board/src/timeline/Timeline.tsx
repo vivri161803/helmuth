@@ -10,6 +10,11 @@ type DayBucket = {
   lastStepIndex: number;
 };
 
+type PlayState = {
+  steps: BoardStep[];
+  origin: number;
+};
+
 type TimelineProps = {
   steps: BoardStep[];
   stepIndex: number;
@@ -38,8 +43,9 @@ function groupByDay(steps: BoardStep[]): DayBucket[] {
 }
 
 export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
-  const [playOrigin, setPlayOrigin] = useState<number | null>(null);
+  const [playState, setPlayState] = useState<PlayState | null>(null);
   const lastStepIndex = Math.max(0, steps.length - 1);
+  const playOrigin = playState && playState.steps === steps ? playState.origin : null;
   const playing = playOrigin !== null;
 
   const days = useMemo(() => groupByDay(steps), [steps]);
@@ -56,7 +62,7 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
       if (next >= lastStepIndex) {
         current = lastStepIndex;
         onStepChange(lastStepIndex);
-        setPlayOrigin(null);
+        setPlayState(null);
         window.clearInterval(timer);
         return;
       }
@@ -74,13 +80,13 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
 
   const handleSliderChange = (event: ChangeEvent<HTMLInputElement>) => {
     const next = Number(event.target.value);
-    setPlayOrigin(null);
+    setPlayState(null);
     onStepChange(next);
   };
 
   const handleTogglePlay = () => {
     if (playing) {
-      setPlayOrigin(null);
+      setPlayState(null);
       return;
     }
     if (lastStepIndex === 0) return;
@@ -88,11 +94,11 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
     if (start !== stepIndex) {
       onStepChange(start);
     }
-    setPlayOrigin(start);
+    setPlayState({ steps, origin: start });
   };
 
   const handleDayClick = (targetStep: number) => {
-    setPlayOrigin(null);
+    setPlayState(null);
     onStepChange(targetStep);
   };
 

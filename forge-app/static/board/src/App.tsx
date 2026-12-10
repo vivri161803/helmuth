@@ -72,7 +72,7 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
     prevStep: null,
   }));
 
-  const steps = useMemo(() => board.steps ?? [], [board.steps]);
+  const steps = useMemo(() => (board.steps ? [...board.steps] : []), [board]);
   const hasSteps = steps.length > 0;
   const lastStepIndex = Math.max(0, steps.length - 1);
   const activeCursor = cursor.board === board ? cursor : { board, step: null, prevStep: null };
