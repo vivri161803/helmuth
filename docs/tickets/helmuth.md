@@ -340,7 +340,7 @@ Registro:
 - MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza; mancano test per il filtro dei link di altri siti, per il 403 e per `pageVersion`.
 - **Chiusura (2026-12-10):** sha finale 13674fb. A1–A4 soddisfatti. Deviazione D12 accettata dal master su autorizzazione dell'utente.
 
-## T10 · Decisioni nuove e primo contatto   [todo]
+## T10 · Decisioni nuove e primo contatto   [in-corso]
 Tipo: fetta verticale
 Fonte: G3; Riferimento di dominio, «Regole trasversali» (nessun legame forte), glossario (primo contatto); Decisioni (D24); Piano, file 22 (decisione nuova, precedenza), 31 (decisione nuova, `first_contact`)
 Dipende da: T9
@@ -354,7 +354,9 @@ Accettazione:
 - T10-A4 — Dato una decisione le cui prove citano issue collegate a PR o commit, quando l'utente apre il pannello, allora vede la data del primo contatto, cioè la più vecchia tra quelle PR e commit.
 - T10-A5 — Dato una pedina nuova, quando l'utente la corregge con «nessuno stato», allora sparisce dalla board e resta nella cronologia.
 Fuori scope: —
-Registro: —
+Registro:
+- base: 0396a2f
+- Test scritti in anticipo (in `.egm/helmuth/next-tests/T10/`).
 
 ## T11 · Valutazione e taratura delle soglie   [todo]
 Tipo: fetta verticale
