@@ -472,7 +472,7 @@ Registro:
 - MINORI: barre dei giorni non raggiungibili da tastiera (sono `div` cliccabili); evidenziazione `data-changed` che resta dopo il play; `sameDecisionState` confronta un elenco fisso di campi; codice esistente toccato (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) per sola lettura e animazione, necessario per A2 e A3.
 - **Chiusura (2026-12-10):** sha finale 1528ae5. A1–A4 soddisfatti.
 
-## T15 · Agente Rovo «Helmuth»   [in-corso]
+## T15 · Agente Rovo «Helmuth»   [attesa-umano]
 Tipo: fetta verticale
 Fonte: CUJ 6; G7; Technical Plan, «Rovo e MCP»; Riferimento di dominio, «Agente Rovo e server MCP»; Decisioni (D7, D23); Piano, file 3 (moduli Rovo), 33, 35 (`rovo.py`), «Link alla board», DI6, DI43
 Dipende da: T10
@@ -488,6 +488,8 @@ Fuori scope: server MCP (T17).
 Registro:
 - base: 643a176
 - D4 (forma del payload Rovo): documentazione Forge (manifest-reference/modules/rovo-action) — l'endpoint remoto riceve gli input dell'action come chiavi di primo livello più `context` (`cloudId`, `moduleKey`, eventuale `jira`/`confluence`); verifica sul sito ancora da fare.
+- test congelati: 13bff37 — backend/tests/integration/rovo/{__init__,conftest,test_rovo_mcp}.py. Rossi per la ragione giusta: 404 su `/rovo/*`, `KeyError` sui moduli `rovo:action`/`rovo:agent` del manifest. Verifiche manuali sul sito (non automatizzabili): scelta dell'action e risposta del modello di Rovo (A1, A2), forma reale del payload (D4), errore di A4 visto da Rovo.
+- Implementazione (esecutore: claude) scritta e non ancora committata (working tree): `/rovo/<action>`, `drift.get_drift_summary`, `drift.check_against_spec`, politica sincrona dei modelli (un nuovo tentativo, 12 s), moduli `rovo:action`/`rovo:agent` nel manifest. 20 test su 23 verdi; i 3 rossi aspettano D14.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
@@ -726,4 +728,10 @@ Il design dice: una decisione nuova si valuta solo se tutti i candidati sono `un
 La realtà: in `backend/tests/integration/newdecisions/conftest.py` (congelato in bb49b9d) il giudice finto eredita da quello di T7 la regola «"Won't Do" nel testo → `entail` per ogni candidato». Classificando sempre i candidati, la issue Redis chiusa Won't Do risulta `entail` su PostgreSQL (coseno 0), la precedenza blocca la domanda `confirm_new_decision` e `test_T10_A2_issue_chiusa_won_t_do_non_crea_decisioni_nuove` fallisce. Segnalato da Antigravity, verificato dal master.
 Proposta: nel solo conftest di T10, quando la decisione estratta è «Use Redis as cache», il giudice finto risponde `neutral` per i candidati (un giudice vero non lega una cache Redis a PostgreSQL). Il conftest di T7 resta com'è.
 Impatto: solo T10. Decisione del master del 2026-12-10, su autorizzazione dell'utente: accettata; correzione del test nel commit successivo.
+
+### D14 · T15 · Il FIT dei test Rovo non porta l'indirizzo del sito   [aperta]
+Il design dice: `board_url` è `<site_url>/jira/software/projects/<chiave>/apps/<app_id>/<environment_id>?decision=<id>`, con il sito preso dal FIT (`context.siteUrl`, presente nel FIT verificato al giorno 1) e salvato in `tenants` («Link alla board», «Autenticazione e tenant»).
+La realtà: i test congelati di T15 (13bff37) usano il FIT di prova predefinito, che ha solo `context.cloudId`, senza `siteUrl`. Senza sito il link non si può costruire: tre test (`check_against_spec_cita_decisione_sezione_e_link`, `get_drift_summary_elenca_drift_per_tile_e_cambiamenti`, `list_pending_transitions_elenca_la_transizione_con_il_link`) trovano `board_url` nullo. L'app non ha altre fonti del sito (il Jira finto non risponde a `serverInfo`).
+Proposta: nel solo `backend/tests/integration/rovo/conftest.py` aggiungere un fixture `headers_a` con il FIT che porta anche `context.siteUrl` (`https://site.example.net`), come il FIT reale. Nessun cambio a cosa verificano i test. Provata la logica: con il sito nel FIT il link ha la forma del design.
+Impatto: solo T15 (test congelati). Da verificare sul sito che anche il FIT delle action Rovo porti `siteUrl` (parte di D4); se non lo porta, vale quello salvato in `tenants` dalla prima apertura della board.
 
