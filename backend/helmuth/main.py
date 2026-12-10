@@ -3,7 +3,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from helmuth.api import baseline, board, decisions, health, jobs, realign, setup, transitions
+from helmuth.api import (
+    baseline,
+    board,
+    decisions,
+    health,
+    jobs,
+    realign,
+    rovo,
+    setup,
+    transitions,
+)
 from helmuth.api.errors import install_error_handlers
 from helmuth.db.engine import create_engine
 from helmuth.jobs import build_baseline as build_baseline_job
@@ -34,6 +44,7 @@ def create_app() -> FastAPI:
     application.include_router(decisions.router)
     application.include_router(transitions.router)
     application.include_router(realign.router)
+    application.include_router(rovo.router)
     application.include_router(jobs.router)
     return application
 

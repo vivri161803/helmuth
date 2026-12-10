@@ -310,6 +310,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rovo/check_against_spec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Against Spec */
+        post: operations["check_against_spec_rovo_check_against_spec_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rovo/get_decision_history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Decision History */
+        post: operations["get_decision_history_rovo_get_decision_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rovo/get_drift_summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Drift Summary */
+        post: operations["get_drift_summary_rovo_get_drift_summary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rovo/list_pending_transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** List Pending Transitions */
+        post: operations["list_pending_transitions_rovo_list_pending_transitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -413,6 +481,15 @@ export interface components {
             /** Time Zero */
             time_zero: string | null;
         };
+        /** CheckAgainstSpecRequest */
+        CheckAgainstSpecRequest: {
+            /** Context */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            /** Text */
+            text: string;
+        };
         /** ConfluenceSpace */
         ConfluenceSpace: {
             /** Key */
@@ -480,6 +557,18 @@ export interface components {
             statement: string;
             /** Tile Id */
             tile_id?: string | null;
+        };
+        /** DecisionHistoryRequest */
+        DecisionHistoryRequest: {
+            /** Context */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Decision Id
+             * Format: uuid
+             */
+            decision_id: string;
         };
         /** DecisionHistoryResponse */
         DecisionHistoryResponse: {
@@ -563,6 +652,15 @@ export interface components {
         DraftResponse: {
             /** Items */
             items: components["schemas"]["DraftItem"][];
+        };
+        /** DriftSummaryRequest */
+        DriftSummaryRequest: {
+            /** Context */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            /** Since */
+            since?: string | null;
         };
         /** EvidenceItem */
         EvidenceItem: {
@@ -887,6 +985,20 @@ export interface components {
             draft_id: string;
             /** Tile Id */
             tile_id?: string | null;
+        };
+        /** RovoRequest */
+        RovoRequest: {
+            /** Context */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RovoResponse */
+        RovoResponse: {
+            /** Items */
+            items: unknown;
+            /** Summary */
+            summary: string;
         };
         /** SpecDocumentRef */
         SpecDocumentRef: {
@@ -1617,6 +1729,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_against_spec_rovo_check_against_spec_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckAgainstSpecRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RovoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_decision_history_rovo_get_decision_history_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionHistoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RovoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drift_summary_rovo_get_drift_summary_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriftSummaryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RovoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pending_transitions_rovo_list_pending_transitions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RovoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RovoResponse"];
                 };
             };
             /** @description Validation Error */

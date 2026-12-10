@@ -31,7 +31,8 @@ from helmuth.domain.models import (
     TransitionReviewed,
 )
 from helmuth.models import budget, embeddings
-from helmuth.models.llm import ModelUnavailable
+from helmuth.models.llm import ModelUnavailable, synchronous_calls
+from helmuth.pipeline import classify, extraction, retrieval
 
 
 class PendingEvidence(BaseModel):
@@ -814,3 +815,172 @@ async def get_decision_history(
         },
         "facts": facts,
     }
+
+
+DRIFT_CHANGE_LIMIT = 20
+CHECK_MATCH_LIMIT = 3
+CHECK_RELATIONS: dict[str, Relation] = {"contradict": "challenges", "entail": "confirms"}
+
+
+def _in_drift(decision: Decision) -> bool:
+    return (
+        decision.dismissed_at is None
+        and decision.state != DecisionState.CONFIRMED
+        and decision.accepted_at is None
+    )
+
+
+async def _board_decisions(
+    conn: AsyncConnection, tenant_id: UUID, board_id: UUID, ids: Sequence[UUID] | None = None
+) -> dict[UUID, Decision]:
+    query = select(*eventstore.DECISION_COLUMNS).where(
+        decisions.c.tenant_id == tenant_id, decisions.c.board_id == board_id
+    )
+    if ids is not None:
+        query = query.where(decisions.c.id.in_(list(ids)))
+    rows = (await conn.execute(query)).mappings().all()
+    return {row["id"]: eventstore.decision_from_row(row) for row in rows}
+
+
+async def get_drift_summary(
+    conn: AsyncConnection, tenant_id: UUID, board_id: UUID, since: datetime
+) -> dict[str, Any]:
+    site_url, project_key, app_id, environment_id = await _url_context(conn, tenant_id, board_id)
+    tile_rows = (
+        await conn.execute(
+            select(tiles.c.id, tiles.c.title)
+            .where(
+                tiles.c.tenant_id == tenant_id,
+                tiles.c.board_id == board_id,
+                tiles.c.deleted_at.is_(None),
+            )
+            .order_by(tiles.c.title)
+        )
+    ).all()
+    board_decisions = await _board_decisions(conn, tenant_id, board_id)
+    drift_counts: dict[UUID | None, int] = {}
+    for decision in board_decisions.values():
+        if _in_drift(decision):
+            drift_counts[decision.tile_id] = drift_counts.get(decision.tile_id, 0) + 1
+    summary_tiles: list[dict[str, Any]] = [
+        {"tile_id": row.id, "title": row.title, "drift_count": drift_counts.get(row.id, 0)}
+        for row in tile_rows
+    ]
+    if drift_counts.get(None):
+        summary_tiles.append({"tile_id": None, "title": "Other", "drift_count": drift_counts[None]})
+    event_rows = (
+        (
+            await conn.execute(
+                select(
+                    events.c.decision_id,
+                    events.c.type,
+                    events.c.occurred_at,
+                    events.c.payload,
+                )
+                .where(
+                    events.c.tenant_id == tenant_id,
+                    events.c.board_id == board_id,
+                    events.c.type.in_(TRANSITION_EVENT_TYPES),
+                    events.c.occurred_at >= since,
+                )
+                .order_by(events.c.occurred_at.desc(), events.c.seq.desc())
+                .limit(DRIFT_CHANGE_LIMIT)
+            )
+        )
+        .mappings()
+        .all()
+    )
+    reviewed_ids = {
+        _optional_uuid((row["payload"] or {}).get("transition_id"))
+        for row in event_rows
+        if row["type"] == "transition_reviewed"
+    }
+    proposed_relations: dict[UUID | None, Any] = {}
+    if reviewed_ids:
+        proposed_rows = await conn.execute(
+            select(events.c.id, events.c.payload).where(
+                events.c.tenant_id == tenant_id,
+                events.c.id.in_([item for item in reviewed_ids if item is not None]),
+            )
+        )
+        proposed_relations = {row.id: (row.payload or {}).get("relation") for row in proposed_rows}
+    changes: list[dict[str, Any]] = []
+    for row in event_rows:
+        changed = board_decisions.get(row["decision_id"])
+        if changed is None:
+            continue
+        payload = row["payload"] or {}
+        relation = payload.get("relation")
+        if relation is None:
+            relation = proposed_relations.get(_optional_uuid(payload.get("transition_id")))
+        changes.append(
+            {
+                "decision_id": changed.id,
+                "statement": changed.statement,
+                "state": changed.state,
+                "relation": relation,
+                "occurred_at": row["occurred_at"],
+                "board_url": _board_url(site_url, project_key, app_id, environment_id, changed.id),
+            }
+        )
+    return {"tiles": summary_tiles, "changes": changes}
+
+
+def _stronger(
+    current: classify.RelationVerdict | None, candidate: classify.RelationVerdict
+) -> bool:
+    if current is None:
+        return True
+    if (candidate.nli == "contradict") != (current.nli == "contradict"):
+        return candidate.nli == "contradict"
+    return candidate.confidence > current.confidence
+
+
+async def check_against_spec(
+    engine: AsyncEngine, tenant_id: UUID, board_id: UUID, text: str
+) -> dict[str, Any]:
+    verdicts: dict[UUID, classify.RelationVerdict] = {}
+    async with budget.scope(engine, tenant_id):
+        await budget.check_current()
+        async with synchronous_calls():
+            extracted = await extraction.extract_from_change(text)
+            statements = [item.statement for item in extracted] or [text]
+            vectors = await embeddings.embed(statements)
+            for statement, vector in zip(statements, vectors, strict=True):
+                async with connect(engine) as conn:
+                    found = await retrieval.candidates(conn, tenant_id, board_id, vector)
+                for candidate, verdict in await classify.classify(statement, found, text):
+                    if verdict.nli not in CHECK_RELATIONS:
+                        continue
+                    if _stronger(verdicts.get(candidate.decision_id), verdict):
+                        verdicts[candidate.decision_id] = verdict
+    async with connect(engine) as conn:
+        site_url, project_key, app_id, environment_id = await _url_context(
+            conn, tenant_id, board_id
+        )
+        matched = await _board_decisions(conn, tenant_id, board_id, list(verdicts))
+    ordered = sorted(
+        (item for item in verdicts.items() if item[0] in matched),
+        key=lambda item: (item[1].nli != "contradict", -item[1].confidence),
+    )[:CHECK_MATCH_LIMIT]
+    matches: list[dict[str, Any]] = []
+    for decision_id, verdict in ordered:
+        decision = matched[decision_id]
+        source = decision.source or {}
+        matches.append(
+            {
+                "decision_id": decision.id,
+                "statement": decision.statement,
+                "quote": decision.quote,
+                "section": source.get("section"),
+                "relation": CHECK_RELATIONS[verdict.nli],
+                "confidence": verdict.confidence,
+                "board_url": _board_url(site_url, project_key, app_id, environment_id, decision.id),
+            }
+        )
+    status = (
+        "contradiction"
+        if any(match["relation"] == "challenges" for match in matches)
+        else "consistent"
+    )
+    return {"status": status, "matches": matches}

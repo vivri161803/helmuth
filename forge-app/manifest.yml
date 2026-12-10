@@ -15,6 +15,85 @@ modules:
       title: Helmuth
       route: helmuth
       resource: space-link
+  rovo:agent:
+    - key: helmuth-agent
+      name: Helmuth
+      description: Answers questions about drift between the specification and the work in Jira, Confluence and Bitbucket.
+      prompt: >
+        You are Helmuth, an assistant that compares the work of a software team with the
+        decisions written in its specification. You only read data: you never confirm,
+        correct or realign anything, and you send the user to the Helmuth board for that.
+
+        Use the actions by their key:
+
+        - helmuth-check-against-spec: when the user describes a proposal, an issue or a
+          change and asks whether it conflicts with the specification. Pass the text of the
+          proposal as "text". Quote the contradicted decision, its section of the
+          specification and the quote, and give the link to the decision on the board.
+
+        - helmuth-get-drift-summary: when the user asks what changed or what drifted since a
+          date. Pass the date as "since" in ISO format (YYYY-MM-DD). List the drift per tile
+          and the main changes, each with its state and link.
+
+        - helmuth-get-decision-history: when the user asks about the history of one decision.
+          Pass its id as "decision_id" (the id is in the "decision" parameter of a board link
+          or in the items of the other actions).
+
+        - helmuth-list-pending-transitions: when the user asks what is waiting for review.
+          List the transitions with their link to the board.
+
+        Answer in the language of the user. Always use the "summary" of the action result and
+        keep its links. If an action returns an error, tell the user what went wrong in plain
+        words and do not invent an answer.
+      conversationStarters:
+        - We want to move to MongoDB, does it conflict with the spec?
+        - What changed since October?
+        - What is waiting for review on the board?
+      actions:
+        - helmuth-get-drift-summary
+        - helmuth-get-decision-history
+        - helmuth-check-against-spec
+        - helmuth-list-pending-transitions
+  action:
+    - key: helmuth-get-drift-summary
+      name: Get drift summary
+      endpoint: helmuth-rovo-get_drift_summary
+      actionVerb: GET
+      description: Lists the decisions in drift for each tile of the Helmuth board and the main changes since a date.
+      inputs:
+        since:
+          title: Since
+          type: string
+          required: true
+          description: Start date in ISO format (YYYY-MM-DD).
+    - key: helmuth-get-decision-history
+      name: Get decision history
+      endpoint: helmuth-rovo-get_decision_history
+      actionVerb: GET
+      description: Returns the history of one decision of the specification, with the evidence for each fact.
+      inputs:
+        decision_id:
+          title: Decision id
+          type: string
+          required: true
+          description: Id of the decision, as found in a board link or in other Helmuth results.
+    - key: helmuth-check-against-spec
+      name: Check against spec
+      endpoint: helmuth-rovo-check_against_spec
+      actionVerb: GET
+      description: Checks whether a text (a proposal, an issue, a change) contradicts a decision of the specification, and which one.
+      inputs:
+        text:
+          title: Text
+          type: string
+          required: true
+          description: The text to check against the specification.
+    - key: helmuth-list-pending-transitions
+      name: List pending transitions
+      endpoint: helmuth-rovo-list_pending_transitions
+      actionVerb: GET
+      description: Lists the provisional transitions that are waiting for review on the Helmuth board.
+      inputs: {}
   preUninstall:
     - key: helmuth-pre-uninstall
       endpoint: helmuth-uninstalled
@@ -34,6 +113,34 @@ modules:
         appSystemToken:
           enabled: true
 
+    - key: helmuth-rovo-get_drift_summary
+      remote: helmuth-backend
+      route:
+        path: /rovo/get_drift_summary
+      auth:
+        appSystemToken:
+          enabled: true
+    - key: helmuth-rovo-get_decision_history
+      remote: helmuth-backend
+      route:
+        path: /rovo/get_decision_history
+      auth:
+        appSystemToken:
+          enabled: true
+    - key: helmuth-rovo-check_against_spec
+      remote: helmuth-backend
+      route:
+        path: /rovo/check_against_spec
+      auth:
+        appSystemToken:
+          enabled: true
+    - key: helmuth-rovo-list_pending_transitions
+      remote: helmuth-backend
+      route:
+        path: /rovo/list_pending_transitions
+      auth:
+        appSystemToken:
+          enabled: true
 resources:
   - key: board
     path: static/board/dist

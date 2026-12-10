@@ -1,5 +1,7 @@
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import openai
@@ -8,6 +10,12 @@ from openai import AsyncOpenAI
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 RETRY_DELAYS_SECONDS = (1.0, 4.0, 16.0)
 REQUEST_TIMEOUT_SECONDS = 60.0
+SYNC_RETRY_DELAYS_SECONDS = (1.0,)
+SYNC_DEADLINE_SECONDS = 12.0
+
+_retry_delays: ContextVar[tuple[float, ...]] = ContextVar(
+    "retry_delays", default=RETRY_DELAYS_SECONDS
+)
 
 
 class ModelUnavailable(Exception):
@@ -35,8 +43,20 @@ def _retryable(error: Exception) -> bool:
     return isinstance(error, openai.APIStatusError) and error.status_code >= 500
 
 
+@asynccontextmanager
+async def synchronous_calls() -> AsyncIterator[None]:
+    token = _retry_delays.set(SYNC_RETRY_DELAYS_SECONDS)
+    try:
+        async with asyncio.timeout(SYNC_DEADLINE_SECONDS):
+            yield
+    except TimeoutError as error:
+        raise ModelUnavailable("The model provider did not answer in time") from error
+    finally:
+        _retry_delays.reset(token)
+
+
 async def with_retries[T](operation: Callable[[], Awaitable[T]]) -> T:
-    for delay in (*RETRY_DELAYS_SECONDS, None):
+    for delay in (*_retry_delays.get(), None):
         try:
             return await operation()
         except openai.OpenAIError as error:
