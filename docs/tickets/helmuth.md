@@ -757,3 +757,9 @@ Proposta: manifest con `action:`; nei test congelati di T15 (`test_rovo_mcp.py`,
 Impatto: T15 (4 test del manifest), design file 3.
 Decisione dell'utente del 2026-12-10: accettata, usare la parola chiave della documentazione Forge (`action`). Test corretto in efe2804; design aggiornato (diagramma, bonus, «I pezzi», file 3, fase 8).
 
+### D16 · T15 · Date della demo relative al giorno del caricamento   [accettata]
+Il design dice: lo scenario demo ha date simulate fisse (D17, DI15), tra il 2 gennaio e il 28 febbraio 2026; la domanda della CUJ 6 è «what changed since October?».
+La realtà: sul demo site, il 2026-12-10, Rovo intende «October» come ottobre 2026 e risponde 0 cambiamenti: con date fisse la domanda non funziona mai, e per i giudici la demo sembrerebbe vecchia di un anno.
+Proposta: al caricamento tutte le date dello scenario si spostano dello stesso numero di giorni interi, così l'ultima cade 3 giorni prima del giorno del caricamento (`shifted_to` in `helmuth/demo/scenario.py`, usata da `load_demo`). Ordine, distanze e ora del giorno restano uguali; `scenario.yaml` e la valutazione (`eval/`) restano con le date fisse. Nei test congelati di T6 cambia solo il fixture `scenario` di `tests/integration/demo/conftest.py`, che restituisce lo scenario spostato al giorno del test; cosa verificano i test non cambia.
+Impatto: T6 (fixture), T9 (`test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket`: la finestra 7–8 gennaio 2026 si sposta degli stessi giorni dello scenario), design (D17, file 27), README per i giudici (domanda relativa, es. «what changed in the last two months?»).
+Decisione dell'utente del 2026-12-10: accettata, opzione (a). Implementata con il link alla board nel riepilogo del drift (Rovo ne inventava uno): test nuovi `tests/unit/test_scenario_shift.py`, `tests/integration/rovo/test_rovo_board_link.py`. Suite backend: 296 verdi più il test di T9 corretto (sources 31 verdi).

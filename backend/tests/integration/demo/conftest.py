@@ -341,7 +341,10 @@ class FakeAtlassian:
 
 @pytest.fixture
 def scenario() -> dict[str, Any]:
-    return yaml.safe_load(SCENARIO_PATH.read_text(encoding="utf-8"))
+    from helmuth.demo.scenario import shifted_to
+
+    raw = yaml.safe_load(SCENARIO_PATH.read_text(encoding="utf-8"))
+    return shifted_to(raw, dt.datetime.now(dt.UTC).date())
 
 
 @pytest.fixture

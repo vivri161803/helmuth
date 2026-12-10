@@ -1,7 +1,19 @@
 import datetime as dt
 from typing import Any
 
+from helmuth.demo.scenario import load_scenario, shifted_to
+
 PLANTED = "Kafka topics are replaced. We adopt MongoDB for the invoice events."
+
+
+def _demo_shift() -> dt.timedelta:
+    raw = load_scenario()
+    shifted = shifted_to(raw, dt.datetime.now(dt.UTC).date())
+    before = raw["issues"][0]["created_at"]
+    after = shifted["issues"][0]["created_at"]
+    return dt.datetime.fromisoformat(after.replace("Z", "+00:00")) - dt.datetime.fromisoformat(
+        before.replace("Z", "+00:00")
+    )
 
 
 def _bitbucket_rows(pg: Any) -> list[dict[str, Any]]:
@@ -65,8 +77,8 @@ def test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket(
     proposed = pg.rows("SELECT occurred_at, payload FROM events WHERE type = 'transition_proposed'")
     assert len(proposed) == 1
     opened = proposed[0]["occurred_at"]
-    assert opened >= dt.datetime(2026, 1, 7, 11, tzinfo=dt.UTC)
-    assert opened <= dt.datetime(2026, 1, 8, 10, tzinfo=dt.UTC)
+    assert opened >= dt.datetime(2026, 1, 7, 11, tzinfo=dt.UTC) + _demo_shift()
+    assert opened <= dt.datetime(2026, 1, 8, 10, tzinfo=dt.UTC) + _demo_shift()
     evidence = proposed[0]["payload"]["evidence"]
     assert evidence[0]["source"] == "bitbucket"
     assert evidence[0]["committed"] is True

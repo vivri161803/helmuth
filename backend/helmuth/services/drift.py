@@ -68,6 +68,21 @@ class Correction:
     tile_id: UUID | None
 
 
+def _board_page_url(
+    site_url: str | None,
+    jira_project_key: str | None,
+    app_id: str | None,
+    environment_id: str | None,
+) -> str | None:
+    if not (site_url and jira_project_key and app_id and environment_id):
+        return None
+    base = site_url.rstrip("/")
+    return (
+        f"{base}/jira/software/projects/{jira_project_key}"
+        f"/apps/{app_id}/{environment_id.rsplit('/', 1)[-1]}"
+    )
+
+
 def _board_url(
     site_url: str | None,
     jira_project_key: str | None,
@@ -75,13 +90,8 @@ def _board_url(
     environment_id: str | None,
     decision_id: UUID,
 ) -> str | None:
-    if not (site_url and jira_project_key and app_id and environment_id):
-        return None
-    base = site_url.rstrip("/")
-    return (
-        f"{base}/jira/software/projects/{jira_project_key}"
-        f"/apps/{app_id}/{environment_id.rsplit('/', 1)[-1]}?decision={decision_id}"
-    )
+    page = _board_page_url(site_url, jira_project_key, app_id, environment_id)
+    return f"{page}?decision={decision_id}" if page else None
 
 
 async def board_url_for(
@@ -923,7 +933,11 @@ async def get_drift_summary(
                 "board_url": _board_url(site_url, project_key, app_id, environment_id, changed.id),
             }
         )
-    return {"tiles": summary_tiles, "changes": changes}
+    return {
+        "tiles": summary_tiles,
+        "changes": changes,
+        "board_url": _board_page_url(site_url, project_key, app_id, environment_id),
+    }
 
 
 def _stronger(

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from helmuth import eventstore
 from helmuth.db.engine import connect
 from helmuth.db.tables import boards, link_map, raw_events, spec_documents, tenants
-from helmuth.demo.scenario import fill, load_scenario, referenced_keys
+from helmuth.demo.scenario import fill, load_scenario, referenced_keys, shifted_to
 from helmuth.domain.default_tiles import DEFAULT_TILES
 from helmuth.domain.models import BoardCreated, Fact, Tile, TileCreated
 from helmuth.ingest.atlassian import (
@@ -94,7 +94,7 @@ class DemoLoader:
         self.run = run
         self.jira = jira
         self.confluence = confluence
-        self.scenario = load_scenario()
+        self.scenario = shifted_to(load_scenario(), datetime.now(UTC).date())
         self.project_key = str(run.params["jira_project_key"])
         self.space_key = str(run.params["confluence_space_key"])
         self.keys: dict[str, str] = {}

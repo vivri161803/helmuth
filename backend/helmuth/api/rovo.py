@@ -58,7 +58,12 @@ def _as_moment(value: datetime | date | None, fallback: datetime | None) -> date
     return datetime(value.year, value.month, value.day, tzinfo=UTC)
 
 
-def _drift_text(tiles: list[dict[str, Any]], changes: list[dict[str, Any]], since: datetime) -> str:
+def _drift_text(
+    tiles: list[dict[str, Any]],
+    changes: list[dict[str, Any]],
+    since: datetime,
+    board_url: str | None,
+) -> str:
     drifting = [tile for tile in tiles if tile["drift_count"]]
     lines = [
         f"{sum(tile['drift_count'] for tile in drifting)} decisions in drift; "
@@ -70,6 +75,8 @@ def _drift_text(tiles: list[dict[str, Any]], changes: list[dict[str, Any]], sinc
         f"{change['occurred_at'].date().isoformat()}: {change['board_url']}"
         for change in changes
     )
+    if board_url:
+        lines.append(f"Helmuth board: {board_url}")
     return "\n".join(lines)
 
 
@@ -79,7 +86,7 @@ async def get_drift_summary(ctx: Context, body: DriftSummaryRequest) -> RovoResp
         board_id, time_zero = await _active_board_id(conn, ctx)
         since = _as_moment(body.since, time_zero)
         result = await drift.get_drift_summary(conn, ctx.tenant_id, board_id, since)
-    text = _drift_text(result["tiles"], result["changes"], since)
+    text = _drift_text(result["tiles"], result["changes"], since, result["board_url"])
     return RovoResponse(summary=text, items=result)
 
 
