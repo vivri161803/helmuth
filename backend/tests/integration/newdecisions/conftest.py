@@ -50,7 +50,14 @@ class NewDecisionModels(ReplayModels):
                 elif info.annotation is float:
                     answer[name] = 0.9
             return schema.model_validate(answer)
-        return await super().call(schema, prompt)
+        result = await super().call(schema, prompt)
+        if "verdicts" in fields and f"from the change: {REDIS_STATEMENT}" in prompt:
+            neutral = [
+                {**verdict.model_dump(), "nli": "neutral", "proposes_alternative": False}
+                for verdict in result.verdicts
+            ]
+            return schema.model_validate({"verdicts": neutral})
+        return result
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         vectors = await super().embed(texts)

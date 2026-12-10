@@ -363,6 +363,7 @@ Registro:
 - esecutore: agy (tentativi 1) — commit 56353b2
 - review: correttezza OK (MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia); conformità DA SISTEMARE (IMPORTANTE: sotto `NEW_DECISION_THRESHOLD` il replay salta la classificazione dei candidati, quindi una contraddizione con coseno basso non produce più la transizione; MINORE: `first_contact` porta `decision_id`, che la tabella dei fatti non elencava; corretto dal master nel design doc, stessa logica di D11).
 - agy: tentativo 2 avviato (rilievi della review)
+- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito DEVIAZIONE (nessun file toccato): con la classificazione sempre attiva, il giudice finto risponde `entail` a ogni candidato quando il testo contiene «Won't Do», e il test Won't Do di T10 fallirebbe. Motivo verificato dal master: fondato, vedi D13.
 
 ## T11 · Valutazione e taratura delle soglie   [todo]
 Tipo: fetta verticale
@@ -681,4 +682,12 @@ La realtà: un commit di merge o di squash che non cita la chiave della issue re
 Proposta: relazione `pr_commit` (da `bitbucket:pr:<id>` a `bitbucket:commit:<hash>`, `source: payload`) dal campo `merge_commit` della PR, usata dal raggruppamento.
 Impatto: file 17 e 29 del design, T10 (primo contatto).
 Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata; design doc aggiornato (commit 13674fb, file 17 e 29).
+
+
+
+### D13 · T10 · Giudice finto di T10 neutrale per la decisione Redis   [accettata]
+Il design dice: una decisione nuova si valuta solo se tutti i candidati sono `unrelated` e il coseno migliore è sotto soglia (file 31, condizione 1, e file 22 «Precedenza»): i candidati si classificano sempre.
+La realtà: in `backend/tests/integration/newdecisions/conftest.py` (congelato in bb49b9d) il giudice finto eredita da quello di T7 la regola «"Won't Do" nel testo → `entail` per ogni candidato». Classificando sempre i candidati, la issue Redis chiusa Won't Do risulta `entail` su PostgreSQL (coseno 0), la precedenza blocca la domanda `confirm_new_decision` e `test_T10_A2_issue_chiusa_won_t_do_non_crea_decisioni_nuove` fallisce. Segnalato da Antigravity, verificato dal master.
+Proposta: nel solo conftest di T10, quando la decisione estratta è «Use Redis as cache», il giudice finto risponde `neutral` per i candidati (un giudice vero non lega una cache Redis a PostgreSQL). Il conftest di T7 resta com'è.
+Impatto: solo T10. Decisione del master del 2026-12-10, su autorizzazione dell'utente: accettata; correzione del test nel commit successivo.
 
