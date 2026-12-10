@@ -614,33 +614,6 @@
         "title": "DecisionHistoryRequest",
         "type": "object"
       },
-      "DecisionHistoryResponse": {
-        "properties": {
-          "decision": {
-            "$ref": "#/components/schemas/HistoryDecision"
-          },
-          "facts": {
-            "items": {
-              "$ref": "#/components/schemas/HistoryFact"
-            },
-            "title": "Facts",
-            "type": "array"
-          },
-          "pending": {
-            "items": {
-              "$ref": "#/components/schemas/RealignPreviewItem"
-            },
-            "title": "Pending",
-            "type": "array"
-          }
-        },
-        "required": [
-          "decision",
-          "facts"
-        ],
-        "title": "DecisionHistoryResponse",
-        "type": "object"
-      },
       "DecisionState": {
         "enum": [
           "confirmed",
@@ -2068,6 +2041,56 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "helmuth__api__decisions__DecisionHistoryResponse": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/HistoryDecision"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/RealignPreviewItem"
+            },
+            "title": "Pending",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision",
+          "facts"
+        ],
+        "title": "DecisionHistoryResponse",
+        "type": "object"
+      },
+      "helmuth__api__rovo__DecisionHistoryResponse": {
+        "properties": {
+          "decision": {
+            "additionalProperties": true,
+            "title": "Decision",
+            "type": "object"
+          },
+          "items": {
+            "title": "Items"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "items",
+          "decision"
+        ],
+        "title": "DecisionHistoryResponse",
+        "type": "object"
       }
     }
   },
@@ -2477,7 +2500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DecisionHistoryResponse"
+                  "$ref": "#/components/schemas/helmuth__api__decisions__DecisionHistoryResponse"
                 }
               }
             },
@@ -3745,7 +3768,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RovoResponse"
+                  "$ref": "#/components/schemas/helmuth__api__rovo__DecisionHistoryResponse"
                 }
               }
             },

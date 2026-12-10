@@ -37,6 +37,10 @@ class RovoResponse(BaseModel):
     items: Any
 
 
+class DecisionHistoryResponse(RovoResponse):
+    decision: dict[str, Any]
+
+
 async def _active_board_id(conn: AsyncConnection, ctx: Context) -> tuple[UUID, datetime | None]:
     board = await find_board(conn, ctx.tenant_id)
     if board is None:
@@ -79,8 +83,10 @@ async def get_drift_summary(ctx: Context, body: DriftSummaryRequest) -> RovoResp
     return RovoResponse(summary=text, items=result)
 
 
-@router.post("/get_decision_history", response_model=RovoResponse)
-async def get_decision_history(ctx: Context, body: DecisionHistoryRequest) -> RovoResponse:
+@router.post("/get_decision_history", response_model=DecisionHistoryResponse)
+async def get_decision_history(
+    ctx: Context, body: DecisionHistoryRequest
+) -> DecisionHistoryResponse:
     async with connect(ctx.engine) as conn:
         await _active_board_id(conn, ctx)
         history = await drift.get_decision_history(conn, ctx.tenant_id, body.decision_id)
@@ -90,7 +96,9 @@ async def get_decision_history(ctx: Context, body: DecisionHistoryRequest) -> Ro
         f"- {fact['occurred_at'].date().isoformat()}: {fact['summary']}"
         for fact in history["facts"]
     )
-    return RovoResponse(summary="\n".join(lines), items=history)
+    return DecisionHistoryResponse(
+        summary="\n".join(lines), items=history["facts"], decision=history["decision"]
+    )
 
 
 @router.post("/check_against_spec", response_model=RovoResponse)
