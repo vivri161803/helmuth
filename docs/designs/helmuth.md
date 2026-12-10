@@ -165,7 +165,7 @@ Le sigle Q2, Q5, Q6, Q8 e Q9 citate sotto sono domande aperte del v0, chiuse da 
  │ App Forge (TypeScript)               │  Forge       │ FastAPI                                  │
  │  • Custom UI board (React)           │  Remote      │  auth: verifica FIT, tenant da           │
  │  • endpoint → remote (niente logica) │ ───────────▶ │        installationId                    │
- │  • rovo:agent + rovo:action          │  FIT +       │  api/: board, tile, decisioni,           │
+ │  • rovo:agent + action               │  FIT +       │  api/: board, tile, decisioni,           │
  │    (endpoint → remote)               │  token sist. │        transizioni, azioni, rovo         │
  └──────────────────────────────────────┘  + token     │  ingest/: client Jira, Confluence,       │
           ▲             ▲                  utente      │           Bitbucket (token), TWG         │
@@ -271,7 +271,7 @@ La consegna è il 22 dicembre 2026 alle 12:00 PST (21:00 in Italia), nella categ
 | Requisito base | App Forge integrata con almeno uno tra Jira, Confluence, JSM, Bitbucket, Teamwork Graph, Rovo |
 | Consegna | Link di installazione per i giudici, video demo pubblico sotto i 5 minuti, form Devpost |
 | Criteri (20% ciascuno) | Implementazione tecnica, design, impatto potenziale, innovazione, presentazione |
-| Bonus mirati | Rovo/agenti (`rovo:agent`, `rovo:action`, `rovo:skill`), server MCP, integrazione Teamwork Graph |
+| Bonus mirati | Rovo/agenti (`rovo:agent`, `action`, `rovo:skill`), server MCP, integrazione Teamwork Graph |
 | Bonus opzionale | Pubblicazione sul Marketplace |
 | Lingua della demo | Inglese |
 
@@ -524,7 +524,7 @@ Le capacità di Helmuth sono esposte come action Rovo riutilizzabili e in sola l
 
 **I pezzi**
 
-- **Action** (`rovo:action`): una funzione con nome e descrizione in testo semplice, che l'agente legge per decidere quando usarla. Con Forge Remote l'action punta a un endpoint del nostro backend, senza duplicare la logica.
+- **Action** (modulo Forge `action`, deviazione D15): una funzione con nome e descrizione in testo semplice, che l'agente legge per decidere quando usarla. Con Forge Remote l'action punta a un endpoint del nostro backend, senza duplicare la logica.
 - **Agente** (`rovo:agent`): «Helmuth», definito da un prompt e dall'elenco delle action.
 - **Server MCP**: stesse funzioni, per Claude, Cursor e altri agenti esterni, autenticato con un token per board (D7).
 
@@ -854,7 +854,7 @@ La colonna «Router» indica il file di `backend/helmuth/api/` che gestisce la r
     *   Modulo `preUninstall` (`key: helmuth-pre-uninstall`) legato all'endpoint `helmuth-uninstalled` (`route.path: /forge/uninstalled`, con `appSystemToken`), deviazione D2. Un evento dopo la disinstallazione non esiste in Forge (FRGE-1246), e lo schema del manifest non controlla i nomi degli eventi dei `trigger`. Al giorno 1 il backend ha ricevuto `POST /forge/uninstalled` con FIT valido, `app.installation.id` e corpo `{}`.
     *   Modulo `jira:issuePanel` «Helmuth» con risorsa Custom UI `static/issue-panel/dist` e `resolver: { endpoint: helmuth-api }` (D13).
     *   Modulo `confluence:spacePage` con `title: Helmuth`, `route: helmuth` e risorsa Custom UI `static/space-link`, perché l'installazione copra anche Confluence (D25).
-    *   Quattro moduli `rovo:action`, uno per action, tutti con `actionVerb: GET`, descrizione in testo semplice, `inputs` e un `endpoint` proprio (`helmuth-rovo-<action>`, `remote: helmuth-backend`, `route.path: /rovo/<action>`, con `appSystemToken`). Input: `get_drift_summary(since: data ISO)`, `get_decision_history(decision_id)`, `check_against_spec(text)`, `list_pending_transitions()`.
+    *   Quattro moduli `action` (il nome Forge del modulo delle action Rovo; `rovo:action` è rifiutato da `forge lint`, deviazione D15), uno per action, tutti con `actionVerb: GET`, descrizione in testo semplice, `inputs` e un `endpoint` proprio (`helmuth-rovo-<action>`, `remote: helmuth-backend`, `route.path: /rovo/<action>`, con `appSystemToken`). Input: `get_drift_summary(since: data ISO)`, `get_decision_history(decision_id)`, `check_against_spec(text)`, `list_pending_transitions()`.
     *   `rovo:agent` «Helmuth» con prompt in inglese che elenca le quattro action per chiave.
     *   Scope: `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:page:confluence`, `write:page:confluence`, `read:space:confluence`, `read:app-system-token`, `read:app-user-token`. Il token dell'utente serve al Teamwork Graph e alle scritture di riallineamento (D23). Per le proprietà delle pagine si aggiungono `read:content.property:confluence` e `write:content.property:confluence`, che bastano (verificato al giorno 1). Scope del Teamwork Graph: `read:graph:issue:jira` e `read:graph:page:confluence`, più quelli dei tipi attraversati in T20 (uno per tipo di oggetto letto); ogni scope nuovo è un aggiornamento maggiore e chiede di nuovo il consenso sul sito. Nessuno scope Bitbucket: Bitbucket si legge con il token del repository (D6).
 
@@ -1342,7 +1342,7 @@ Ogni fase finisce con un criterio di uscita verificabile; la fase successiva par
 5. **Replay e classificazione.** File 26, 26b, 29, 31, 33 (tutto il file: le funzioni in sola lettura servono anche al pannello della pedina), 35 (`transitions.py`, `tiles.py`, `decisions.py`; servizio `tiles.py`). *Uscita:* `test_replay.py`, `test_verdict_to_facts.py`, `test_transitions.py`, `test_tiles.py` e `test_worker.py` passano; un replay sul progetto demo scrive transizioni.
 6. **Valutazione.** File 42. Il 16 dicembre c'è la verifica di scope di D11. *Uscita:* `tune.py` e `run_eval.py --split test` producono soglie e metriche.
 7. **Board e riallineamento.** File 8–10, 13, 15 (board, pannello, anteprima), 34, 35 (`realign.py`). *Uscita:* test del frontend di board, pannello e anteprima e `test_realign.py` passano; CUJ 1, 3 e 4 funzionano sul sito di sviluppo (CUJ 2, «Aggiorna», arriva con il banner nella fase 9).
-8. **Rovo.** File 35 (`rovo.py`), moduli `rovo:action` e `rovo:agent` del file 3. *Uscita:* `test_rovo_mcp.py` (parte Rovo) passa e CUJ 6 funziona sul sito di sviluppo.
+8. **Rovo.** File 35 (`rovo.py`), moduli `action` e `rovo:agent` del file 3. *Uscita:* `test_rovo_mcp.py` (parte Rovo) passa e CUJ 6 funziona sul sito di sviluppo.
 9. **Timeline e animazioni.** File 14 (timeline e banner), 15 (timeline, banner). *Uscita:* CUJ 2 e CUJ 5 funzionano.
 10. **MCP, pannello della issue, privacy** (i primi tagli di D11 sono MCP e pannello). File 3 (modulo `jira:issuePanel`), 14 (token), 14b, 35 (`mcp_tokens.py`, `lifecycle.py`, servizio `mcp_tokens.py`), chiamata di `personal_data.report` nel replay, attività giornaliera di pulizia nel worker, 35b, 35c, 35d, 36. *Uscita:* CUJ 9, una chiamata MCP, `test_uninstall.py`, `test_personal_data.py` e `test_purge.py` passano.
 11. **Produzione.** File 1. Deploy del backend su Fly (`fly deploy`) e dell'app con `forge deploy -e production`; nella developer console si attiva la distribuzione dell'app e si copia il link di installazione, che va nel README e nel form Devpost. Servizio di uptime esterno (UptimeRobot, piano gratuito) con i due controlli (`/health`, `/health/budget`), installazione dal link su un sito pulito, poi blocco dei deploy (D26). *Uscita:* l'E2E manuale del Verification Plan passa, partendo dal link di installazione.
