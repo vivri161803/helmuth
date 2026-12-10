@@ -385,8 +385,18 @@ Fuori scope: cascata Jev e reranker (rinviati da D16).
 Registro:
 - base: cd2f49c
 - Test scritti in anticipo (in `.egm/helmuth/next-tests/T11/`).
+- test congelati: 6cba284 — backend/tests/unit/test_eval_metrics.py, backend/tests/unit/test_eval_tune.py, backend/tests/unit/test_eval_report.py. La misura reale con modelli veri, Postgres e `fake_ingest` non è coperta dai test automatici: va eseguita a mano (Verification Plan, Valutazione).
+- agy: tentativo 1 avviato
+- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo i quattro moduli nuovi in `eval/`, suite backend completa verde, `ruff` (anche su `eval/`), `mypy` puliti, test congelati intatti, nessun commento. Il `main()` di `run_eval.py` con modelli veri non è stato eseguito (costa): resta da lanciare a mano.
+- esecutore: agy (tentativi 1) — commit aea124d
+- review:
+  - correttezza «OK» ma con 2 IMPORTANTI: il tetto giornaliero del tenant (3 USD) ferma la taratura prima di `--max-usd`; `run_eval.py` senza limite di spesa;
+  - conformità DA SISTEMARE, 5 IMPORTANTI: tetto del tenant; candidati della taratura diversi dalla baseline estratta e transizioni contate più volte; drift contato solo dalla relazione del primo `transition_proposed`; precision con tutte le estrazioni senza corrispondenza nello split `test`; ciclo del replay copiato invece della pipeline vera;
+  - MINORI: helper copiati da `load_demo`; obiettivo della tile come accuratezza e non F1; chiave della cache; soglie predefinite usate in silenzio; `tile_change` senza controllo di `new_tile_id`.
+- agy: tentativo 2 avviato (rilievi della review)
+- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, esito FATTO. Verifica del master: suite completa 250 passati (8 nuovi in `test_eval_review.py`), `ruff` e `mypy` puliti anche su `eval/`, test congelati intatti, nessun commento. Commit 55e4b63 (`fix(T11): review`).
 
-## T12 · Riallineare: «Accetta» e «Apri ticket»   [todo]
+## T12 · Riallineare: «Accetta» e «Apri ticket»   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Riferimento di dominio, «Human in the loop» (persone collegate); Decisioni (D7, D12, D19, D23); Piano, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, file 13 (`RealignPreview`), 34 (tabella delle azioni, `open_ticket`, `accept`), DI36
 Dipende da: T8, T10
@@ -400,7 +410,9 @@ Accettazione:
 - T12-A4 — Dato un'azione eseguita su una transizione, quando l'utente rivede poi quella transizione, allora il pannello mostra l'avviso che l'azione è stata fatta su un verdetto poi corretto, con il link da sistemare a mano.
 - T12-A5 — Dato una transizione ancora provvisoria, quando l'utente apre il pannello, allora le azioni di riallineamento non sono disponibili.
 Fuori scope: «Aggiorna la spec» (T13).
-Registro: —
+Registro:
+- base: 55e4b63
+- Test scritti in anticipo (in `.egm/helmuth/next-tests/T12/`); prima prova: 15 rossi per funzionalità mancante (404 su `/api/realign/*`), 1 verde di guardia (nessun `realignment_stale` senza azione eseguita); 6 rossi nella pagina.
 
 ## T13 · Riallineare: «Aggiorna la spec»   [todo]
 Tipo: fetta verticale
