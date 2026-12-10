@@ -26,6 +26,8 @@ type PawnProps = {
   size?: number;
   selected?: boolean;
   proposedTileTitle?: string | null;
+  readOnly?: boolean;
+  changed?: boolean;
   onSelect?: (decision: Decision) => void;
 };
 
@@ -36,6 +38,8 @@ export function Pawn({
   size = 24,
   selected = false,
   proposedTileTitle = null,
+  readOnly = false,
+  changed = false,
   onSelect,
 }: PawnProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -89,6 +93,10 @@ export function Pawn({
   }, [pawnSet, tileColor, size, ruin, showBorder, showBlinkPixel, provisional]);
 
   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      event.preventDefault();
+      return;
+    }
     event.dataTransfer.setData('text/plain', decision.id);
     event.dataTransfer.effectAllowed = 'move';
   };
@@ -105,7 +113,7 @@ export function Pawn({
       data-testid="pawn"
       role="button"
       tabIndex={0}
-      draggable={true}
+      draggable={!readOnly}
       aria-label={decision.statement}
       title={decision.statement}
       data-decision-id={decision.id}
@@ -117,6 +125,7 @@ export function Pawn({
       data-accent={accent ? 'true' : 'false'}
       data-provisional={provisional ? 'true' : 'false'}
       data-ruin={ruin ? 'true' : 'false'}
+      data-changed={changed ? 'true' : 'false'}
       onDragStart={handleDragStart}
       onClick={() => onSelect?.(decision)}
       onKeyDown={handleKeyDown}
@@ -126,7 +135,7 @@ export function Pawn({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        cursor: 'grab',
+        cursor: readOnly ? 'pointer' : 'grab',
         padding: 1,
         borderRadius: 3,
         border: provisional
@@ -137,6 +146,9 @@ export function Pawn({
               ? `1px solid ${UI_COLORS.anthracite}`
               : '1px solid transparent',
         background: selected ? 'rgba(47, 47, 47, 0.08)' : 'transparent',
+        boxShadow: changed ? `0 0 0 2px ${UI_COLORS.terracotta}` : undefined,
+        transform: changed ? 'scale(1.12)' : undefined,
+        transition: 'transform 200ms ease, box-shadow 200ms ease',
         boxSizing: 'border-box',
       }}
     >

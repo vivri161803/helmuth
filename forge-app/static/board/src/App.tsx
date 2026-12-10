@@ -8,6 +8,8 @@ import { PendingBanner } from './pending/PendingBanner';
 import { BaselineReview } from './review/BaselineReview';
 import { JobProgress } from './jobs/JobProgress';
 import { SetupWizard } from './setup/SetupWizard';
+import { stateAt } from './state/projection';
+import { Timeline } from './timeline/Timeline';
 
 type PageState =
   | { kind: 'loading' }
@@ -36,17 +38,100 @@ type ActiveBoardViewProps = {
   onBoardUpdated: (board: BoardResponse) => void;
 };
 
+type TimelineCursor = {
+  board: BoardResponse;
+  step: number | null;
+  prevStep: number | null;
+};
+
+function sameDecisionState(a: Decision, b: Decision): boolean {
+  return (
+    a.state === b.state &&
+    (a.tile_id ?? null) === (b.tile_id ?? null) &&
+    (a.slot ?? null) === (b.slot ?? null) &&
+    (a.ruin_tile_id ?? null) === (b.ruin_tile_id ?? null) &&
+    (a.ruin_slot ?? null) === (b.ruin_slot ?? null) &&
+    (a.open_transition_id ?? null) === (b.open_transition_id ?? null) &&
+    (a.pending_state ?? null) === (b.pending_state ?? null) &&
+    (a.pending_tile_id ?? null) === (b.pending_tile_id ?? null) &&
+    a.needs_reassign === b.needs_reassign &&
+    a.statement === b.statement &&
+    (a.accepted_at ?? null) === (b.accepted_at ?? null) &&
+    (a.dismissed_at ?? null) === (b.dismissed_at ?? null)
+  );
+}
+
 function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: ActiveBoardViewProps) {
   const [selectedDecisionId, setSelectedDecisionId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [cursor, setCursor] = useState<TimelineCursor>(() => ({
+    board,
+    step: null,
+    prevStep: null,
+  }));
 
-  const tiles = board.tiles ?? [];
-  const decisions = useMemo(() => board.decisions ?? [], [board.decisions]);
+  const steps = useMemo(() => board.steps ?? [], [board.steps]);
+  const hasSteps = steps.length > 0;
+  const lastStepIndex = Math.max(0, steps.length - 1);
+  const activeCursor = cursor.board === board ? cursor : { board, step: null, prevStep: null };
+  const stepIndex =
+    !hasSteps || activeCursor.step === null || activeCursor.step >= lastStepIndex
+      ? lastStepIndex
+      : Math.max(0, activeCursor.step);
+  const prevStepIndex =
+    hasSteps &&
+    activeCursor.prevStep !== null &&
+    activeCursor.prevStep >= 0 &&
+    activeCursor.prevStep <= lastStepIndex
+      ? activeCursor.prevStep
+      : null;
+  const isReadOnly = hasSteps && stepIndex < lastStepIndex;
+
+  const displayedState = useMemo(() => stateAt(board, stepIndex), [board, stepIndex]);
+  const tiles = displayedState.tiles;
+  const decisions = displayedState.decisions;
+
+  const changedDecisionIds = useMemo(() => {
+    if (!hasSteps || prevStepIndex === null || prevStepIndex === stepIndex) {
+      return new Set<string>();
+    }
+    const previous = stateAt(board, prevStepIndex);
+    const previousById = new Map(previous.decisions.map((decision) => [decision.id, decision]));
+    const changed = new Set<string>();
+    for (const decision of decisions) {
+      const before = previousById.get(decision.id);
+      if (!before || !sameDecisionState(before, decision)) {
+        changed.add(decision.id);
+      }
+    }
+    return changed;
+  }, [board, decisions, hasSteps, prevStepIndex, stepIndex]);
+
   const selectedDecision = selectedDecisionId
     ? (decisions.find((decision) => decision.id === selectedDecisionId) ?? null)
     : null;
+
+  const handleStepChange = useCallback(
+    (nextStep: number) => {
+      setCursor((current) => {
+        const base = current.board === board ? current : { board, step: null, prevStep: null };
+        const currentIndex =
+          base.step === null || base.step >= lastStepIndex
+            ? lastStepIndex
+            : Math.max(0, base.step);
+        const clamped = Math.min(Math.max(nextStep, 0), lastStepIndex);
+        if (clamped === currentIndex) return base;
+        return {
+          board,
+          step: clamped === lastStepIndex ? null : clamped,
+          prevStep: currentIndex,
+        };
+      });
+    },
+    [board, lastStepIndex],
+  );
 
   const handleSelectDecision = useCallback((decision: Decision) => {
     setSelectedDecisionId(decision.id);
@@ -55,6 +140,7 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
 
   const handleMoveDecision = useCallback(
     async (decisionId: string, tileId: string | null) => {
+      if (isReadOnly) return;
       const current = decisions.find((decision) => decision.id === decisionId);
       if (current && (current.tile_id ?? null) === tileId) return;
       setMoving(true);
@@ -70,7 +156,7 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
         setMoving(false);
       }
     },
-    [decisions, projectKey, onBoardUpdated],
+    [decisions, isReadOnly, projectKey, onBoardUpdated],
   );
 
   const handleReviewed = useCallback(async () => {
@@ -91,20 +177,27 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
       }}
     >
       <h1 style={{ marginTop: 0, marginBottom: 12, fontSize: 20 }}>Helmuth</h1>
-      <PendingBanner board={board} onReload={onReload} />
+      <PendingBanner board={board} onReload={onReload} readOnly={isReadOnly} />
       {moveError ? (
         <p role="alert" style={{ color: UI_COLORS.terracotta, marginTop: 0 }}>
           {moveError}
         </p>
       ) : null}
       <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <HexBoard
-          tiles={tiles}
-          decisions={decisions}
-          selectedDecisionId={selectedDecisionId}
-          onSelectDecision={handleSelectDecision}
-          onMoveDecision={handleMoveDecision}
-        />
+        <div>
+          <HexBoard
+            tiles={tiles}
+            decisions={decisions}
+            selectedDecisionId={selectedDecisionId}
+            readOnly={isReadOnly}
+            changedDecisionIds={changedDecisionIds}
+            onSelectDecision={handleSelectDecision}
+            onMoveDecision={handleMoveDecision}
+          />
+          {hasSteps ? (
+            <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />
+          ) : null}
+        </div>
         {selectedDecision ? (
           <PawnPanel
             key={selectedDecision.id}
@@ -112,6 +205,7 @@ function ActiveBoardView({ projectKey, board, onBoardUpdated, onReload }: Active
             tiles={tiles}
             refreshVersion={historyVersion}
             moving={moving}
+            readOnly={isReadOnly}
             onMove={handleMoveDecision}
             onReviewed={handleReviewed}
             onClose={() => setSelectedDecisionId(null)}

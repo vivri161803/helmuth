@@ -14,6 +14,7 @@ const REFRESH_FAILURES: Record<string, string> = {
 type Props = {
   board: BoardResponse;
   onReload: () => void;
+  readOnly?: boolean;
 };
 
 function formatDate(value: string): string {
@@ -36,7 +37,7 @@ function failure(job: JobSummary | null | undefined): string | null {
   return REFRESH_FAILURES[job.error ?? ''] ?? `The last refresh failed (${job.error ?? 'unknown error'}).`;
 }
 
-export function PendingBanner({ board, onReload }: Props) {
+export function PendingBanner({ board, onReload, readOnly = false }: Props) {
   const [started, setStarted] = useState<JobSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const running = started ?? (isActive(board.job) ? (board.job ?? null) : null);
@@ -45,6 +46,7 @@ export function PendingBanner({ board, onReload }: Props) {
   const stopped = running ? null : failure(board.job);
 
   async function refresh() {
+    if (readOnly) return;
     setError(null);
     try {
       const { job_id } = await startRefresh();
@@ -61,7 +63,7 @@ export function PendingBanner({ board, onReload }: Props) {
 
   return (
     <section className="pending-banner" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-      <button type="button" onClick={refresh} disabled={!!running}>
+      <button type="button" onClick={refresh} disabled={!!running || readOnly}>
         Refresh
       </button>
       <span style={{ fontFamily: 'ui-monospace, monospace' }}>

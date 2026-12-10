@@ -34,6 +34,8 @@ type HexBoardProps = {
   tiles: TileModel[];
   decisions?: Decision[];
   selectedDecisionId?: string | null;
+  readOnly?: boolean;
+  changedDecisionIds?: ReadonlySet<string>;
   onSelectDecision?: (decision: Decision) => void;
   onMoveDecision?: (decisionId: string, tileId: string | null) => void;
 };
@@ -42,6 +44,8 @@ export function HexBoard({
   tiles,
   decisions,
   selectedDecisionId,
+  readOnly = false,
+  changedDecisionIds,
   onSelectDecision,
   onMoveDecision,
 }: HexBoardProps) {
@@ -99,8 +103,10 @@ export function HexBoard({
             width={HEX_WIDTH}
             height={HEX_HEIGHT}
             selectedDecisionId={selectedDecisionId}
+            readOnly={readOnly}
+            changedDecisionIds={changedDecisionIds}
             onSelectDecision={onSelectDecision}
-            onDropDecision={onMoveDecision}
+            onDropDecision={readOnly ? undefined : onMoveDecision}
           />
         ))}
       </div>
@@ -109,8 +115,10 @@ export function HexBoard({
           decisions={benchDecisions}
           tilesById={tilesById}
           selectedDecisionId={selectedDecisionId}
+          readOnly={readOnly}
+          changedDecisionIds={changedDecisionIds}
           onSelectDecision={onSelectDecision}
-          onDropDecision={onMoveDecision}
+          onDropDecision={readOnly ? undefined : onMoveDecision}
         />
       ) : null}
     </div>

@@ -24,6 +24,8 @@ type TileProps = {
   width: number;
   height: number;
   selectedDecisionId?: string | null;
+  readOnly?: boolean;
+  changedDecisionIds?: ReadonlySet<string>;
   onSelectDecision?: (decision: Decision) => void;
   onDropDecision?: (decisionId: string, tileId: string) => void;
 };
@@ -37,6 +39,8 @@ export function Tile({
   width,
   height,
   selectedDecisionId,
+  readOnly = false,
+  changedDecisionIds,
   onSelectDecision,
   onDropDecision,
 }: TileProps) {
@@ -83,11 +87,13 @@ export function Tile({
   }, [tile.biome, tile.color, decisions.length, driftCount]);
 
   const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     setDragOver(true);
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
   };
@@ -97,6 +103,7 @@ export function Tile({
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     setDragOver(false);
     const decisionId = event.dataTransfer.getData('text/plain');
@@ -202,6 +209,8 @@ export function Tile({
                   tileColor={tile.color}
                   size={pawnSize}
                   selected={pawnDecision.id === selectedDecisionId}
+                  readOnly={readOnly}
+                  changed={changedDecisionIds?.has(pawnDecision.id) ?? false}
                   onSelect={onSelectDecision}
                 />
               ) : ruinDecision ? (

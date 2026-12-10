@@ -7,6 +7,8 @@ type BenchProps = {
   decisions: Decision[];
   tilesById: ReadonlyMap<string, Tile>;
   selectedDecisionId?: string | null;
+  readOnly?: boolean;
+  changedDecisionIds?: ReadonlySet<string>;
   onSelectDecision?: (decision: Decision) => void;
   onDropDecision?: (decisionId: string, tileId: null) => void;
 };
@@ -15,17 +17,21 @@ export function Bench({
   decisions,
   tilesById,
   selectedDecisionId,
+  readOnly = false,
+  changedDecisionIds,
   onSelectDecision,
   onDropDecision,
 }: BenchProps) {
   const [dragOver, setDragOver] = useState(false);
 
   const handleDragEnter = (event: DragEvent<HTMLElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     setDragOver(true);
   };
 
   const handleDragOver = (event: DragEvent<HTMLElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
   };
@@ -35,6 +41,7 @@ export function Bench({
   };
 
   const handleDrop = (event: DragEvent<HTMLElement>) => {
+    if (readOnly) return;
     event.preventDefault();
     setDragOver(false);
     const decisionId = event.dataTransfer.getData('text/plain');
@@ -85,6 +92,8 @@ export function Bench({
                 size={24}
                 selected={decision.id === selectedDecisionId}
                 proposedTileTitle={proposedTile?.title ?? null}
+                readOnly={readOnly}
+                changed={changedDecisionIds?.has(decision.id) ?? false}
                 onSelect={onSelectDecision}
               />
             );

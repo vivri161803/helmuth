@@ -17,6 +17,7 @@ type PawnPanelProps = {
   tiles: Tile[];
   refreshVersion: number;
   moving?: boolean;
+  readOnly?: boolean;
   onMove: (decisionId: string, tileId: string | null) => Promise<void> | void;
   onReviewed?: () => Promise<void> | void;
   onClose: () => void;
@@ -68,6 +69,7 @@ export function PawnPanel({
   tiles,
   refreshVersion,
   moving = false,
+  readOnly = false,
   onMove,
   onReviewed,
   onClose,
@@ -145,6 +147,7 @@ export function PawnPanel({
     Boolean(decision.spec_statement) && decision.spec_statement !== decision.statement;
 
   const handleTileChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (readOnly) return;
     const nextTileId = event.target.value === '' ? null : event.target.value;
     void onMove(decision.id, nextTileId);
   };
@@ -174,7 +177,7 @@ export function PawnPanel({
   };
 
   const handleConfirm = async () => {
-    if (!activeTransition) return;
+    if (!activeTransition || readOnly) return;
     setSubmitting(true);
     setReviewError(null);
     try {
@@ -192,7 +195,7 @@ export function PawnPanel({
   };
 
   const openCorrection = () => {
-    if (!activeTransition) return;
+    if (!activeTransition || readOnly) return;
     setCorrectedState(activeTransition.to_state);
     setCorrectedStatement(activeTransition.new_statement ?? decision.statement);
     setCorrectedTileId(activeTransition.new_tile_id ?? decision.tile_id ?? '');
@@ -201,7 +204,7 @@ export function PawnPanel({
   };
 
   const handleSaveCorrection = async () => {
-    if (!activeTransition) return;
+    if (!activeTransition || readOnly) return;
     setSubmitting(true);
     setReviewError(null);
     try {
@@ -369,7 +372,7 @@ export function PawnPanel({
               {reviewError}
             </p>
           ) : null}
-          {correcting ? (
+          {correcting && !readOnly ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <label htmlFor="pawn-correct-state" style={{ fontSize: 12, fontWeight: 600 }}>
@@ -473,13 +476,13 @@ export function PawnPanel({
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || readOnly}
                 onClick={() => void handleConfirm()}
                 style={{
                   background: UI_COLORS.anthracite,
                   color: '#fff',
                   border: `1px solid ${UI_COLORS.anthracite}`,
-                  cursor: 'pointer',
+                  cursor: submitting || readOnly ? 'default' : 'pointer',
                   padding: '4px 10px',
                   fontSize: 12,
                 }}
@@ -488,12 +491,12 @@ export function PawnPanel({
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || readOnly}
                 onClick={openCorrection}
                 style={{
                   background: 'transparent',
                   border: `1px solid ${UI_COLORS.anthracite}`,
-                  cursor: 'pointer',
+                  cursor: submitting || readOnly ? 'default' : 'pointer',
                   padding: '4px 10px',
                   fontSize: 12,
                 }}
@@ -512,7 +515,7 @@ export function PawnPanel({
         <select
           id="pawn-move-select"
           value={decision.tile_id ?? ''}
-          disabled={moving}
+          disabled={moving || readOnly}
           onChange={handleTileChange}
           style={{
             padding: '6px 8px',
