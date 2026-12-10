@@ -183,3 +183,112 @@ async def read_file(workspace: str, slug: str, commit: str, path: str, token: st
     if response.status_code != 200:
         raise BitbucketUnavailable(str(response.status_code))
     return response.content[:MAX_SPEC_FILE_BYTES].decode("utf-8", errors="replace")
+
+
+PR_STATES = ("OPEN", "MERGED", "DECLINED", "SUPERSEDED")
+PAGE_LENGTH = 50
+
+
+async def _pages(
+    client: httpx.AsyncClient, url: str, token: str, params: Any = None
+) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    next_url: str | None = url
+    first = True
+    while next_url:
+        response = await _get_with_params(client, next_url, token, params if first else None)
+        first = False
+        if response.status_code == 404:
+            return items
+        if response.status_code != 200:
+            raise BitbucketUnavailable(str(response.status_code))
+        body = response.json() or {}
+        items.extend(body.get("values") or [])
+        next_url = body.get("next")
+    return items
+
+
+async def _get_with_params(
+    client: httpx.AsyncClient, url: str, token: str, params: Any
+) -> httpx.Response:
+    last_error: Exception | None = None
+    for _ in range(DOWNLOAD_ATTEMPTS):
+        try:
+            response = await client.get(url, headers=_headers(token), params=params)
+        except httpx.TransportError as error:
+            last_error = error
+            continue
+        if response.status_code in (401, 403):
+            raise RepositoryAccessDenied(url)
+        if response.status_code >= 500 or response.status_code == 429:
+            last_error = BitbucketUnavailable(str(response.status_code))
+            continue
+        return response
+    raise BitbucketUnavailable(str(last_error))
+
+
+class RepositoryActivity:
+    def __init__(self, workspace: str, slug: str, token: str) -> None:
+        self.base = f"{API_BASE}/repositories/{workspace}/{slug}"
+        self.token = token
+
+    async def pull_requests(self, since_iso: str) -> list[dict[str, Any]]:
+        params = [("state", state) for state in PR_STATES] + [
+            ("q", f'updated_on > "{since_iso}"'),
+            ("sort", "updated_on"),
+            ("pagelen", str(PAGE_LENGTH)),
+        ]
+        async with _client() as client:
+            return await _pages(client, f"{self.base}/pullrequests", self.token, params)
+
+    async def pull_request_comments(self, pr_id: str) -> list[dict[str, Any]]:
+        async with _client() as client:
+            return await _pages(
+                client,
+                f"{self.base}/pullrequests/{pr_id}/comments",
+                self.token,
+                {"pagelen": PAGE_LENGTH},
+            )
+
+    async def commits_since(self, since: datetime) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        async with _client() as client:
+            next_url: str | None = f"{self.base}/commits"
+            params: Any = {"pagelen": PAGE_LENGTH}
+            while next_url:
+                response = await _get_with_params(client, next_url, self.token, params)
+                params = None
+                if response.status_code != 200:
+                    return found
+                body = response.json() or {}
+                for commit in body.get("values") or []:
+                    date = commit.get("date")
+                    moment = datetime.fromisoformat(date.replace("Z", "+00:00")) if date else None
+                    if moment is not None and moment < since:
+                        return found
+                    found.append(commit)
+                next_url = body.get("next")
+        return found
+
+    async def changed_paths(self, commit_hash: str) -> list[str]:
+        async with _client() as client:
+            values = await _pages(
+                client, f"{self.base}/diffstat/{commit_hash}", self.token, {"pagelen": PAGE_LENGTH}
+            )
+        paths: list[str] = []
+        for value in values:
+            for side in ("new", "old"):
+                path = (value.get(side) or {}).get("path")
+                if path and path not in paths:
+                    paths.append(path)
+                    break
+        return paths
+
+    async def file_diff(self, commit_hash: str, path: str) -> str:
+        async with _client() as client:
+            response = await _get_with_params(
+                client, f"{self.base}/diff/{commit_hash}", self.token, {"path": path}
+            )
+        if response.status_code != 200:
+            return ""
+        return response.text

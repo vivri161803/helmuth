@@ -78,3 +78,72 @@ def normalize_jira(
         resolution=issue.get("resolution"),
         labels=list(issue.get("labels") or []),
     )
+
+
+def normalize_confluence(
+    raw_id: UUID, occurred_at: datetime, payload: dict[str, Any]
+) -> NormalizedEvent:
+    page_id = str(payload.get("page_id") or "")
+    added = payload.get("added") or []
+    body = (
+        f"Page '{payload.get('title') or page_id}' version {payload.get('version')} published, "
+        "new or changed paragraphs:\n" + "\n".join(str(block) for block in added)
+    )
+    return NormalizedEvent(
+        raw_id=raw_id,
+        source="confluence",
+        kind="page_version",
+        object_ref=f"confluence:page:{page_id}",
+        occurred_at=occurred_at,
+        text=truncate(body),
+        url=payload.get("url"),
+        author=payload.get("author"),
+    )
+
+
+def bitbucket_ref(kind: str, payload: dict[str, Any]) -> str:
+    if kind == "pull_request":
+        return f"bitbucket:pr:{payload.get('id')}"
+    if kind == "pr_comment":
+        return f"bitbucket:pr:{payload.get('pr')}"
+    if kind == "commit":
+        return f"bitbucket:commit:{payload.get('hash')}"
+    return f"bitbucket:commit:{payload.get('commit')}"
+
+
+def normalize_bitbucket(
+    raw_id: UUID, kind: str, occurred_at: datetime, payload: dict[str, Any]
+) -> NormalizedEvent:
+    if kind == "pull_request":
+        body = (
+            f"Pull request #{payload.get('id')} ({payload.get('state')}): {payload.get('title')}\n"
+            f"{payload.get('description') or ''}"
+        )
+    elif kind == "pr_comment":
+        body = f"Comment on pull request #{payload.get('pr')}: {payload.get('body') or ''}"
+    elif kind == "commit":
+        short = str(payload.get("hash") or "")[:10]
+        body = f"Commit {short}: {payload.get('message') or ''}"
+    else:
+        body = f"Dependency or configuration change. {payload.get('summary') or ''}"
+    return NormalizedEvent(
+        raw_id=raw_id,
+        source="bitbucket",
+        kind=kind,
+        object_ref=bitbucket_ref(kind, payload),
+        occurred_at=occurred_at,
+        text=truncate(body),
+        url=payload.get("url"),
+        author=payload.get("author"),
+        status=payload.get("state") if kind == "pull_request" else None,
+    )
+
+
+def normalize(
+    raw_id: UUID, source: str, kind: str, occurred_at: datetime, payload: dict[str, Any]
+) -> NormalizedEvent:
+    if source == "confluence":
+        return normalize_confluence(raw_id, occurred_at, payload)
+    if source == "bitbucket":
+        return normalize_bitbucket(raw_id, kind, occurred_at, payload)
+    return normalize_jira(raw_id, kind, occurred_at, payload)

@@ -101,3 +101,34 @@ class ConfluenceClient:
             if item.get("key") == key:
                 return item.get("value")
         return None
+
+
+async def page_versions(cloud_id: str, page_id: str, token: str) -> list[dict[str, Any]]:
+    base = confluence_base_url(cloud_id)
+    found: list[dict[str, Any]] = []
+    url: str | None = f"{base}/wiki/api/v2/pages/{page_id}/versions"
+    params: dict[str, Any] | None = {"limit": 50, "sort": "modified-date"}
+    while url:
+        body = await request_json("GET", url, token, params=params) or {}
+        params = None
+        found.extend(body.get("results") or [])
+        next_link = (body.get("_links") or {}).get("next")
+        url = f"{base}{next_link}" if next_link else None
+    return sorted(found, key=lambda item: int(item.get("number") or 0))
+
+
+async def page_at_version(cloud_id: str, page_id: str, version: int, token: str) -> ConfluencePage:
+    url = f"{confluence_base_url(cloud_id)}/wiki/api/v2/pages/{page_id}"
+    body = await request_json(
+        "GET", url, token, params={"version": version, "body-format": "storage"}
+    )
+    body = body or {}
+    meta = body.get("version") or {}
+    storage = (body.get("body") or {}).get("storage") or {}
+    return ConfluencePage(
+        id=str(body.get("id") or page_id),
+        title=body.get("title") or "",
+        version=int(meta.get("number") or version),
+        version_date=_parse_date(meta.get("createdAt")),
+        storage_html=storage.get("value") or "",
+    )

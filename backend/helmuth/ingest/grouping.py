@@ -67,7 +67,10 @@ def group(
     window_days: int,
 ) -> list[Change]:
     ordered = sorted(events, key=event_order)
-    roots = _components({event.object_ref for event in ordered}, edges)
+    edge_list = [edge for edge in edges if edge[2] in OBJECT_RELATIONS]
+    refs = {event.object_ref for event in ordered}
+    refs |= {ref for from_ref, to_ref, _ in edge_list for ref in (from_ref, to_ref)}
+    roots = _components(refs, edge_list)
     window = timedelta(days=window_days)
     open_changes: dict[str, Change] = {}
     changes: list[Change] = []

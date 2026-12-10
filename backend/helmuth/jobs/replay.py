@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from helmuth import eventstore
 from helmuth.config import get_settings
+from helmuth.crypto import decrypt_token
 from helmuth.db.engine import connect
 from helmuth.db.tables import (
     account_refs,
@@ -18,6 +19,7 @@ from helmuth.db.tables import (
     ingest_cursors,
     link_map,
     raw_events,
+    spec_documents,
     tenants,
     tiles,
 )
@@ -32,6 +34,7 @@ from helmuth.domain.models import (
     TransitionProposed,
     TransitionReviewed,
 )
+from helmuth.ingest import bitbucket, confluence, diff_summary, payload_links, storage
 from helmuth.ingest.adf import adf_to_text
 from helmuth.ingest.atlassian import (
     AtlassianError,
@@ -41,13 +44,18 @@ from helmuth.ingest.atlassian import (
 from helmuth.ingest.grouping import Change, group
 from helmuth.ingest.jira import JiraReader
 from helmuth.ingest.markers import MARKER_KEY, is_generated
-from helmuth.ingest.normalize import NormalizedEvent, normalize_jira, status_line, truncate
+from helmuth.ingest.normalize import NormalizedEvent, normalize, status_line, truncate
 from helmuth.jobs import queue
 from helmuth.jobs.registry import JobFailed, JobRun, job_handler
 from helmuth.models import budget, embeddings
 from helmuth.pipeline import classify, commitment, extraction, retrieval, tile_assign
 
 JIRA = "jira"
+BITBUCKET = "bitbucket"
+CONFLUENCE = "confluence"
+VERSION_DATES_PROPERTY = "helmuth.demo_version_dates"
+JIRA_PROGRESS = 15
+BITBUCKET_PROGRESS = 25
 DEMO_PROPERTIES = ["helmuth.demo_date", "helmuth.demo_comment_dates", "helmuth.demo_status_dates"]
 TRACKED_FIELDS = {"status", "resolution", "labels", "summary", "description"}
 CURSOR_OVERLAP = timedelta(days=1)
@@ -218,13 +226,15 @@ class JiraDownload:
         )
 
 
-async def _cursor(conn: AsyncConnection, run: JobRun, board: dict[str, Any]) -> datetime:
+async def _cursor(
+    conn: AsyncConnection, run: JobRun, board: dict[str, Any], source: str = JIRA
+) -> datetime:
     stored = (
         await conn.execute(
             select(ingest_cursors.c.last_source_updated_at).where(
                 ingest_cursors.c.board_id == board["id"],
                 ingest_cursors.c.tenant_id == run.tenant_id,
-                ingest_cursors.c.source == JIRA,
+                ingest_cursors.c.source == source,
             )
         )
     ).scalar_one_or_none()
@@ -235,6 +245,364 @@ async def _cursor(conn: AsyncConnection, run: JobRun, board: dict[str, Any]) -> 
         return created - CURSOR_OVERLAP
     time_zero: datetime | None = board["time_zero"]
     return time_zero or created
+
+
+@dataclass
+class Downloaded:
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    edges: list[tuple[str, str, str, datetime]] = field(default_factory=list)
+    accounts: set[str] = field(default_factory=set)
+    cursors: dict[str, datetime] = field(default_factory=dict)
+
+
+def _raw_row(
+    run: JobRun,
+    board: dict[str, Any],
+    source: str,
+    kind: str,
+    external_id: str,
+    version: str,
+    at: datetime,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "tenant_id": run.tenant_id,
+        "board_id": board["id"],
+        "source": source,
+        "kind": kind,
+        "external_id": external_id,
+        "version": version,
+        "occurred_at": at,
+        "payload": payload,
+    }
+
+
+async def _download_jira(
+    run: JobRun, board: dict[str, Any], reader: JiraReader, site_url: str | None, out: Downloaded
+) -> None:
+    async with connect(run.engine) as conn:
+        cursor = await _cursor(conn, run, board, JIRA)
+    download = JiraDownload(run, board, reader, site_url)
+    since = (cursor - CURSOR_OVERLAP).astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+    issues = await reader.search_updated(
+        board["jira_project_key"], since, [*DEMO_PROPERTIES, MARKER_KEY]
+    )
+    latest = cursor
+    for index, issue in enumerate(issues, start=1):
+        found = await download.issue_rows(issue)
+        out.rows.extend(found.rows)
+        out.accounts |= found.accounts
+        if found.updated and found.updated > latest:
+            latest = found.updated
+        for page_id in await reader.remote_page_ids(str(issue["key"])):
+            out.edges.append(
+                (
+                    f"jira:issue:{issue['key']}",
+                    f"confluence:page:{page_id}",
+                    "issue_page",
+                    found.updated or datetime.now(UTC),
+                )
+            )
+        await run.report(progress=JIRA_PROGRESS * index // max(len(issues), 1))
+    out.cursors[JIRA] = latest
+
+
+def _bitbucket_time(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+async def _download_bitbucket(
+    run: JobRun, board: dict[str, Any], token: str, out: Downloaded
+) -> None:
+    workspace, slug = board["repo_workspace"], board["repo_slug"]
+    project_key = board["jira_project_key"]
+    activity = bitbucket.RepositoryActivity(workspace, slug, token)
+    async with connect(run.engine) as conn:
+        cursor = await _cursor(conn, run, board, BITBUCKET)
+    since = cursor - CURSOR_OVERLAP
+    latest = cursor
+    for pr in await activity.pull_requests(since.isoformat()):
+        pr_id = str(pr["id"])
+        title = pr.get("title") or ""
+        description, demo_date = payload_links.split_demo_date(pr.get("description"))
+        updated = _bitbucket_time(pr.get("updated_on"))
+        created = _bitbucket_time(pr.get("created_on")) or updated or datetime.now(UTC)
+        if updated and updated > latest:
+            latest = updated
+        branch = ((pr.get("source") or {}).get("branch") or {}).get("name") or ""
+        author = pr.get("author") or {}
+        if author.get("account_id"):
+            out.accounts.add(str(author["account_id"]))
+        out.rows.append(
+            _raw_row(
+                run,
+                board,
+                BITBUCKET,
+                "pull_request",
+                pr_id,
+                str(pr.get("updated_on") or created.isoformat()),
+                _bitbucket_time(demo_date) or created,
+                {
+                    "id": pr_id,
+                    "title": title,
+                    "description": description,
+                    "state": pr.get("state"),
+                    "branch": branch,
+                    "merge_commit": (pr.get("merge_commit") or {}).get("hash"),
+                    "url": ((pr.get("links") or {}).get("html") or {}).get("href"),
+                    "author": author.get("display_name"),
+                },
+            )
+        )
+        for key in payload_links.issue_keys(project_key, [title, branch]):
+            out.edges.append((f"jira:issue:{key}", f"bitbucket:pr:{pr_id}", "issue_pr", created))
+        for comment in await activity.pull_request_comments(pr_id):
+            text, comment_date = payload_links.split_demo_date(
+                (comment.get("content") or {}).get("raw")
+            )
+            comment_at = _bitbucket_time(comment.get("created_on")) or created
+            user = comment.get("user") or {}
+            if user.get("account_id"):
+                out.accounts.add(str(user["account_id"]))
+            out.rows.append(
+                _raw_row(
+                    run,
+                    board,
+                    BITBUCKET,
+                    "pr_comment",
+                    f"{pr_id}:{comment.get('id')}",
+                    str(comment.get("updated_on") or comment.get("created_on")),
+                    _bitbucket_time(comment_date) or comment_at,
+                    {
+                        "pr": pr_id,
+                        "id": str(comment.get("id")),
+                        "body": text,
+                        "author": user.get("display_name"),
+                    },
+                )
+            )
+    for commit in await activity.commits_since(since):
+        sha = str(commit["hash"])
+        message, demo_date = payload_links.split_demo_date(commit.get("message"))
+        at = _bitbucket_time(commit.get("date")) or datetime.now(UTC)
+        if at > latest:
+            latest = at
+        occurred = _bitbucket_time(demo_date) or at
+        user = ((commit.get("author") or {}).get("user")) or {}
+        if user.get("account_id"):
+            out.accounts.add(str(user["account_id"]))
+        out.rows.append(
+            _raw_row(
+                run,
+                board,
+                BITBUCKET,
+                "commit",
+                sha,
+                sha,
+                occurred,
+                {"hash": sha, "message": message, "author": user.get("display_name")},
+            )
+        )
+        for key in payload_links.issue_keys(project_key, [message]):
+            out.edges.append(
+                (f"jira:issue:{key}", f"bitbucket:commit:{sha}", "issue_commit", occurred)
+            )
+        for path in await activity.changed_paths(sha):
+            if not diff_summary.is_tracked_file(path):
+                continue
+            diff = await activity.file_diff(sha, path)
+            out.rows.append(
+                _raw_row(
+                    run,
+                    board,
+                    BITBUCKET,
+                    "dependency_diff",
+                    f"{sha}:{path}",
+                    sha,
+                    occurred,
+                    {
+                        "commit": sha,
+                        "path": path,
+                        "diff": diff,
+                        "summary": diff_summary.summarize(path, diff),
+                    },
+                )
+            )
+    out.cursors[BITBUCKET] = latest
+
+
+async def _confluence_perimeter(
+    run: JobRun, board: dict[str, Any], extra_edges: list[tuple[str, str, str, datetime]]
+) -> list[str]:
+    async with connect(run.engine) as conn:
+        linked = {
+            row.to_ref
+            for row in await conn.execute(
+                select(link_map.c.to_ref).where(
+                    link_map.c.tenant_id == run.tenant_id,
+                    link_map.c.board_id == board["id"],
+                    link_map.c.relation == "issue_page",
+                )
+            )
+        }
+        sources = [
+            row.sources
+            for row in await conn.execute(
+                select(tiles.c.sources).where(
+                    tiles.c.tenant_id == run.tenant_id,
+                    tiles.c.board_id == board["id"],
+                    tiles.c.deleted_at.is_(None),
+                )
+            )
+        ]
+        excluded = {
+            str(row.ref)
+            for row in await conn.execute(
+                select(spec_documents.c.ref).where(
+                    spec_documents.c.tenant_id == run.tenant_id,
+                    spec_documents.c.board_id == board["id"],
+                    spec_documents.c.kind == "confluence",
+                )
+            )
+        }
+    linked |= {to_ref for _, to_ref, relation, _ in extra_edges if relation == "issue_page"}
+    pages = [ref.rsplit(":", 1)[-1] for ref in linked if ref.startswith("confluence:page:")]
+    for tile_sources in sources:
+        pages.extend(str(page) for page in (tile_sources or {}).get("confluence_pages") or [])
+    ordered = list(dict.fromkeys(page for page in pages if page and page not in excluded))
+    return ordered
+
+
+async def _known_versions(run: JobRun, board: dict[str, Any], page_id: str) -> dict[int, list[str]]:
+    async with connect(run.engine) as conn:
+        rows = await conn.execute(
+            select(raw_events.c.version, raw_events.c.payload).where(
+                raw_events.c.tenant_id == run.tenant_id,
+                raw_events.c.board_id == board["id"],
+                raw_events.c.source == CONFLUENCE,
+                raw_events.c.kind == "page_version",
+                raw_events.c.external_id == page_id,
+            )
+        )
+        return {int(row.version): list((row.payload or {}).get("blocks") or []) for row in rows}
+
+
+async def _download_confluence(
+    run: JobRun,
+    board: dict[str, Any],
+    cloud_id: str,
+    token: str,
+    site_url: str | None,
+    out: Downloaded,
+) -> None:
+    client = confluence.ConfluenceClient(cloud_id, token)
+    for page_id in await _confluence_perimeter(run, board, out.edges):
+        known = await _known_versions(run, board, page_id)
+        versions = await confluence.page_versions(cloud_id, page_id, token)
+        missing = [int(v["number"]) for v in versions if int(v.get("number") or 0) not in known]
+        if not missing:
+            continue
+        simulated = await client.get_property(page_id, VERSION_DATES_PROPERTY) or []
+        blocks_by_version = dict(known)
+        for number in sorted(missing):
+            page = await confluence.page_at_version(cloud_id, page_id, number, token)
+            blocks = storage.storage_blocks(page.storage_html)
+            blocks_by_version[number] = blocks
+            previous = blocks_by_version.get(number - 1)
+            if previous is None and number > 1:
+                earlier = await confluence.page_at_version(cloud_id, page_id, number - 1, token)
+                previous = storage.storage_blocks(earlier.storage_html)
+                blocks_by_version[number - 1] = previous
+            added = storage.added_blocks(previous or [], blocks)
+            simulated_at = (
+                _parse_jira_time(str(simulated[number - 1]))
+                if isinstance(simulated, list) and len(simulated) >= number
+                else None
+            )
+            occurred = simulated_at or page.version_date or datetime.now(UTC)
+            out.rows.append(
+                _raw_row(
+                    run,
+                    board,
+                    CONFLUENCE,
+                    "page_version",
+                    page_id,
+                    str(number),
+                    occurred,
+                    {
+                        "page_id": page_id,
+                        "title": page.title,
+                        "version": number,
+                        "blocks": blocks,
+                        "added": added,
+                        "url": f"{site_url}/wiki/pages/viewpage.action?pageId={page_id}"
+                        if site_url
+                        else None,
+                    },
+                )
+            )
+
+
+async def _save_downloaded(run: JobRun, board: dict[str, Any], out: Downloaded) -> None:
+    now = datetime.now(UTC)
+    async with connect(run.engine) as conn:
+        if out.rows:
+            await conn.execute(insert(raw_events).on_conflict_do_nothing(), out.rows)
+        for from_ref, to_ref, relation, observed in out.edges:
+            edge = insert(link_map).values(
+                tenant_id=run.tenant_id,
+                board_id=board["id"],
+                from_ref=from_ref,
+                to_ref=to_ref,
+                relation=relation,
+                source="payload",
+                observed_at=observed,
+            )
+            await conn.execute(
+                edge.on_conflict_do_update(
+                    index_elements=[
+                        link_map.c.board_id,
+                        link_map.c.from_ref,
+                        link_map.c.to_ref,
+                        link_map.c.relation,
+                    ],
+                    set_={
+                        "observed_at": func.greatest(
+                            link_map.c.observed_at, edge.excluded.observed_at
+                        )
+                    },
+                )
+            )
+        for account in sorted(out.accounts):
+            statement = insert(account_refs).values(
+                tenant_id=run.tenant_id, account_id=account, last_seen_at=now
+            )
+            await conn.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[account_refs.c.tenant_id, account_refs.c.account_id],
+                    set_={"last_seen_at": statement.excluded.last_seen_at},
+                )
+            )
+
+
+async def _save_cursors(run: JobRun, board: dict[str, Any], cursors: dict[str, datetime]) -> None:
+    async with connect(run.engine) as conn:
+        for source, moment in cursors.items():
+            cursor_row = insert(ingest_cursors).values(
+                tenant_id=run.tenant_id,
+                board_id=board["id"],
+                source=source,
+                last_source_updated_at=moment,
+            )
+            await conn.execute(
+                cursor_row.on_conflict_do_update(
+                    index_elements=[ingest_cursors.c.board_id, ingest_cursors.c.source],
+                    set_={"last_source_updated_at": cursor_row.excluded.last_source_updated_at},
+                )
+            )
 
 
 async def _download(run: JobRun, board: dict[str, Any]) -> None:
@@ -250,54 +618,30 @@ async def _download(run: JobRun, board: dict[str, Any]) -> None:
                 )
             )
         ).one()
-        cursor = await _cursor(conn, run, board)
-    reader = JiraReader(cloud_id_from_api_base_url(tenant.api_base_url), token)
-    download = JiraDownload(run, board, reader, tenant.site_url)
-    since = (cursor - CURSOR_OVERLAP).astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+    cloud_id = cloud_id_from_api_base_url(tenant.api_base_url)
+    reader = JiraReader(cloud_id, token)
+    out = Downloaded()
     try:
-        issues = await reader.search_updated(
-            board["jira_project_key"], since, [*DEMO_PROPERTIES, MARKER_KEY]
+        await _download_jira(run, board, reader, tenant.site_url, out)
+        repo_token = (
+            decrypt_token(board["repo_token_encrypted"]) if board["repo_token_encrypted"] else None
         )
-        rows: list[dict[str, Any]] = []
-        accounts: set[str] = set()
-        latest = cursor
-        for index, issue in enumerate(issues, start=1):
-            found = await download.issue_rows(issue)
-            rows.extend(found.rows)
-            accounts |= found.accounts
-            if found.updated and found.updated > latest:
-                latest = found.updated
-            await run.report(progress=DOWNLOAD_DONE_PROGRESS * index // max(len(issues), 1))
+        if not board["is_demo"] and repo_token and board["repo_workspace"] and board["repo_slug"]:
+            await _download_bitbucket(run, board, repo_token, out)
+        await run.report(progress=BITBUCKET_PROGRESS)
+        await _save_downloaded(run, board, out)
+        pages = Downloaded()
+        await _download_confluence(run, board, cloud_id, token, tenant.site_url, pages)
+        await _save_downloaded(run, board, pages)
     except AtlassianTokenRejected as error:
         raise JobFailed("token_expired") from error
     except AtlassianError as error:
         raise JobFailed("upstream_error") from error
-    now = datetime.now(UTC)
-    async with connect(run.engine) as conn:
-        if rows:
-            await conn.execute(insert(raw_events).on_conflict_do_nothing(), rows)
-        for account in sorted(accounts):
-            statement = insert(account_refs).values(
-                tenant_id=run.tenant_id, account_id=account, last_seen_at=now
-            )
-            await conn.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[account_refs.c.tenant_id, account_refs.c.account_id],
-                    set_={"last_seen_at": statement.excluded.last_seen_at},
-                )
-            )
-        cursor_row = insert(ingest_cursors).values(
-            tenant_id=run.tenant_id,
-            board_id=board["id"],
-            source=JIRA,
-            last_source_updated_at=latest,
-        )
-        await conn.execute(
-            cursor_row.on_conflict_do_update(
-                index_elements=[ingest_cursors.c.board_id, ingest_cursors.c.source],
-                set_={"last_source_updated_at": cursor_row.excluded.last_source_updated_at},
-            )
-        )
+    except bitbucket.RepositoryAccessDenied as error:
+        raise JobFailed("invalid_repo_token") from error
+    except bitbucket.BitbucketUnavailable as error:
+        raise JobFailed("upstream_error") from error
+    await _save_cursors(run, board, out.cursors)
     queue.forget_tokens(run.job_id)
     run.tokens.clear()
     await run.report(phase="process", progress=DOWNLOAD_DONE_PROGRESS)
@@ -329,11 +673,15 @@ def _prepare(change: Change, snapshots: dict[str, dict[str, Any]]) -> PreparedCh
     lines = [event.text for event in change.events]
     for ref, snapshot in involved.items():
         if snapshot:
-            lines.append(f"{snapshot.get('key') or ref} now. {status_line(snapshot)}")
+            if snapshot.get("pr_state"):
+                lines.append(f"Pull request {ref.rsplit(':', 1)[-1]} now: {snapshot['pr_state']}")
+            else:
+                lines.append(f"{snapshot.get('key') or ref} now. {status_line(snapshot)}")
     committed = any(
         commitment.issue_committed(snapshot.get("status_category"))
+        or commitment.pull_request_committed(snapshot.get("pr_state"))
         for snapshot in involved.values()
-    )
+    ) or any(event.kind == "page_version" for event in change.events)
     return PreparedChange(
         change=change, text="\n".join(lines), committed=committed, snapshots=involved
     )
@@ -342,10 +690,11 @@ def _prepare(change: Change, snapshots: dict[str, dict[str, Any]]) -> PreparedCh
 def _evidence(prepared: PreparedChange, verdict: classify.RelationVerdict) -> Evidence:
     first = prepared.change.events[0]
     snapshot = prepared.snapshots.get(first.object_ref) or {}
+    source = first.source if first.source in ("jira", "confluence", "bitbucket") else "jira"
     return Evidence(
-        source="jira",
+        source=source,
         ref=first.object_ref,
-        url=snapshot.get("url"),
+        url=snapshot.get("url") or first.url,
         excerpt=truncate(prepared.text, EXCERPT_LENGTH),
         occurred_at=prepared.change.last_at,
         nli=verdict.nli,
@@ -541,17 +890,25 @@ async def _write_change(
 
 async def _snapshots(conn: AsyncConnection, run: JobRun) -> dict[str, dict[str, Any]]:
     rows = await conn.execute(
-        select(raw_events.c.payload)
+        select(raw_events.c.source, raw_events.c.kind, raw_events.c.payload)
         .where(
             raw_events.c.tenant_id == run.tenant_id,
             raw_events.c.board_id == run.board_id,
-            raw_events.c.source == JIRA,
+            raw_events.c.source.in_((JIRA, BITBUCKET)),
         )
         .order_by(raw_events.c.created_at, raw_events.c.occurred_at)
     )
     latest: dict[str, dict[str, Any]] = {}
     for row in rows:
-        snapshot = (row.payload or {}).get("issue") or {}
+        payload = row.payload or {}
+        if row.source == BITBUCKET:
+            if row.kind == "pull_request" and payload.get("id") is not None:
+                latest[f"bitbucket:pr:{payload['id']}"] = {
+                    "pr_state": payload.get("state"),
+                    "url": payload.get("url"),
+                }
+            continue
+        snapshot = payload.get("issue") or {}
         if snapshot.get("key"):
             latest[f"jira:issue:{snapshot['key']}"] = snapshot
     return latest
@@ -578,6 +935,7 @@ async def _process(run: JobRun, board: dict[str, Any]) -> None:
                 await conn.execute(
                     select(
                         raw_events.c.id,
+                        raw_events.c.source,
                         raw_events.c.kind,
                         raw_events.c.occurred_at,
                         raw_events.c.payload,
@@ -585,7 +943,6 @@ async def _process(run: JobRun, board: dict[str, Any]) -> None:
                     .where(
                         raw_events.c.tenant_id == run.tenant_id,
                         raw_events.c.board_id == run.board_id,
-                        raw_events.c.source == JIRA,
                         raw_events.c.processed_at.is_(None),
                     )
                     .order_by(raw_events.c.occurred_at, raw_events.c.id)
@@ -598,7 +955,10 @@ async def _process(run: JobRun, board: dict[str, Any]) -> None:
             row["id"]
             for row in pending
             if (time_zero is not None and row["occurred_at"] < time_zero)
-            or str(((row["payload"] or {}).get("issue") or {}).get("key")) in generated
+            or (
+                row["source"] == JIRA
+                and str(((row["payload"] or {}).get("issue") or {}).get("key")) in generated
+            )
         ]
         await _mark_processed(conn, run, skipped)
         snapshots = await _snapshots(conn, run)
@@ -612,7 +972,7 @@ async def _process(run: JobRun, board: dict[str, Any]) -> None:
         ]
     skipped_ids = set(skipped)
     normalized: list[NormalizedEvent] = [
-        normalize_jira(row["id"], row["kind"], row["occurred_at"], row["payload"] or {})
+        normalize(row["id"], row["source"], row["kind"], row["occurred_at"], row["payload"] or {})
         for row in pending
         if row["id"] not in skipped_ids
     ]

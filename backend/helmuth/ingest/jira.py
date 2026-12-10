@@ -1,7 +1,8 @@
 from typing import Any
 
 from helmuth.ingest.adf import text_to_adf
-from helmuth.ingest.atlassian import jira_base_url, request_json
+from helmuth.ingest.atlassian import AtlassianError, jira_base_url, request_json
+from helmuth.ingest.payload_links import page_id_from_url
 
 API = "/rest/api/3"
 
@@ -138,3 +139,17 @@ class JiraReader(JiraClient):
 
     async def changelog(self, issue_key: str) -> list[dict[str, Any]]:
         return await self._paged(f"/issue/{issue_key}/changelog", "values")
+
+    async def remote_page_ids(self, issue_key: str) -> list[str]:
+        try:
+            links = await self._call("GET", f"/issue/{issue_key}/remotelink")
+        except AtlassianError as error:
+            if error.status == 404:
+                return []
+            raise
+        found: list[str] = []
+        for link in links or []:
+            page_id = page_id_from_url(((link or {}).get("object") or {}).get("url"))
+            if page_id and page_id not in found:
+                found.append(page_id)
+        return found
