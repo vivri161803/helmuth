@@ -407,32 +407,47 @@ async def _ensure_marker(ctx: RequestContext, row: Mapping[Any, Any]) -> None:
         raise _jira_failure(error) from error
 
 
-async def _write_external(ctx: RequestContext, preview_id: UUID) -> Mapping[Any, Any]:
-    async with connect(ctx.engine) as conn:
-        row = await _load_preview(conn, ctx, preview_id, lock=True)
-        _check_executable(row)
-        if row["status"] == "external_done":
-            if row["kind"] == "open_ticket":
-                await _ensure_marker(ctx, row)
-            return row
-        target = await _load_target(conn, ctx, row["decision_id"], row["transition_id"])
-        _check_available(target.decision, row["kind"])
-        if row["kind"] != "open_ticket":
-            return row
-        key, url = await _create_ticket(ctx, row)
-        written: Mapping[Any, Any] = (
-            (
-                await conn.execute(
-                    update(realign_previews)
-                    .where(realign_previews.c.id == preview_id)
-                    .values(status="external_done", external_ref=key, external_url=url)
-                    .returning(realign_previews)
-                )
+async def _mark_external_done(
+    conn: AsyncConnection, preview_id: UUID, key: str, url: str | None
+) -> Mapping[Any, Any]:
+    written: Mapping[Any, Any] = (
+        (
+            await conn.execute(
+                update(realign_previews)
+                .where(realign_previews.c.id == preview_id)
+                .values(status="external_done", external_ref=key, external_url=url)
+                .returning(realign_previews)
             )
-            .mappings()
-            .one()
         )
-        return written
+        .mappings()
+        .one()
+    )
+    return written
+
+
+async def _write_external(ctx: RequestContext, preview_id: UUID) -> Mapping[Any, Any]:
+    created: tuple[str, str | None] | None = None
+    try:
+        async with connect(ctx.engine) as conn:
+            row = await _load_preview(conn, ctx, preview_id, lock=True)
+            _check_executable(row)
+            if row["status"] == "external_done":
+                if row["kind"] == "open_ticket":
+                    await _ensure_marker(ctx, row)
+                return row
+            target = await _load_target(conn, ctx, row["decision_id"], row["transition_id"])
+            _check_available(target.decision, row["kind"])
+            if row["kind"] != "open_ticket":
+                return row
+            created = await _create_ticket(ctx, row)
+            return await _mark_external_done(conn, preview_id, *created)
+    except ApiError:
+        raise
+    except Exception:
+        if created is None:
+            raise
+        async with connect(ctx.engine) as conn:
+            return await _mark_external_done(conn, preview_id, *created)
 
 
 async def _record_execution(
