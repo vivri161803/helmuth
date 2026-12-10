@@ -502,6 +502,8 @@ Registro:
 - Verifica sul solo punto: correttezza OK, conformità OK; nessun rilievo nuovo.
 - **Chiusura (2026-12-10):** sha finale 5a01167. A1–A4 coperti dai test; restano le verifiche manuali sul sito elencate sopra.
 - Prova sul demo site Forge (2026-12-10; il sito di sviluppo gratuito non ha Rovo): A1 verificato, la risposta cita «PostgreSQL 16», la sezione «Data model» e il testo. Payload delle action (D4) e `siteUrl` (D14) funzionano. Il link alla pedina non apriva la board: il FIT porta l'ambiente come ARI (`ari:cloud:ecosystem::environment/<app>/<env>`), e il link ora usa solo l'ultimo segmento; test nuovo `tests/unit/test_board_url_environment.py`. Due agenti «Helmuth» in Rovo (installazione Jira e Confluence): da decidere.
+- Il link apriva la board senza il pannello: la lettura di `decision` da `extension.location` («Link alla board», verificata al giorno 1) non era in nessun ticket. Ora la pagina apre il pannello della decisione indicata; test nuovo `panel/DecisionLink.test.tsx`; frontend 86 test verdi, lint, tipi e build puliti.
+- A2 sul demo site: «what changed since October?» risponde 0 cambiamenti, perché lo scenario demo ha date fisse tra gennaio e febbraio 2026 e Rovo intende ottobre 2026. Rovo ha inventato un link alla board (`helmuth.app/board`), perché il riepilogo non ne porta uno. «Other» ha 12 decisioni in drift. Da decidere.
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
