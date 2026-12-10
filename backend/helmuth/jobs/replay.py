@@ -939,16 +939,16 @@ async def _findings(run: JobRun, prepared: PreparedChange) -> ChangeFindings:
             assert run.board_id is not None
             found = await retrieval.candidates(conn, run.tenant_id, run.board_id, vector)
         best_similarity = max((candidate.similarity for candidate in found), default=0.0)
-        if best_similarity >= threshold:
-            for candidate, verdict in await classify.classify(item.statement, found, prepared.text):
-                if verdict.nli == "neutral":
-                    continue
-                finding = Finding(evidence=_evidence(prepared, verdict), verdict=verdict)
-                current = best.get(candidate.decision_id)
-                if current is None or verdict.confidence > current.verdict.confidence:
-                    best[candidate.decision_id] = finding
-            continue
-        if not prepared.committed:
+        related = False
+        for candidate, verdict in await classify.classify(item.statement, found, prepared.text):
+            if verdict.nli == "neutral":
+                continue
+            related = True
+            finding = Finding(evidence=_evidence(prepared, verdict), verdict=verdict)
+            current = best.get(candidate.decision_id)
+            if current is None or verdict.confidence > current.verdict.confidence:
+                best[candidate.decision_id] = finding
+        if related or best_similarity >= threshold or not prepared.committed:
             continue
         confirmation = await classify.confirm_new_decision(item.statement, found, prepared.text)
         if not confirmation.adopted:
