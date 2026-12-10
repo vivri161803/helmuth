@@ -187,12 +187,11 @@ class DemoLoader:
             page_id = await self.confluence.create_page(
                 space_id, page["title"], text_to_storage(fill(versions[0]["body"], self.keys))
             )
-            for number, version in enumerate(versions[1:], start=2):
+            for version in versions[1:]:
                 await self.confluence.update_page(
                     page_id,
                     page["title"],
                     text_to_storage(fill(version["body"], self.keys)),
-                    number,
                 )
             await self.confluence.set_property(
                 page_id, "helmuth.demo_version_dates", [_iso(v["at"]) for v in versions]

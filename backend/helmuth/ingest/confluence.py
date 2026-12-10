@@ -79,7 +79,9 @@ class ConfluenceClient:
         )
         return str(result["id"])
 
-    async def update_page(self, page_id: str, title: str, storage: str, version: int) -> None:
+    async def update_page(self, page_id: str, title: str, storage: str) -> None:
+        current = await self._call("GET", f"/pages/{page_id}")
+        version = int(((current or {}).get("version") or {}).get("number") or 0) + 1
         await self._call(
             "PUT",
             f"/pages/{page_id}",
