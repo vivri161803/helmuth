@@ -729,9 +729,16 @@ La realtà: in `backend/tests/integration/newdecisions/conftest.py` (congelato i
 Proposta: nel solo conftest di T10, quando la decisione estratta è «Use Redis as cache», il giudice finto risponde `neutral` per i candidati (un giudice vero non lega una cache Redis a PostgreSQL). Il conftest di T7 resta com'è.
 Impatto: solo T10. Decisione del master del 2026-12-10, su autorizzazione dell'utente: accettata; correzione del test nel commit successivo.
 
-### D14 · T15 · Il FIT dei test Rovo non porta l'indirizzo del sito   [aperta]
+### D14 · T15 · Il FIT dei test Rovo non porta l'indirizzo del sito   [accettata]
 Il design dice: `board_url` è `<site_url>/jira/software/projects/<chiave>/apps/<app_id>/<environment_id>?decision=<id>`, con il sito preso dal FIT (`context.siteUrl`, presente nel FIT verificato al giorno 1) e salvato in `tenants` («Link alla board», «Autenticazione e tenant»).
 La realtà: i test congelati di T15 (13bff37) usano il FIT di prova predefinito, che ha solo `context.cloudId`, senza `siteUrl`. Senza sito il link non si può costruire: tre test (`check_against_spec_cita_decisione_sezione_e_link`, `get_drift_summary_elenca_drift_per_tile_e_cambiamenti`, `list_pending_transitions_elenca_la_transizione_con_il_link`) trovano `board_url` nullo. L'app non ha altre fonti del sito (il Jira finto non risponde a `serverInfo`).
 Proposta: nel solo `backend/tests/integration/rovo/conftest.py` aggiungere un fixture `headers_a` con il FIT che porta anche `context.siteUrl` (`https://site.example.net`), come il FIT reale. Nessun cambio a cosa verificano i test. Provata la logica: con il sito nel FIT il link ha la forma del design.
 Impatto: solo T15 (test congelati). Da verificare sul sito che anche il FIT delle action Rovo porti `siteUrl` (parte di D4); se non lo porta, vale quello salvato in `tenants` dalla prima apertura della board.
+Decisione dell'utente del 2026-12-10: accettata, opzione (a). Test corretto in 5ba348f; i 23 test di T15 passano.
+
+### D15 · T15 · Il modulo Forge delle action si chiama `action`, non `rovo:action`   [aperta]
+Il design dice: quattro moduli `rovo:action` nel manifest (file 3, DI6); i test congelati di T15 li leggono da `modules["rovo:action"]`.
+La realtà: `forge lint` rifiuta `rovo:action` («invalid value 'rovo:action' in modules») e non riconosce le action dell'agente. La documentazione Forge (modulo Rovo action) usa la chiave `action`. Con `action` e gli stessi contenuti `forge lint` non trova problemi.
+Proposta: manifest con `action:`; nei test congelati di T15 (`test_rovo_mcp.py`, funzione `_rovo_actions`) leggere `modules["action"]` invece di `modules["rovo:action"]`; aggiornare il design (file 3, DI6) con il nome giusto. Cosa verificano i test non cambia.
+Impatto: T15 (4 test del manifest), design file 3.
 
