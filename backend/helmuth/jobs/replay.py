@@ -417,7 +417,13 @@ async def _download_bitbucket(
                 sha,
                 sha,
                 occurred,
-                {"hash": sha, "message": message, "author": user.get("display_name")},
+                {
+                    "hash": sha,
+                    "message": message,
+                    "author": user.get("display_name"),
+                    "url": ((commit.get("links") or {}).get("html") or {}).get("href")
+                    or f"https://bitbucket.org/{workspace}/{slug}/commits/{sha}",
+                },
             )
         )
         for key in payload_links.issue_keys(project_key, [message]):

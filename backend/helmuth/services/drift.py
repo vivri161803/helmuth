@@ -34,6 +34,7 @@ from helmuth.jobs import queue
 from helmuth.models import budget, embeddings
 from helmuth.models.llm import ModelUnavailable, synchronous_calls
 from helmuth.pipeline import classify, extraction, first_contact, retrieval
+from helmuth.services import source_links
 
 
 class PendingEvidence(BaseModel):
@@ -386,8 +387,22 @@ async def list_pending_transitions(
             continue
         board_url = _board_url(site_url, project_key, app_id, environment_id, decision.id)
         items.append(_build_pending_transition(decision, transition_events, board_url))
+    links = await source_links.link_context(conn, tenant_id, board_id)
+    items = [_with_evidence_urls(item, links) for item in items]
     items.sort(key=lambda item: (-item.confidence, item.last_seq))
     return items
+
+
+def _with_evidence_urls(
+    item: PendingTransition, links: source_links.LinkContext
+) -> PendingTransition:
+    evidence = [
+        entry.model_copy(
+            update={"url": entry.url or source_links.source_url(entry.ref, entry.source, links)}
+        )
+        for entry in item.evidence
+    ]
+    return item.model_copy(update={"evidence": evidence})
 
 
 async def _is_live_tile(
@@ -797,6 +812,7 @@ async def get_decision_history(
         )
     ).all()
     tile_titles = {str(row.id): row.title for row in tile_rows}
+    links = await source_links.link_context(conn, tenant_id, board_id)
     event_rows = (
         (
             await conn.execute(
@@ -841,7 +857,10 @@ async def get_decision_history(
             "occurred_at": row["occurred_at"],
             "actor": row["actor"],
             "summary": _summarize_fact(row["type"], row["payload"], tile_titles),
-            "evidence": _extract_evidence(row["type"], row["payload"], row["occurred_at"]),
+            "evidence": [
+                source_links.with_url(entry, links)
+                for entry in _extract_evidence(row["type"], row["payload"], row["occurred_at"])
+            ],
         }
         for row in event_rows
     ]
