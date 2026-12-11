@@ -598,7 +598,7 @@ Registro:
 - Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
 
 
-## T22 · Board con l'aspetto del prototipo   [todo]
+## T22 · Board con l'aspetto del prototipo   [in-corso]
 Tipo: fetta verticale
 Fonte: Board e UX (Forma, Posizioni, Colore, tabella degli stati, Timeline, Pannello laterale, Stile, Pannello della pedina); prototipo `docs/designs/helmuth-prototipo.html` (riferimento visivo, testi da tradurre in inglese); Decisioni (D9, D19, D20)
 Dipende da: T14
@@ -613,7 +613,11 @@ Accettazione:
 - T22-A5 — Dato la board, quando viene caricata nel browser, allora i caratteri Inter e JetBrains Mono vengono dal pacchetto dell'app e nessuna richiesta va a domini esterni (la Custom UI di Forge li blocca).
 - T22-A6 — Dato la board accanto al prototipo, quando l'utente li confronta (verifica manuale sul sito con screenshot), allora palette, caratteri, disposizione di intestazione, nido d'ape, panchina, timeline e pannello corrispondono, con i testi in inglese.
 Fuori scope: creazione e cancellazione delle tile e scheda della tile (T16); tema scuro (il design lo rimanda); strato meteo e biomi animati oltre a quanto già c'è; pannello della issue (T18).
-Registro: —
+Registro:
+- base: 384e9ab
+- Antigravity non serve: T22 e T23 hanno `Esecutore: claude`.
+- D18 (titolo della spec in `GET /api/board`) accettata dall'utente prima dei test: il ticket tocca anche `backend/helmuth/api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json` e `src/api/schema.ts`.
+- Scelta locale: Inter e JetBrains Mono sono i file woff2 (variabili, sottoinsieme latino, OFL) già incorporati nel prototipo, copiati in `src/fonts/` con le loro licenze; nessuna dipendenza npm nuova.
 
 
 ## T23 · Barre di caricamento 8 bit che dicono cosa succede   [todo]
@@ -811,3 +815,10 @@ La realtà: sul demo site 26 decisioni su 37 erano in «Altro». Con `text-embed
 Proposta: `TILE_ASSIGN_LOW=0.1` in `config.py`, `.env.example`, `.env` e nei segreti Fly; griglia di `tune.py` estesa a 0,1 e 0,15. Costo: circa una chiamata al giudice in più per decisione.
 Impatto: file 30, `.env.example` (file 18), file 41 (griglia), T11 (taratura ancora da eseguire a mano). La board esistente non si riassegna: l'effetto si vede ricaricando la demo.
 Decisione dell'utente del 2026-12-10: accettata.
+
+### D18 · T22 · Il titolo della spec non arriva alla board   [accettata]
+Il design dice: la risposta di `GET /api/board` porta `board` con `id`, `status`, `is_demo`, `jira_project_key`, `repository`, `time_zero`, `last_refresh_at`, `budget_exceeded` (Piano, «API del backend»); T22-A1 vuole il titolo della spec in testata.
+La realtà: il titolo non è nella risposta. La baseline reale lo salva in `spec_documents.title`, il caricamento demo no.
+Proposta: `board.spec_title` (titolo del primo documento Confluence della spec, nullo se manca) nella risposta; `load_demo` salva il titolo della pagina dello scenario in `spec_documents.title`.
+Impatto: Piano, «API del backend» (`GET /api/board`), file del backend `api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json`, `schema.ts`; T22.
+Decisione dell'utente del 2026-12-11: accettata (prima dei test di T22).
