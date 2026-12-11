@@ -32,6 +32,7 @@ MAX_ITEMS = 10
 MIN_QUERY = 2
 SEARCH_ATTEMPTS = 1
 LABEL_PAGE = 1000
+LABEL_PAGES = 10
 EPIC = "epic"
 JIRA_KEY = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
 CONFLUENCE_PAGE_PATH = re.compile(r"/wiki/(?:spaces/[^/]+/)?pages/(\d+)")
@@ -157,8 +158,14 @@ async def _jira_components(target: _Target, text: str) -> list[SourceItem]:
 
 
 async def _jira_labels(target: _Target, text: str) -> list[SourceItem]:
-    result = await target.jira("GET", "/label", params={"maxResults": LABEL_PAGE}) or {}
-    names = [str(name) for name in result.get("values") or [] if name]
+    names: list[str] = []
+    for _ in range(LABEL_PAGES):
+        params = {"maxResults": LABEL_PAGE, "startAt": len(names)}
+        result = await target.jira("GET", "/label", params=params) or {}
+        values = [str(name) for name in result.get("values") or [] if name]
+        names.extend(values)
+        if result.get("isLast", True) or not values:
+            break
     return [
         SourceItem(group="jira_labels", value=name, label=name) for name in _matching(names, text)
     ]
@@ -170,6 +177,12 @@ def _path_item(entry: bitbucket.RepositoryPath) -> SourceItem:
 
 
 async def _repo_paths(target: _Target, text: str, path: str) -> list[SourceItem]:
+    try:
+        bitbucket.safe_path(path)
+    except bitbucket.UnsafePath as error:
+        raise ApiError(
+            422, "validation_error", "The folder is not a valid repository path", {"path": path}
+        ) from error
     workspace, slug, token = target.repository()
     head = await bitbucket.repository_head(workspace, slug, token)
     if text:
@@ -245,6 +258,11 @@ async def _bitbucket_link(target: _Target, path: str) -> list[SourceItem]:
     ref = segments[3]
     relative = "/".join(segment for segment in segments[4:] if segment)
     if not relative:
+        return []
+    try:
+        bitbucket.safe_path(ref)
+        bitbucket.safe_path(relative)
+    except bitbucket.UnsafePath:
         return []
     folder = path.endswith("/") or await bitbucket.path_is_folder(
         workspace, slug, ref, relative, token

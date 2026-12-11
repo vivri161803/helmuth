@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -300,6 +301,22 @@ class RepositoryPath:
     folder: bool
 
 
+class UnsafePath(ValueError):
+    pass
+
+
+UNSAFE_SEGMENTS = {".", ".."}
+UNSAFE_CHARACTERS = re.compile(r"[?#\\\x00-\x1f\x7f]")
+
+
+def safe_path(path: str) -> str:
+    segments = [segment for segment in path.strip("/").split("/") if segment]
+    for segment in segments:
+        if segment in UNSAFE_SEGMENTS or UNSAFE_CHARACTERS.search(segment):
+            raise UnsafePath(path)
+    return "/".join(quote(segment, safe="") for segment in segments)
+
+
 SEARCH_DEPTH = 20
 SEARCH_PAGE = 100
 DIRECTORY = "commit_directory"
@@ -316,7 +333,7 @@ def _repository_paths(values: list[dict[str, Any]]) -> list[RepositoryPath]:
 async def search_paths(
     workspace: str, slug: str, commit: str, text: str, token: str, limit: int
 ) -> list[RepositoryPath]:
-    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{commit}/"
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{safe_path(commit)}/"
     escaped = text.replace("\\", "\\\\").replace('"', '\\"')
     params = {"q": f'path ~ "{escaped}"', "max_depth": SEARCH_DEPTH, "pagelen": SEARCH_PAGE}
     async with _client() as client:
@@ -325,7 +342,11 @@ async def search_paths(
         return []
     if response.status_code != 200:
         raise BitbucketUnavailable(str(response.status_code))
-    found = _repository_paths((response.json() or {}).get("values") or [])
+    try:
+        values = (response.json() or {}).get("values") or []
+    except ValueError as error:
+        raise BitbucketUnavailable("invalid answer") from error
+    found = _repository_paths(values)
     lowered = text.lower()
     return [entry for entry in found if lowered in entry.path.lower()][:limit]
 
@@ -333,8 +354,8 @@ async def search_paths(
 async def list_paths(
     workspace: str, slug: str, commit: str, path: str, token: str, limit: int
 ) -> list[RepositoryPath]:
-    folder = path.strip("/")
-    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{commit}/{folder}"
+    folder = safe_path(path)
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{safe_path(commit)}/{folder}"
     if folder:
         url += "/"
     async with _client() as client:
@@ -345,15 +366,15 @@ async def list_paths(
         raise BitbucketUnavailable(str(response.status_code))
     try:
         values = (response.json() or {}).get("values") or []
-    except ValueError:
-        return []
+    except ValueError as error:
+        raise BitbucketUnavailable("invalid answer") from error
     entries = _repository_paths(values)
     entries.sort(key=lambda entry: (not entry.folder, entry.path.lower()))
     return entries[:limit]
 
 
 async def path_is_folder(workspace: str, slug: str, ref: str, path: str, token: str) -> bool:
-    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{ref}/{path.strip('/')}"
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{safe_path(ref)}/{safe_path(path)}"
     async with _client() as client:
         response = await _get_with_params(client, url, token, {"format": "meta"})
     if response.status_code != 200:

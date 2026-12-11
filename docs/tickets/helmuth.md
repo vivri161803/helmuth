@@ -975,3 +975,10 @@ La realtà: i test congelati di T16 (2338a75, `test_tiles.py`) si aspettano che 
 Proposta: `GET /api/board` restituisce solo le tile vive; le tile cancellate restano nei passi della timeline. Effetto collaterale: nel pannello della pedina, il nome della tile d'origine di una rovina non compare più se quella tile è stata cancellata.
 Impatto: Piano, «API del backend» (`GET /api/board`); `services/board_read.py`; T16.
 Decisione dell'utente del 2026-12-11: accettata (durante l'implementazione di T16). Design doc aggiornato alla chiusura di T16 (riga di `GET /api/board`).
+
+### D20 · T27 · Le label Jira sono quelle di tutto il sito   [accettata]
+Il design dice: la ricerca e «Browse» delle label mostrano le «label del progetto» (D28; Piano, `GET /api/sources/search`).
+La realtà: Jira non ha un elenco di label per progetto; `GET /rest/api/3/label` restituisce le label di tutto il sito, ed è quello che simula il test congelato di T27 (b7a7c13).
+Proposta: usare le label del sito, lette a pagine da 1000 fino a 10.000.
+Impatto: Piano, riga di `GET /api/sources/search`; `services/sources.py`; T27.
+Decisione dell'utente del 2026-12-11: accettata (nel giro di fix di T27). Design doc aggiornato.
