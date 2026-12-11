@@ -724,7 +724,7 @@ Registro:
 - Da fare a mano: A5, confronto con il design sul sito con screenshot.
 - **Chiusura (2026-12-11):** sha finale 51daf69. A1–A4 coperti dai test; A5 manuale.
 
-## T26 · Spostare le tile in modalità modifica   [in-corso]
+## T26 · Spostare le tile in modalità modifica   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D27); CUJ 8; Riferimento di dominio, «Board e UX» (Forma); Piano, fatto `tile_moved`, `POST /api/tiles/{id}/move`, errore `validation_error`, file 9
 Dipende da: T24
@@ -745,6 +745,10 @@ Registro:
 - esecutore: claude. Backend: fatto `TileMoved`/`TileMove` in `domain/models.py`, proiezione in `domain/projection.py`, parcheggio delle tile in `eventstore._save_tiles` per lo scambio (l'indice unico sulla posizione non si può differire), `services/tiles.move_tile`, router `api/tiles.py` registrato in `main.py`, `GRID_RADIUS` da 2 a 12 (piano di D27; messaggio di setup «tile outside the board»), `openapi.json` e `schema.ts` rigenerati. Frontend: `moveTile` in `api/client.ts`, `handleMoveTile` in `App.tsx`; in `HexBoard.tsx` pressione lunga 550 ms con tolleranza 8 px, modalità modifica, trascinamento, bersaglio al rilascio e barra `edit-mode-bar` con «Done»; in `Tile.tsx` props `editing`, `dragOffset`, `onTilePointerDown`, attributi `data-editing`/`data-dragging`, traslazione con la proprietà CSS `translate` e `pointer-events: none` sulla tile trascinata; oscillazione `hm-tile-wobble` in `styles.css`, spenta con `prefers-reduced-motion`.
 - Scelta locale: `stateAt` (`state/projection.ts`) all'ultimo passo restituisce la board di oggi (`tiles` e `decisions` della risposta) invece di rigiocare i passi. È il contratto di T14-A4 («l'ultimo passo coincide con la board di oggi»); i test congelati di T26 hanno un passo di baseline senza decisioni e si aspettano le pedine della board di oggi.
 - Verificato: `npm test` 204 passati, `eslint`, `tsc` e build puliti; `uv run pytest` 321 passati, `ruff` e `mypy` puliti; test congelati invariati rispetto a 7dcec0f.
+- review: correttezza OK e conformità OK, nessun BLOCCANTE o IMPORTANTE, nessun giro di fix.
+- MINORI: (1) `handlePanUp` è collegato anche a `pointercancel`, quindi un annullamento del puntatore durante il trascinamento può salvare lo spostamento; (2) all'inizio del trascinamento di una tile non c'è `setPointerCapture`: rilasciando fuori dal viewport `tileDrag` resta attivo fino al rilascio successivo; (3) `editModeOn` resta acceso andando a un passo passato e la modalità ricompare tornando all'ultimo passo senza nuova pressione lunga; (4) `PARKING_Q = -1_000_000` in `eventstore.py` è un valore senza nome che ne spieghi il motivo; (5) tile cancellata o inesistente risponde 404 `not_found` (come dice il Piano per `POST /api/tiles/{id}/move`).
+- Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): pressione lunga e trascinamento con mouse e touch, oscillazione spenta con «riduci movimento».
+- **Chiusura (2026-12-11):** sha finale ad6c4d0.
 
 ---
 
