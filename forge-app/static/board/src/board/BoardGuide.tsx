@@ -48,6 +48,7 @@ type BoardGuideProps = {
 export function BoardGuide({ steps, tiles }: BoardGuideProps) {
   const today = new Date().toISOString().slice(0, 10);
   const tilesById = new Map(tiles.map((tile) => [tile.id, tile]));
+  const liveTileCount = tiles.filter((tile) => !tile.deleted_at).length;
 
   const todayChanges = steps
     .filter(
@@ -71,9 +72,9 @@ export function BoardGuide({ steps, tiles }: BoardGuideProps) {
         Your board
       </div>
       <p style={{ margin: '10px 0 0' }}>
-        Each tile is a part of the project, with its sources in Confluence, Jira
-        and Bitbucket. We proposed 7 tiles: keep them, delete them or add new
-        ones in the dashed spaces.
+        {liveTileCount === 1
+          ? 'Each tile is a part of the project, with its sources in Confluence, Jira and Bitbucket. We proposed 1 tile: keep it, delete it or add new ones in the dashed spaces.'
+          : `Each tile is a part of the project, with its sources in Confluence, Jira and Bitbucket. We proposed ${liveTileCount} tiles: keep them, delete them or add new ones in the dashed spaces.`}
       </p>
       <div
         style={{

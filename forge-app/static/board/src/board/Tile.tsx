@@ -121,9 +121,11 @@ export function Tile({
   const lifted = !readOnly && (hovered || dragOver);
   const stroke = dragOver ? UI_COLORS.anthracite : 'transparent';
 
+  const liftY = lifted ? -6 : 0;
+
   return (
     <div
-      className="hex-tile sd-tile"
+      className="hex-tile"
       data-tile-id={tile.id}
       data-slot-count={String(capacity)}
       data-q={String(tile.q)}
@@ -142,12 +144,10 @@ export function Tile({
         height: 0,
         overflow: 'visible',
         pointerEvents: 'none',
-        zIndex: lifted ? 2 : 1,
-        transform: lifted ? 'translateY(-6px)' : 'translateY(0)',
-        filter: lifted ? 'drop-shadow(0 6px 0 rgba(31, 30, 28, 0.25))' : 'none',
       }}
     >
       <svg
+        className="sd-tile"
         width={bounds.w}
         height={bounds.h}
         viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
@@ -159,6 +159,9 @@ export function Tile({
           shapeRendering: 'crispEdges',
           overflow: 'visible',
           pointerEvents: 'none',
+          zIndex: lifted ? 2 : 1,
+          transform: `translateY(${liftY}px)`,
+          filter: lifted ? 'drop-shadow(0 6px 0 rgba(31, 30, 28, 0.25))' : 'none',
         }}
       >
         {pixels.map((rect, index) => (
@@ -204,9 +207,11 @@ export function Tile({
             style={{
               position: 'absolute',
               left: cx + ox,
-              top: cy + oy,
+              top: cy + oy + liftY,
               transform: 'translate(-50%, -50%)',
+              transition: 'top 0.18s steps(3, end)',
               pointerEvents: 'auto',
+              zIndex: lifted ? 4 : 3,
             }}
           >
             <OriginRuin
@@ -231,10 +236,11 @@ export function Tile({
             style={{
               position: 'absolute',
               left: cx + ox,
-              top: cy + oy,
+              top: cy + oy + liftY,
               transform: 'translate(-50%, -50%)',
-              transition: 'left 0.5s steps(5, end), top 0.5s steps(5, end)',
+              transition: 'left 0.5s steps(5, end), top 0.18s steps(3, end)',
               pointerEvents: 'auto',
+              zIndex: lifted ? 4 : 3,
             }}
           >
             <Pawn
@@ -256,9 +262,11 @@ export function Tile({
         style={{
           position: 'absolute',
           left: bounds.top[0],
-          top: bounds.top[1] - HEX_RADIUS * 0.866 + 6,
+          top: bounds.top[1] - HEX_RADIUS * 0.866 + 6 + liftY,
           transform: 'translate(-50%, 0)',
+          transition: 'top 0.18s steps(3, end)',
           pointerEvents: 'none',
+          zIndex: lifted ? 6 : 5,
         }}
       >
         <button
