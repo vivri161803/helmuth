@@ -649,6 +649,13 @@ Accettazione:
 Fuori scope: suoni; schermate di caricamento a tutta pagina o mini giochi; misurare l'avanzamento reale di una singola richiesta; cambiare i tempi del backend o tenere accesa la macchina di sviluppo.
 Registro:
 - base: b6f2ef7
+- caratterizzazione: c4555a4 — forge-app/static/board/src/jobs/JobProgressCharacterization.test.tsx (fine job, job fallito, errore di rete, etichetta, errore di caricamento della board)
+- test congelati: fffa3e2 — forge-app/static/board/src/loading/PageLoading.test.tsx, JobBar.test.tsx, PanelLoading.test.tsx, InitialBar.test.tsx, loadingHelpers.ts. Prima del congelamento ho fatto correggere all'agente un test di A2 che si aspettava la fase 3 con la board di prova già arrivata.
+- Interfaccia fissata per i test: fase 2 = attesa di `GET /health`, fase 3 = attesa di `GET /api/board`; 12 blocchi (4 per fase; per i job `Math.round(progress·12/100)`); `data-testid` `progress-block` e `progress-pawn`, `data-motion` per il movimento ridotto.
+- Non testabile in automatico: A8 (sito con la macchina Fly spenta, screenshot); il riempimento «un blocco alla volta» è un'animazione CSS sfalsata, i test controllano solo blocchi interi e senza transizioni; A7 «nessuna richiesta esterna» è controllato leggendo CSS e `index.html`.
+- esecutore: claude — commit bd8753e
+- Scelte locali: la richiesta della board parte subito e `/health` le va in parallelo (i test di T1 e della timeline vogliono la board come prima chiamata); la fase 2 dura finché `/health` risponde, un errore di `/health` non ferma il caricamento; fasi e `/health` solo alla prima apertura, i ricaricamenti dopo un job leggono solo la board. Press Start 2P preso dal pacchetto npm pubblico `@fontsource/press-start-2p` (file e licenza copiati in `src/fonts/`, nessuna dipendenza nuova). Anche «Preparing the ticket…» usa la barra.
+- Verificato: frontend 137 test verdi, `tsc`, `eslint`, build (Press Start 2P riscritto verso `dist/assets` anche nella barra di `index.html`, nessun URL esterno); backend non toccato. Anteprima in Chrome headless con backend che non risponde: «Reaching the backend» 2/3, poi «Still waking the backend…» con 8 blocchi e la pedina sopra l'ultimo.
 
 ---
 
