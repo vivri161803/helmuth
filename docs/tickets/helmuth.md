@@ -519,7 +519,7 @@ Registro:
 - Verifica sul demo site dopo D16 (2026-12-10, nuova installazione): A1 e A2 verificati dall'utente. Il link apre la board con il pannello della decisione; «what changed since October?» elenca drift per tile e cambiamenti con il link vero della board. Resta da vedere solo l'errore di A4 in Rovo. Aperti: due agenti «Helmuth» (installazione Jira e Confluence), molte decisioni in «Other», stile della board diverso dal prototipo (`docs/designs/helmuth-prototipo.html`, mai citato nei ticket), `POST /forge/uninstalled` ancora 404 (T19).
 - Decisioni dell'utente del 2026-12-10: due agenti «Helmuth» in Rovo (installazione Jira e Confluence; leggono lo stesso tenant, quello dell'installazione Jira): si lasciano così e il README lo spiega (in T21). «Altro»: deviazione D17, accettata. Stile della board: ticket T22, criteri approvati.
 
-## T16 · Creare e cancellare tile   [todo]
+## T16 · Creare e cancellare tile   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 8; Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate) e «Board e UX» (Forma, Editor della tile); Decisioni (D11, D19, D27); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, errori `position_taken` e `validation_error`, file 11 (`TileEditor`), 26b, DI13; design `docs/designs/Editor della tile-html.zip`
 Dipende da: T8, T24
@@ -535,6 +535,9 @@ Accettazione:
 Fuori scope: modifica di una tile esistente (D27); spostamento delle tile (T26); conferma della proposta dal pannello della pedina (T25).
 Registro:
 - Rivisto il 2026-12-11 per D27: editor e piano senza bordi del nuovo design; esecutore da `agy` a `claude` perché crea le API delle tile.
+- base: 7c6e664
+- caratterizzazione: nessun test nuovo; revisione delle transizioni, board, pannello della pedina e spostamento delle pedine sono già fissati dai test congelati di T4, T8, T22, T24, T25 e T26.
+- test congelati: 2338a75 — backend/tests/integration/baseline/test_tiles.py, backend/tests/integration/replay/test_tile_delete_transition.py, forge-app/static/board/src/board/TileCreateDelete.test.tsx
 
 ## T17 · Server MCP con token per board   [todo]
 Tipo: fetta verticale
