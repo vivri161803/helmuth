@@ -225,7 +225,7 @@ export function Tile({
         pointerEvents: 'none',
         transformOrigin: `${centerX}px ${centerY}px`,
         translate: dragging ? `${dragOffset.dx}px ${dragOffset.dy}px` : undefined,
-        zIndex: dragging ? 8 : undefined,
+        zIndex: confirmingDelete ? 10 : dragging ? 8 : lifted || showControls ? 5 : undefined,
       }}
     >
       <svg
