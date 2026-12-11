@@ -696,7 +696,7 @@ Registro:
 - test congelati: ce12a22 — forge-app/static/board/src/board/layout.test.ts, forge-app/static/board/src/board/BoardComposable.test.tsx
 - agy: tentativo 1 avviato
 
-## T25 · Pannello della pedina del nuovo design   [in-corso]
+## T25 · Pannello della pedina del nuovo design   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D19); Riferimento di dominio, «Board e UX» (Pannello della pedina) e «Primo contatto»; CUJ 3; Piano, fatto `first_contact`, `GET /api/decisions/{id}/history`; design `docs/designs/Pannello della pedina-html.zip`
 Dipende da: T22
@@ -718,6 +718,11 @@ Registro:
 - Scelte locali imposte dai test congelati: l'intestazione resta «History» con sotto «How it changed, with sources» (test di T22); «Move to another tile» sposta appena si sceglie la tile, senza pulsante «Move» separato (test di T4); un solo elemento «First contact: <data>» (test di T10). La sezione «First contact» sta in fondo al pannello, come nel design.
 - esecutore: claude — commit 648cc41
 - Verificato: frontend 188 verdi, `tsc`, `eslint`, build, `check:api`; backend 305 verdi, `ruff`, `mypy`. Anteprima in Chrome headless: testata nel colore del bioma con «Architecture → Data model» e «Sea · Boats», sezioni, cronologia con fonti e primo contatto con il percorso a tre passi.
+- review: correttezza OK (1 MINORE); conformità 1 IMPORTANTE (giorni negativi mostrati come «-3 days after the spec») e 2 MINORI.
+- fix in 51daf69: il backend dà il numero vero, anche negativo; il pannello scrive «N days before the spec» («1 day before the spec») quando il codice è arrivato prima della spec. Verifica del fix: correttezza OK, conformità OK.
+- MINORI: (1) blocchi del pannello non reindentati dopo i nuovi contenitori e una riga vuota doppia; (2) senza `issue_link` la provenienza ricade su «classifier» (oggi non succede); (3) nessun test sui giorni negativi.
+- Da fare a mano: A5, confronto con il design sul sito con screenshot.
+- **Chiusura (2026-12-11):** sha finale 51daf69. A1–A4 coperti dai test; A5 manuale.
 
 ## T26 · Spostare le tile in modalità modifica   [todo]
 Tipo: fetta verticale
