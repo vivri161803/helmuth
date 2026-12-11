@@ -741,6 +741,11 @@ Fuori scope: creazione e cancellazione delle tile (T16); spostare più tile insi
 Registro:
 - base: e4216c5
 - caratterizzazione: nessun test nuovo; proiezione delle tile, salvataggio, `GET /api/board` e trascinamento delle pedine sono già fissati dai test congelati (T1, T4, T14, T22, T24).
+- test congelati: 7dcec0f — backend/tests/integration/baseline/test_tile_move.py, backend/tests/unit/test_projection_tile_move.py, forge-app/static/board/src/board/TileMove.test.tsx
+- Implementazione in corso (2026-12-11, non ancora committata, lavoro del master):
+  - backend fatto e verde sui test di T26 (16 passati), `ruff` e `mypy` puliti: fatto `TileMoved`/`TileMove` in `domain/models.py`, proiezione in `domain/projection.py`, parcheggio delle tile in `eventstore._save_tiles` per lo scambio (l'indice unico sulla posizione non si può differire), `services/tiles.move_tile`, router `api/tiles.py` registrato in `main.py`, `GRID_RADIUS` da 2 a 12 (piano di D27; messaggio di setup «tile outside the board»), `openapi.json` e `schema.ts` rigenerati. Suite backend completa non ancora eseguita.
+  - frontend a metà: `moveTile` in `api/client.ts`, `handleMoveTile` in `App.tsx` passato a `HexBoard` come `onMoveTile`; in `HexBoard.tsx` pressione lunga 550 ms, tolleranza 8 px, stato della modalità modifica, trascinamento e bersaglio al rilascio (`elementFromPoint`, altrimenti il target dell'evento), barra `edit-mode-bar` con «Done». Manca `Tile.tsx`: nuove props `editing`, `dragOffset`, `onTilePointerDown` (pointerdown sui `tile-hex`), attributi `data-editing` e `data-dragging` su `.hex-tile`, traslazione della tile trascinata e `pointer-events: none` sui suoi esagoni durante il trascinamento, oscillazione con una classe CSS (keyframes `rotate`, spenta con `prefers-reduced-motion`) in `styles.css`.
+  - Poi: suite frontend e backend complete, `tsc`, `eslint`, build, commit `feat(T26)`, review (Passo 5).
 
 ---
 
