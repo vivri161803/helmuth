@@ -1,48 +1,109 @@
-import { HEX_SHAPE } from './Tile';
+import { useState } from 'react';
+import { HEX_RADIUS, hexCenter, hexPoints, type HexCoord } from './layout';
 import { UI_COLORS } from './sprites/palette';
 
 type EmptySlotProps = {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+  coord: HexCoord;
+  onEnter?: () => void;
 };
 
-export function EmptySlot({ left, top, width, height }: EmptySlotProps) {
+export function EmptySlot({ coord, onEnter }: EmptySlotProps) {
+  const [hovered, setHovered] = useState(false);
+  const [cx, cy] = hexCenter(coord);
+  const pad = HEX_RADIUS + 4;
+  const size = pad * 2;
+  const localPoints = hexPoints(pad, pad, HEX_RADIUS - 3);
+
   return (
     <div
       className="hex-empty"
-      aria-hidden="true"
+      data-q={String(coord[0])}
+      data-r={String(coord[1])}
       style={{
         position: 'absolute',
-        left,
-        top,
-        width,
-        height,
-        clipPath: HEX_SHAPE,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: UI_COLORS.hexStroke,
-        fontSize: 16,
+        left: cx - pad,
+        top: cy - pad,
+        width: size,
+        height: size,
+        pointerEvents: 'none',
       }}
     >
       <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          shapeRendering: 'crispEdges',
+          overflow: 'visible',
+        }}
       >
         <polygon
-          points="25,0.5 75,0.5 99.5,50 75,99.5 25,99.5 0.5,50"
-          fill={UI_COLORS.emptyHex}
-          fillOpacity={0.5}
-          stroke={UI_COLORS.hexStroke}
-          strokeWidth={1}
-          strokeDasharray="3 4"
-          vectorEffect="non-scaling-stroke"
+          data-pan="1"
+          points={localPoints}
+          onMouseEnter={() => {
+            setHovered(true);
+            onEnter?.();
+          }}
+          onMouseLeave={() => setHovered(false)}
+          style={{
+            fill: hovered ? UI_COLORS.emptyHex : 'transparent',
+            stroke: hovered ? UI_COLORS.muted : UI_COLORS.lineStrong,
+            strokeWidth: 1.5,
+            strokeDasharray: '5 5',
+            transition: 'fill 0.2s',
+            pointerEvents: 'all',
+          }}
         />
       </svg>
-      <span style={{ position: 'relative' }}>+</span>
+      <div
+        style={{
+          position: 'absolute',
+          left: pad,
+          top: pad,
+          transform: 'translate(-50%, -50%)',
+          pointerEvents: 'auto',
+        }}
+      >
+        <button
+          className="sd-btn"
+          type="button"
+          onMouseEnter={() => {
+            setHovered(true);
+            onEnter?.();
+          }}
+          onMouseLeave={() => setHovered(false)}
+          onFocus={() => setHovered(true)}
+          onBlur={() => setHovered(false)}
+          aria-label="Create a new tile here"
+          style={{
+            width: 44,
+            height: 44,
+            padding: 0,
+            border: `2px dashed ${hovered ? UI_COLORS.anthracite : '#b9b3a8'}`,
+            background: hovered ? UI_COLORS.tileSurface : 'transparent',
+            color: hovered ? UI_COLORS.anthracite : '#8a857c',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            aria-hidden="true"
+            style={{ shapeRendering: 'crispEdges' }}
+          >
+            <rect x="6" y="1" width="2" height="12" fill="currentColor" />
+            <rect x="1" y="6" width="12" height="2" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }

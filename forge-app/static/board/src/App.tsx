@@ -8,8 +8,9 @@ import {
   type BoardResponse,
   type Decision,
 } from "./api/client";
+import { BoardGuide } from "./board/BoardGuide";
 import { HexBoard } from "./board/HexBoard";
-import { isInDrift } from "./board/Pawn";
+import { isInDrift, LegendPawn } from "./board/Pawn";
 import { UI_COLORS } from "./board/sprites/palette";
 import { PawnPanel } from "./panel/PawnPanel";
 import { PendingBanner } from "./pending/PendingBanner";
@@ -173,73 +174,19 @@ const LEGEND: { state: LegendState; label: string }[] = [
   { state: 'new', label: 'New' },
 ];
 
-function LegendMark({ state }: { state: LegendState }) {
-  const dot = { display: 'inline-block', borderRadius: '50%', boxSizing: 'border-box' } as const;
-  if (state === 'confirmed') {
-    return <span style={{ ...dot, width: 10, height: 10, background: UI_COLORS.anthracite }} />;
-  }
-  if (state === 'challenged') {
-    return (
-      <span
-        style={{ ...dot, width: 10, height: 10, border: `2px dashed ${UI_COLORS.terracotta}` }}
-      />
-    );
-  }
-  if (state === 'superseded') {
-    return (
-      <span
-        style={{
-          ...dot,
-          width: 10,
-          height: 10,
-          background: UI_COLORS.terracotta,
-          outline: `1px solid ${UI_COLORS.terracotta}`,
-          outlineOffset: 1,
-        }}
-      />
-    );
-  }
-  if (state === 'abandoned') {
-    return (
-      <span
-        style={{
-          ...dot,
-          position: 'relative',
-          width: 10,
-          height: 10,
-          border: `1.5px solid ${UI_COLORS.ruinMid}`,
-        }}
-      >
-        <span
-          style={{
-            position: 'absolute',
-            left: -2,
-            top: 3,
-            width: 12,
-            height: 1.5,
-            background: UI_COLORS.ruinMid,
-            transform: 'rotate(-45deg)',
-          }}
-        />
-      </span>
-    );
-  }
-  return (
-    <span
-      style={{
-        ...dot,
-        width: 10,
-        height: 10,
-        background: UI_COLORS.terracotta,
-        boxShadow: `0 0 0 3px ${UI_COLORS.terracottaSoft}`,
-      }}
-    />
-  );
-}
-
-function BoardSummaryHeader({ decisions }: { decisions: Decision[] }) {
+function BoardSummaryHeader({
+  decisions,
+  pendingCount,
+  isReadOnly,
+}: {
+  decisions: Decision[];
+  pendingCount: number;
+  isReadOnly: boolean;
+}) {
   const visible = decisions.filter((decision) => !decision.dismissed_at);
   const drift = visible.filter(isInDrift).length;
+  const provisional = visible.filter((decision) => Boolean(decision.open_transition_id)).length;
+  const toConfirm = isReadOnly ? provisional : Math.max(provisional, pendingCount);
   return (
     <div>
       <div
@@ -252,11 +199,12 @@ function BoardSummaryHeader({ decisions }: { decisions: Decision[] }) {
         }}
       >
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' }}>
-          Where the spec drifted from the work
+          The project map, decision by decision
         </h1>
         <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
-          {`${visible.length} decisions · `}
-          <span style={{ color: UI_COLORS.terracotta }}>{`${drift} in drift`}</span>
+          {`${visible.length} ${visible.length === 1 ? 'decision' : 'decisions'} · `}
+          <span style={{ color: UI_COLORS.terracottaText }}>{`${drift} in drift`}</span>
+          {` · ${toConfirm} to confirm`}
         </div>
       </div>
       <ul
@@ -264,23 +212,38 @@ function BoardSummaryHeader({ decisions }: { decisions: Decision[] }) {
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 16,
+          gap: 14,
           margin: '12px 0 0',
           padding: 0,
           listStyle: 'none',
           fontSize: 12,
-          color: UI_COLORS.muted,
+          color: UI_COLORS.label,
         }}
       >
         {LEGEND.map(({ state, label }) => (
           <li key={state} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <LegendMark state={state} />
+            <LegendPawn state={state} />
             <span>{label}</span>
-            <span className="hm-mono">
+            <span className="hm-mono" style={{ color: UI_COLORS.muted }}>
               {` · ${visible.filter((decision) => decision.state === state).length}`}
             </span>
           </li>
         ))}
+        <li style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <svg
+            width="21"
+            height="12"
+            viewBox="0 0 7 4"
+            aria-hidden="true"
+            style={{ shapeRendering: 'crispEdges' }}
+          >
+            <rect x="1" y="0" width="3" height="1" fill="#c9c6c0" />
+            <rect x="0" y="1" width="6" height="1" fill="#c9c6c0" />
+            <rect x="1" y="3" width="1" height="1" fill={UI_COLORS.rain} />
+            <rect x="4" y="3" width="1" height="1" fill={UI_COLORS.rain} />
+          </svg>
+          <span>Clouds and rain: how much drift is in the tile</span>
+        </li>
       </ul>
     </div>
   );
@@ -415,6 +378,7 @@ function ActiveBoardView({
   const currentStep = hasSteps ? steps[stepIndex] : null;
   const shownDay = currentStep ? utcDay(currentStep.occurred_at) : null;
   const specTitle = board.board?.spec_title ?? null;
+  const liveTileCount = tiles.filter((tile) => !tile.deleted_at).length;
 
   return (
     <main
@@ -439,33 +403,38 @@ function ActiveBoardView({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-              <circle cx="6" cy="10" r="3.2" fill={UI_COLORS.anthracite} />
-              <circle
-                cx="14"
-                cy="10"
-                r="3.2"
-                fill="none"
-                stroke={UI_COLORS.anthracite}
-                strokeWidth="1.2"
-                strokeDasharray="2 2"
-              />
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+              style={{ shapeRendering: 'crispEdges' }}
+            >
+              <rect x="2" y="8" width="6" height="6" fill={UI_COLORS.anthracite} />
+              <rect x="12" y="8" width="2" height="2" fill={UI_COLORS.anthracite} />
+              <rect x="16" y="8" width="2" height="2" fill={UI_COLORS.anthracite} />
+              <rect x="12" y="12" width="2" height="2" fill={UI_COLORS.anthracite} />
+              <rect x="16" y="12" width="2" height="2" fill={UI_COLORS.anthracite} />
             </svg>
             <span style={{ fontWeight: 600, letterSpacing: '-0.01em' }}>Helmuth</span>
           </div>
           <span style={{ color: UI_COLORS.muted }}>
             Confluence ›{' '}
             <span style={{ color: UI_COLORS.anthracite, fontWeight: 500 }}>
-              {specTitle ?? 'Specification'}
+              {specTitle ?? 'Your board'}
             </span>
           </span>
         </div>
-        {shownDay ? (
-          <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
-            As of <span style={{ color: UI_COLORS.anthracite }}>{shownDay}</span>
-            {isReadOnly ? <span style={{ color: UI_COLORS.terracotta }}> · read-only</span> : null}
-          </div>
-        ) : null}
+        <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
+          {shownDay ? (
+            <>
+              As of <span style={{ color: UI_COLORS.anthracite }}>{shownDay}</span>
+              {' · '}
+            </>
+          ) : null}
+          {`${liveTileCount} ${liveTileCount === 1 ? 'tile' : 'tiles'}`}
+          {isReadOnly ? <span style={{ color: UI_COLORS.terracotta }}> · read-only</span> : null}
+        </div>
       </header>
       <div style={{ maxWidth: 1400, margin: '0 auto', padding: '16px 28px 40px' }}>
         <PendingBanner board={board} onReload={onReload} readOnly={isReadOnly} />
@@ -486,25 +455,27 @@ function ActiveBoardView({
           <section
             className="hm-card"
             aria-label="Board"
-            style={{ flex: '999 1 640px', minWidth: 0, padding: '20px 22px' }}
+            style={{ flex: '999 1 720px', minWidth: 0, padding: '20px 22px' }}
           >
-            <BoardSummaryHeader decisions={decisions} />
-            <div style={{ overflowX: 'auto', marginTop: 12 }}>
-              <HexBoard
-                tiles={tiles}
-                decisions={decisions}
-                selectedDecisionId={selectedDecisionId}
-                readOnly={isReadOnly}
-                changedDecisionIds={changedDecisionIds}
-                onSelectDecision={handleSelectDecision}
-                onMoveDecision={handleMoveDecision}
-              />
-            </div>
+            <BoardSummaryHeader
+              decisions={decisions}
+              pendingCount={board.pending_count ?? 0}
+              isReadOnly={isReadOnly}
+            />
+            <HexBoard
+              tiles={tiles}
+              decisions={decisions}
+              selectedDecisionId={selectedDecisionId}
+              readOnly={isReadOnly}
+              changedDecisionIds={changedDecisionIds}
+              onSelectDecision={handleSelectDecision}
+              onMoveDecision={handleMoveDecision}
+            />
             {hasSteps ? (
               <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />
             ) : null}
           </section>
-          <div style={{ flex: '1 1 340px', minWidth: 0, maxWidth: 440 }}>
+          <aside style={{ flex: '1 1 360px', minWidth: 0, maxWidth: 440 }}>
             {selectedDecision ? (
               <PawnPanel
                 key={selectedDecision.id}
@@ -518,15 +489,9 @@ function ActiveBoardView({
                 onClose={() => setSelectedDecisionId(null)}
               />
             ) : (
-              <div className="hm-card" style={{ padding: '20px 22px', color: UI_COLORS.muted }}>
-                <div className="hm-eyebrow">Decision</div>
-                <p style={{ margin: '10px 0 0' }}>
-                  Select a pawn to see what the spec says, what the work does today and how it got
-                  there.
-                </p>
-              </div>
+              <BoardGuide steps={steps} tiles={tiles} />
             )}
-          </div>
+          </aside>
         </div>
       </div>
     </main>

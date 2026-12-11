@@ -1,98 +1,101 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent } from 'react';
 import type { Decision, Tile as TileModel } from '../api/client';
+import {
+  HEX_RADIUS,
+  MAX_PER_HEX,
+  PAWN_SPOTS,
+  assignTileSlots,
+  hexCenter,
+  hexKey,
+  hexPoints,
+  type HexCoord,
+} from './layout';
 import { isInDrift, OriginRuin, Pawn } from './Pawn';
-import { drawBiome } from './sprites/biomes';
-import { resolveTileColor, UI_COLORS } from './sprites/palette';
+import { resolveBiome, tileGroundPixels, weatherKind } from './sprites/biomes';
+import { UI_COLORS } from './sprites/palette';
 
-const SLOTS_PER_RING = 5;
 export const HEX_SHAPE = 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)';
-const HEX_POINTS = '25,0.5 75,0.5 99.5,50 75,99.5 25,99.5 0.5,50';
-
-export function slotCapacity(occupiedSlots: Iterable<number>): number {
-  let highest = 0;
-  for (const slot of occupiedSlots) {
-    if (slot > highest) highest = slot;
-  }
-  return (Math.floor(highest / SLOTS_PER_RING) + 1) * SLOTS_PER_RING;
-}
 
 type TileProps = {
   tile: TileModel;
+  cells: readonly HexCoord[];
   decisions: Decision[];
   ruins: Decision[];
-  left: number;
-  top: number;
-  width: number;
-  height: number;
   selectedDecisionId?: string | null;
   readOnly?: boolean;
-  highlighted?: boolean;
+  hovered?: boolean;
   changedDecisionIds?: ReadonlySet<string>;
+  onHover?: (tileId: string) => void;
   onSelectDecision?: (decision: Decision) => void;
   onDropDecision?: (decisionId: string, tileId: string) => void;
 };
 
 export function Tile({
   tile,
+  cells,
   decisions,
   ruins,
-  left,
-  top,
-  width,
-  height,
   selectedDecisionId,
   readOnly = false,
-  highlighted = false,
+  hovered = false,
   changedDecisionIds,
+  onHover,
   onSelectDecision,
   onDropDecision,
 }: TileProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const occupied: number[] = [];
-  const pawnBySlot = new Map<number, Decision>();
-  const unslotted: Decision[] = [];
-  for (const decision of decisions) {
-    if (decision.slot !== null && decision.slot !== undefined) {
-      occupied.push(decision.slot);
-      pawnBySlot.set(decision.slot, decision);
-    } else {
-      unslotted.push(decision);
-    }
-  }
-  const ruinBySlot = new Map<number, Decision>();
-  for (const decision of ruins) {
-    if (decision.ruin_slot !== null && decision.ruin_slot !== undefined) {
-      occupied.push(decision.ruin_slot);
-      ruinBySlot.set(decision.ruin_slot, decision);
-    }
-  }
-
-  let nextFallbackSlot = 0;
-  for (const decision of unslotted) {
-    while (pawnBySlot.has(nextFallbackSlot) || ruinBySlot.has(nextFallbackSlot)) {
-      nextFallbackSlot += 1;
-    }
-    occupied.push(nextFallbackSlot);
-    pawnBySlot.set(nextFallbackSlot, decision);
-    nextFallbackSlot += 1;
-  }
-
-  const capacity = slotCapacity(occupied);
+  const assignment = useMemo(
+    () => assignTileSlots(decisions, ruins),
+    [decisions, ruins],
+  );
+  const capacity = Math.max(cells.length * MAX_PER_HEX, assignment.capacity);
   const driftCount = decisions.filter(isInDrift).length;
-  const swatch = resolveTileColor(tile.color);
+  const weather = weatherKind(driftCount, decisions.length);
+  const biome = resolveBiome(tile.biome);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    drawBiome(canvas, tile.biome, tile.color, decisions.length, driftCount);
-  }, [tile.biome, tile.color, decisions.length, driftCount]);
+  const pixels = useMemo(
+    () =>
+      tileGroundPixels(
+        tile.id,
+        tile.biome,
+        cells,
+        decisions.length + ruins.length,
+        driftCount,
+        decisions.length,
+      ),
+    [tile.id, tile.biome, cells, decisions.length, ruins.length, driftCount],
+  );
+
+  const bounds = useMemo(() => {
+    const centers = cells.map((cell) => hexCenter(cell));
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [cx, cy] of centers) {
+      minX = Math.min(minX, cx - HEX_RADIUS - 6);
+      maxX = Math.max(maxX, cx + HEX_RADIUS + 6);
+      minY = Math.min(minY, cy - HEX_RADIUS - 6);
+      maxY = Math.max(maxY, cy + HEX_RADIUS + 6);
+    }
+    const byY = centers.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const top = byY[0] ?? [0, 0];
+    return {
+      x: Math.floor(minX),
+      y: Math.floor(minY),
+      w: Math.ceil(maxX - minX),
+      h: Math.ceil(maxY - minY),
+      top,
+      centers,
+    };
+  }, [cells]);
 
   const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
     if (readOnly) return;
     event.preventDefault();
     setDragOver(true);
+    onHover?.(tile.id);
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -115,18 +118,17 @@ export function Tile({
     }
   };
 
-  const columns = capacity <= 5 ? 3 : 5;
-  const pawnSize = capacity <= 5 ? 22 : capacity <= 10 ? 16 : 14;
-  const slotIndexes = Array.from({ length: capacity }, (_, index) => index);
-  const stroke = dragOver || highlighted ? UI_COLORS.terracotta : UI_COLORS.hexStroke;
+  const lifted = !readOnly && (hovered || dragOver);
+  const stroke = dragOver ? UI_COLORS.anthracite : 'transparent';
 
   return (
     <div
-      className="hex-tile"
+      className="hex-tile sd-tile"
       data-tile-id={tile.id}
       data-slot-count={String(capacity)}
-      data-q={tile.q}
-      data-r={tile.r}
+      data-q={String(tile.q)}
+      data-r={String(tile.r)}
+      data-weather={weather}
       title={tile.description}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -134,141 +136,167 @@ export function Tile({
       onDrop={handleDrop}
       style={{
         position: 'absolute',
-        left,
-        top,
-        width,
-        height,
-        clipPath: HEX_SHAPE,
-        background: swatch.surface,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        textAlign: 'center',
-        padding: '14px 18px 12px',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
+        left: 0,
+        top: 0,
+        width: 0,
+        height: 0,
+        overflow: 'visible',
+        pointerEvents: 'none',
+        zIndex: lifted ? 2 : 1,
+        transform: lifted ? 'translateY(-6px)' : 'translateY(0)',
+        filter: lifted ? 'drop-shadow(0 6px 0 rgba(31, 30, 28, 0.25))' : 'none',
       }}
     >
-      <canvas
-        ref={canvasRef}
-        width={Math.round(width)}
-        height={Math.round(height)}
+      <svg
+        width={bounds.w}
+        height={bounds.h}
+        viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
         aria-hidden="true"
         style={{
           position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
+          left: bounds.x,
+          top: bounds.y,
+          shapeRendering: 'crispEdges',
+          overflow: 'visible',
           pointerEvents: 'none',
-          imageRendering: 'pixelated',
-        }}
-      />
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-      >
-        <polygon
-          points={HEX_POINTS}
-          fill="none"
-          stroke={stroke}
-          strokeWidth={dragOver || highlighted ? 1.5 : 1}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          marginBottom: 4,
-          padding: '1px 6px',
-          borderRadius: 3,
-          background: 'rgba(251, 250, 247, 0.82)',
-          maxWidth: '100%',
         }}
       >
-        <span
-          style={{
-            fontSize: 10.5,
-            fontWeight: 600,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
-            color: UI_COLORS.label,
-            lineHeight: 1.2,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            maxWidth: '100%',
-          }}
-        >
-          {tile.title}
-        </span>
-        <span
-          className="hm-mono"
-          title={`${driftCount} of ${decisions.length} in drift`}
-          style={{
-            fontSize: 11,
-            lineHeight: 1.2,
-            color: driftCount > 0 ? UI_COLORS.terracotta : UI_COLORS.muted,
-          }}
-        >
-          {`${driftCount}/${decisions.length}`}
-        </span>
-      </div>
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          display: 'grid',
-          gridTemplateColumns: `repeat(${columns}, ${pawnSize + 4}px)`,
-          gap: 2,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        {slotIndexes.map((slotIndex) => {
-          const pawnDecision = pawnBySlot.get(slotIndex);
-          const ruinDecision = ruinBySlot.get(slotIndex);
+        {pixels.map((rect, index) => (
+          <rect
+            key={index}
+            x={rect.x}
+            y={rect.y}
+            width={rect.w}
+            height={rect.h}
+            fill={rect.f}
+          />
+        ))}
+        {cells.map((cell, index) => {
+          const [cx, cy] = bounds.centers[index];
           return (
-            <div
-              key={slotIndex}
+            <polygon
+              key={hexKey(cell)}
+              data-testid="tile-hex"
+              data-tile-id={tile.id}
+              data-q={String(cell[0])}
+              data-r={String(cell[1])}
+              points={hexPoints(cx, cy, HEX_RADIUS - 3)}
+              onMouseEnter={() => onHover?.(tile.id)}
               style={{
-                width: pawnSize + 4,
-                height: pawnSize + 4,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                fill: 'transparent',
+                stroke,
+                strokeWidth: 3,
+                pointerEvents: 'all',
               }}
-            >
-              {pawnDecision ? (
-                <Pawn
-                  decision={pawnDecision}
-                  pawnSet={tile.pawn_set}
-                  tileColor={tile.color}
-                  size={pawnSize}
-                  selected={pawnDecision.id === selectedDecisionId}
-                  readOnly={readOnly}
-                  changed={changedDecisionIds?.has(pawnDecision.id) ?? false}
-                  onSelect={onSelectDecision}
-                />
-              ) : ruinDecision ? (
-                <OriginRuin
-                  decision={ruinDecision}
-                  tileId={tile.id}
-                  slot={slotIndex}
-                  pawnSet={tile.pawn_set}
-                  size={pawnSize}
-                  onSelect={onSelectDecision}
-                />
-              ) : null}
-            </div>
+            />
           );
         })}
+      </svg>
+
+      {assignment.ruinSlots.map(({ decision, slot }) => {
+        const hexIndex = Math.min(cells.length - 1, Math.floor(slot / MAX_PER_HEX));
+        const coord = cells[hexIndex];
+        const [cx, cy] = bounds.centers[hexIndex];
+        const [ox, oy] = PAWN_SPOTS[slot % MAX_PER_HEX];
+        return (
+          <div
+            key={`ruin-${decision.id}-${slot}`}
+            style={{
+              position: 'absolute',
+              left: cx + ox,
+              top: cy + oy,
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'auto',
+            }}
+          >
+            <OriginRuin
+              decision={decision}
+              tileId={tile.id}
+              slot={slot}
+              hexCoord={coord}
+              onSelect={onSelectDecision}
+            />
+          </div>
+        );
+      })}
+
+      {assignment.pawnSlots.map(({ decision, slot }) => {
+        const hexIndex = Math.min(cells.length - 1, Math.floor(slot / MAX_PER_HEX));
+        const coord = cells[hexIndex];
+        const [cx, cy] = bounds.centers[hexIndex];
+        const [ox, oy] = PAWN_SPOTS[slot % MAX_PER_HEX];
+        return (
+          <div
+            key={decision.id}
+            style={{
+              position: 'absolute',
+              left: cx + ox,
+              top: cy + oy,
+              transform: 'translate(-50%, -50%)',
+              transition: 'left 0.5s steps(5, end), top 0.5s steps(5, end)',
+              pointerEvents: 'auto',
+            }}
+          >
+            <Pawn
+              decision={decision}
+              pawnSet={tile.pawn_set}
+              tileColor={tile.color}
+              hexCoord={coord}
+              slot={slot}
+              selected={decision.id === selectedDecisionId}
+              readOnly={readOnly}
+              changed={changedDecisionIds?.has(decision.id) ?? false}
+              onSelect={onSelectDecision}
+            />
+          </div>
+        );
+      })}
+
+      <div
+        style={{
+          position: 'absolute',
+          left: bounds.top[0],
+          top: bounds.top[1] - HEX_RADIUS * 0.866 + 6,
+          transform: 'translate(-50%, 0)',
+          pointerEvents: 'none',
+        }}
+      >
+        <button
+          className="sd-btn"
+          type="button"
+          onFocus={() => onHover?.(tile.id)}
+          onClick={() => onHover?.(tile.id)}
+          aria-label={`${tile.title}: ${decisions.length} decisions, ${driftCount} in drift`}
+          style={{
+            pointerEvents: 'auto',
+            padding: '2px 8px',
+            border: `2px solid ${biome.frame}`,
+            background: UI_COLORS.tileSurface,
+            color: UI_COLORS.anthracite,
+            cursor: 'pointer',
+            font: 'inherit',
+            fontSize: 11,
+            fontWeight: 600,
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+          }}
+        >
+          <span>{tile.title}</span>
+          <span
+            className="hm-mono"
+            title={`${driftCount} of ${decisions.length} in drift`}
+            style={{
+              fontWeight: 500,
+              color: driftCount > 0 ? UI_COLORS.terracottaText : UI_COLORS.muted,
+            }}
+          >
+            {`${driftCount}/${decisions.length}`}
+          </span>
+        </button>
       </div>
     </div>
   );

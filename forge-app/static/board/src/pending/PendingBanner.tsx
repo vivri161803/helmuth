@@ -42,7 +42,6 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
   const [error, setError] = useState<string | null>(null);
   const running = started ?? (isActive(board.job) ? (board.job ?? null) : null);
   const lastRefresh = board.board?.last_refresh_at;
-  const pending = board.pending_count ?? 0;
   const stopped = running ? null : failure(board.job);
 
   async function refresh() {
@@ -69,7 +68,6 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
       <span className="hm-mono" style={{ fontSize: 12 }}>
         {lastRefresh ? `Last refresh: ${formatDate(lastRefresh)}` : 'Not refreshed yet'}
       </span>
-      <strong className="hm-mono" style={{ fontSize: 12 }}>{pending} to confirm</strong>
       {board.board?.budget_exceeded ? <span>Daily model spending limit reached.</span> : null}
       {running ? <JobProgress job={running} onFinished={finished} label="Refreshing the board…" /> : null}
       {stopped ? <p role="status">{stopped}</p> : null}

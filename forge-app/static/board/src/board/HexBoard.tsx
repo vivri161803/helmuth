@@ -1,39 +1,46 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import type { Decision, Tile as TileModel } from '../api/client';
 import { Bench } from './Bench';
 import { EmptySlot } from './EmptySlot';
-import { isInDrift } from './Pawn';
+import {
+  HEX_RADIUS,
+  MAX_PER_HEX,
+  freeNeighbors,
+  hexCenter,
+  hexKey,
+  hexesNeeded,
+  layoutTiles,
+} from './layout';
+import { UI_COLORS } from './sprites/palette';
 import { Tile } from './Tile';
 
-const GRID_RADIUS = 2;
-const HEX_SIZE = 74;
-const HEX_WIDTH = 2 * HEX_SIZE;
-const HEX_HEIGHT = Math.sqrt(3) * HEX_SIZE;
-const HEX_GAP = 4;
+const VIEWPORT_HEIGHT = 720;
+const DEFAULT_VIEWPORT_WIDTH = 900;
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 2;
+const ZOOM_FACTOR = 1.25;
 
-type Position = { q: number; r: number };
+type ViewState = {
+  x: number;
+  y: number;
+  z: number;
+};
 
-function boardPositions(): Position[] {
-  const positions: Position[] = [];
-  for (let q = -GRID_RADIUS; q <= GRID_RADIUS; q += 1) {
-    for (let r = -GRID_RADIUS; r <= GRID_RADIUS; r += 1) {
-      if (Math.abs(q + r) <= GRID_RADIUS) positions.push({ q, r });
-    }
-  }
-  return positions;
-}
-
-const STEP_X = (HEX_SIZE + HEX_GAP / Math.sqrt(3)) * 1.5;
-const STEP_Y = HEX_HEIGHT + HEX_GAP;
-
-function centre({ q, r }: Position) {
-  return {
-    left: STEP_X * (q + GRID_RADIUS),
-    top: STEP_Y * (r + q / 2) + STEP_Y * GRID_RADIUS,
-  };
-}
-
-const BOARD_WIDTH = STEP_X * 2 * GRID_RADIUS + HEX_WIDTH;
-const BOARD_HEIGHT = STEP_Y * 2 * GRID_RADIUS + HEX_HEIGHT;
+type PanState = {
+  sx: number;
+  sy: number;
+  x0: number;
+  y0: number;
+  z: number;
+  k: number;
+  pid: number;
+};
 
 type HexBoardProps = {
   tiles: TileModel[];
@@ -54,74 +61,377 @@ export function HexBoard({
   onSelectDecision,
   onMoveDecision,
 }: HexBoardProps) {
-  const live = tiles.filter((tile) => !tile.deleted_at);
-  const tilesById = new Map(live.map((tile) => [tile.id, tile]));
-  const occupied = new Set(live.map((tile) => `${tile.q},${tile.r}`));
-  const empty = boardPositions().filter(({ q, r }) => !occupied.has(`${q},${r}`));
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<PanState | null>(null);
+  const [userView, setUserView] = useState<ViewState | null>(null);
+  const [panning, setPanning] = useState(false);
+  const [hoveredTileId, setHoveredTileId] = useState<string | null>(null);
+  const [viewportWidth, setViewportWidth] = useState<number>(
+    DEFAULT_VIEWPORT_WIDTH,
+  );
 
-  const visibleDecisions = (decisions ?? []).filter((decision) => !decision.dismissed_at);
-  const byTile = new Map<string, Decision[]>();
-  const ruinsByTile = new Map<string, Decision[]>();
-  const benchDecisions: Decision[] = [];
+  useEffect(() => {
+    const updateWidth = () => {
+      const width = viewportRef.current?.clientWidth;
+      if (width && width > 0) setViewportWidth(width);
+    };
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
 
-  for (const decision of visibleDecisions) {
-    if (decision.tile_id && tilesById.has(decision.tile_id)) {
-      const list = byTile.get(decision.tile_id) ?? [];
-      list.push(decision);
-      byTile.set(decision.tile_id, list);
-    } else {
-      benchDecisions.push(decision);
+  const live = useMemo(
+    () => tiles.filter((tile) => !tile.deleted_at),
+    [tiles],
+  );
+  const tilesById = useMemo(
+    () => new Map(live.map((tile) => [tile.id, tile])),
+    [live],
+  );
+
+  const visibleDecisions = useMemo(
+    () => (decisions ?? []).filter((decision) => !decision.dismissed_at),
+    [decisions],
+  );
+
+  const { byTile, ruinsByTile, benchDecisions } = useMemo(() => {
+    const byTileMap = new Map<string, Decision[]>();
+    const ruinsMap = new Map<string, Decision[]>();
+    const bench: Decision[] = [];
+
+    for (const decision of visibleDecisions) {
+      if (decision.tile_id && tilesById.has(decision.tile_id)) {
+        const list = byTileMap.get(decision.tile_id) ?? [];
+        list.push(decision);
+        byTileMap.set(decision.tile_id, list);
+      } else {
+        bench.push(decision);
+      }
+      if (
+        decision.ruin_tile_id &&
+        decision.ruin_slot !== null &&
+        decision.ruin_slot !== undefined &&
+        tilesById.has(decision.ruin_tile_id)
+      ) {
+        const list = ruinsMap.get(decision.ruin_tile_id) ?? [];
+        list.push(decision);
+        ruinsMap.set(decision.ruin_tile_id, list);
+      }
     }
+
+    return { byTile: byTileMap, ruinsByTile: ruinsMap, benchDecisions: bench };
+  }, [visibleDecisions, tilesById]);
+
+  const layout = useMemo(() => {
+    const needed: Record<string, number> = {};
+    for (const tile of live) {
+      needed[tile.id] = hexesNeeded(visibleDecisions, tile.id);
+    }
+    return layoutTiles(live, needed);
+  }, [live, visibleDecisions]);
+
+  const freeCells = useMemo(
+    () => (readOnly ? [] : freeNeighbors(layout.regions, layout.owner)),
+    [readOnly, layout],
+  );
+
+  const fitView = useMemo<ViewState>(() => {
+    let bx0 = Infinity;
+    let bx1 = -Infinity;
+    let by0 = Infinity;
+    let by1 = -Infinity;
+
+    for (const tile of live) {
+      const cells = layout.regions[tile.id] ?? [[tile.q, tile.r]];
+      for (const cell of cells) {
+        const [x, y] = hexCenter(cell);
+        bx0 = Math.min(bx0, x - HEX_RADIUS);
+        bx1 = Math.max(bx1, x + HEX_RADIUS);
+        by0 = Math.min(by0, y - HEX_RADIUS);
+        by1 = Math.max(by1, y + HEX_RADIUS);
+      }
+    }
+
+    for (const cell of freeCells) {
+      const [x, y] = hexCenter(cell);
+      bx0 = Math.min(bx0, x - HEX_RADIUS);
+      bx1 = Math.max(bx1, x + HEX_RADIUS);
+      by0 = Math.min(by0, y - HEX_RADIUS);
+      by1 = Math.max(by1, y + HEX_RADIUS);
+    }
+
+    if (bx0 === Infinity) {
+      bx0 = -2 * HEX_RADIUS;
+      bx1 = 2 * HEX_RADIUS;
+      by0 = -2 * HEX_RADIUS;
+      by1 = 2 * HEX_RADIUS;
+    }
+
+    const fw = bx1 - bx0 + 40;
+    const fh = by1 - by0 + 90;
+    const z = Math.max(
+      MIN_ZOOM,
+      Math.min(1, viewportWidth / fw, VIEWPORT_HEIGHT / fh),
+    );
+    return {
+      z,
+      x: -((bx0 + bx1) / 2) * z,
+      y: -((by0 + by1) / 2) * z + 10,
+    };
+  }, [live, layout, freeCells, viewportWidth]);
+
+  const activeView = userView ?? fitView;
+
+  const handlePanDown = (event: PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
     if (
-      decision.ruin_tile_id &&
-      decision.ruin_slot !== null &&
-      decision.ruin_slot !== undefined &&
-      tilesById.has(decision.ruin_tile_id)
+      !target ||
+      target.getAttribute('data-pan') !== '1' ||
+      (event.button !== undefined && event.button !== 0)
     ) {
-      const ruinList = ruinsByTile.get(decision.ruin_tile_id) ?? [];
-      ruinList.push(decision);
-      ruinsByTile.set(decision.ruin_tile_id, ruinList);
+      return;
     }
-  }
-
-  const driftRatio = (tileId: string) => {
-    const list = byTile.get(tileId) ?? [];
-    return list.length === 0 ? 0 : list.filter(isInDrift).length / list.length;
+    const element = event.currentTarget;
+    const rectWidth = element.getBoundingClientRect().width;
+    const k =
+      element.offsetWidth > 0 && rectWidth > 0
+        ? rectWidth / element.offsetWidth
+        : 1;
+    panRef.current = {
+      sx: event.clientX,
+      sy: event.clientY,
+      x0: activeView.x,
+      y0: activeView.y,
+      z: activeView.z,
+      k,
+      pid: event.pointerId,
+    };
+    try {
+      element.setPointerCapture(event.pointerId);
+    } catch {
+      void 0;
+    }
+    setPanning(true);
+    setUserView({ x: activeView.x, y: activeView.y, z: activeView.z });
   };
-  const highestRatio = live.reduce((highest, tile) => Math.max(highest, driftRatio(tile.id)), 0);
+
+  const handlePanMove = (event: PointerEvent<HTMLDivElement>) => {
+    const current = panRef.current;
+    if (!current || current.pid !== event.pointerId) return;
+    setUserView({
+      x: current.x0 + (event.clientX - current.sx) / current.k,
+      y: current.y0 + (event.clientY - current.sy) / current.k,
+      z: current.z,
+    });
+  };
+
+  const handlePanUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!panRef.current) return;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      void 0;
+    }
+    panRef.current = null;
+    setPanning(false);
+  };
+
+  const handleZoomIn = () => {
+    setUserView((current) => {
+      const base = current ?? fitView;
+      const nextZ = Math.min(MAX_ZOOM, base.z * ZOOM_FACTOR);
+      const ratio = nextZ / base.z;
+      return { x: base.x * ratio, y: base.y * ratio, z: nextZ };
+    });
+  };
+
+  const handleZoomOut = () => {
+    setUserView((current) => {
+      const base = current ?? fitView;
+      const nextZ = Math.max(MIN_ZOOM, base.z / ZOOM_FACTOR);
+      const ratio = nextZ / base.z;
+      return { x: base.x * ratio, y: base.y * ratio, z: nextZ };
+    });
+  };
+
+  const handleFit = () => {
+    setUserView(null);
+  };
 
   return (
-    <div style={{ width: BOARD_WIDTH, maxWidth: '100%', margin: '0 auto' }}>
+    <div>
       <div
-        className="hex-board"
-        style={{ position: 'relative', width: BOARD_WIDTH, height: BOARD_HEIGHT, margin: '0 auto' }}
+        ref={viewportRef}
+        data-testid="board-viewport"
+        data-pan="1"
+        onMouseLeave={() => setHoveredTileId(null)}
+        onPointerDown={handlePanDown}
+        onPointerMove={handlePanMove}
+        onPointerUp={handlePanUp}
+        onPointerCancel={handlePanUp}
+        style={{
+          position: 'relative',
+          height: VIEWPORT_HEIGHT,
+          marginTop: 10,
+          overflow: 'hidden',
+          border: `2px solid ${UI_COLORS.line}`,
+          backgroundColor: UI_COLORS.viewportBg,
+          backgroundImage: `radial-gradient(${UI_COLORS.viewportDot} 1.5px, transparent 1.5px)`,
+          backgroundSize: '18px 18px',
+          backgroundPosition: `calc(50% + ${activeView.x.toFixed(0)}px) calc(50% + ${activeView.y.toFixed(0)}px)`,
+          cursor: panning ? 'grabbing' : 'grab',
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
       >
-        {empty.map((position) => (
-          <EmptySlot
-            key={`empty-${position.q},${position.r}`}
-            {...centre(position)}
-            width={HEX_WIDTH}
-            height={HEX_HEIGHT}
-          />
-        ))}
-        {live.map((tile) => (
-          <Tile
-            key={tile.id}
-            tile={tile}
-            decisions={byTile.get(tile.id) ?? []}
-            ruins={ruinsByTile.get(tile.id) ?? []}
-            {...centre(tile)}
-            width={HEX_WIDTH}
-            height={HEX_HEIGHT}
-            selectedDecisionId={selectedDecisionId}
-            readOnly={readOnly}
-            highlighted={highestRatio > 0 && driftRatio(tile.id) === highestRatio}
-            changedDecisionIds={changedDecisionIds}
-            onSelectDecision={onSelectDecision}
-            onDropDecision={readOnly ? undefined : onMoveDecision}
-          />
-        ))}
+        <div
+          className="hex-board"
+          data-testid="board-world"
+          data-pan="1"
+          data-x={String(activeView.x)}
+          data-y={String(activeView.y)}
+          data-zoom={String(activeView.z)}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            width: 1,
+            height: 1,
+            transform: `translate(${activeView.x.toFixed(1)}px, ${activeView.y.toFixed(1)}px) scale(${activeView.z.toFixed(4)})`,
+            transformOrigin: '0 0',
+            transition: panning ? 'none' : 'transform 0.35s steps(5, end)',
+          }}
+        >
+          {freeCells.map((coord) => (
+            <EmptySlot
+              key={`empty-${hexKey(coord)}`}
+              coord={coord}
+              onEnter={() => setHoveredTileId(null)}
+            />
+          ))}
+          {live.map((tile) => (
+            <Tile
+              key={tile.id}
+              tile={tile}
+              cells={layout.regions[tile.id] ?? [[tile.q, tile.r]]}
+              decisions={byTile.get(tile.id) ?? []}
+              ruins={ruinsByTile.get(tile.id) ?? []}
+              selectedDecisionId={selectedDecisionId}
+              readOnly={readOnly}
+              hovered={hoveredTileId === tile.id}
+              changedDecisionIds={changedDecisionIds}
+              onHover={setHoveredTileId}
+              onSelectDecision={onSelectDecision}
+              onDropDecision={readOnly ? undefined : onMoveDecision}
+            />
+          ))}
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            right: 10,
+            bottom: 10,
+            display: 'flex',
+            gap: 6,
+            alignItems: 'center',
+            zIndex: 3,
+          }}
+        >
+          <button
+            className="sd-mini"
+            type="button"
+            onClick={handleZoomOut}
+            aria-label="Zoom out"
+            style={{
+              width: 32,
+              height: 32,
+              padding: 0,
+              border: `2px solid ${UI_COLORS.anthracite}`,
+              boxShadow: `2px 2px 0 ${UI_COLORS.anthracite}`,
+              color: UI_COLORS.anthracite,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              aria-hidden="true"
+              style={{ shapeRendering: 'crispEdges' }}
+            >
+              <rect x="1" y="5" width="10" height="2" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            className="sd-mini"
+            type="button"
+            onClick={handleZoomIn}
+            aria-label="Zoom in"
+            style={{
+              width: 32,
+              height: 32,
+              padding: 0,
+              border: `2px solid ${UI_COLORS.anthracite}`,
+              boxShadow: `2px 2px 0 ${UI_COLORS.anthracite}`,
+              color: UI_COLORS.anthracite,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              aria-hidden="true"
+              style={{ shapeRendering: 'crispEdges' }}
+            >
+              <rect x="1" y="5" width="10" height="2" fill="currentColor" />
+              <rect x="5" y="1" width="2" height="10" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            className="sd-mini"
+            type="button"
+            onClick={handleFit}
+            style={{
+              height: 32,
+              padding: '0 10px',
+              border: `2px solid ${UI_COLORS.anthracite}`,
+              boxShadow: `2px 2px 0 ${UI_COLORS.anthracite}`,
+              color: UI_COLORS.anthracite,
+              cursor: 'pointer',
+              font: 'inherit',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            Fit
+          </button>
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: 10,
+            bottom: 10,
+            padding: '4px 8px',
+            background: 'rgba(251, 250, 247, 0.9)',
+            fontSize: 12,
+            color: UI_COLORS.label,
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        >
+          {`Drag background to pan · max ${MAX_PER_HEX} decisions per hex`}
+        </div>
       </div>
+
       {decisions !== undefined ? (
         <Bench
           decisions={benchDecisions}

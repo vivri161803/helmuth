@@ -59,54 +59,56 @@ export function Bench({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       style={{
-        marginTop: 12,
-        padding: '10px 14px',
-        minHeight: 54,
-        background: UI_COLORS.tileSurface,
+        marginTop: 6,
+        padding: '10px 12px',
+        minHeight: 44,
+        background: UI_COLORS.ivoryBg,
         border: dragOver
-          ? `1.5px solid ${UI_COLORS.terracotta}`
-          : `1px dashed ${UI_COLORS.hexStroke}`,
-        borderRadius: 8,
+          ? `2px solid ${UI_COLORS.terracotta}`
+          : `2px dashed ${UI_COLORS.lineStrong}`,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
+        alignItems: 'center',
+        gap: 12,
+        flexWrap: 'wrap',
+        boxSizing: 'border-box',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span className="hm-eyebrow" style={{ color: UI_COLORS.label }}>
-          Other
-        </span>
-        <span className="hm-mono" style={{ fontSize: 11, color: UI_COLORS.muted }}>
-          {decisions.length}
-        </span>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: '0.07em',
+          textTransform: 'uppercase',
+          color: UI_COLORS.label,
+        }}
+      >
+        {`Other · ${decisions.length}`}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {decisions.length === 0 ? (
-          <span style={{ fontSize: 12, color: UI_COLORS.muted }}>
-            Drop a decision here to place it outside any tile.
-          </span>
-        ) : (
-          decisions.map((decision) => {
-            const proposedTile = decision.pending_tile_id
-              ? tilesById.get(decision.pending_tile_id)
-              : undefined;
-            return (
-              <Pawn
-                key={decision.id}
-                decision={decision}
-                pawnSet="torri"
-                tileColor="inchiostro"
-                size={24}
-                selected={decision.id === selectedDecisionId}
-                proposedTileTitle={proposedTile?.title ?? null}
-                readOnly={readOnly}
-                changed={changedDecisionIds?.has(decision.id) ?? false}
-                onSelect={onSelectDecision}
-              />
-            );
-          })
-        )}
-      </div>
+      {decisions.length === 0 ? (
+        <span style={{ fontSize: 12, color: UI_COLORS.muted }}>
+          Decisions without a tile. Drag them onto a tile to assign them.
+        </span>
+      ) : (
+        decisions.map((decision) => {
+          const proposedTile = decision.pending_tile_id
+            ? tilesById.get(decision.pending_tile_id)
+            : undefined;
+          return (
+            <Pawn
+              key={decision.id}
+              decision={decision}
+              pawnSet="edifici"
+              tileColor="inchiostro"
+              selected={decision.id === selectedDecisionId}
+              proposedTileTitle={proposedTile?.title ?? null}
+              readOnly={readOnly}
+              changed={changedDecisionIds?.has(decision.id) ?? false}
+              benchStyle
+              onSelect={onSelectDecision}
+            />
+          );
+        })
+      )}
     </section>
   );
 }

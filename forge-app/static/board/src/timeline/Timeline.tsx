@@ -112,8 +112,8 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
     <section
       aria-label="Timeline"
       style={{
-        marginTop: 22,
-        paddingTop: 18,
+        marginTop: 18,
+        paddingTop: 16,
         borderTop: `1px solid ${UI_COLORS.line}`,
         display: 'flex',
         flexDirection: 'column',
@@ -158,13 +158,19 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
               display: 'grid',
               gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
               alignItems: 'end',
-              height: 46,
+              height: 40,
             }}
           >
-            {days.map((bucket) => {
-              const height = Math.max(4, Math.round((bucket.count / maxDayCount) * 40));
+            {days.map((bucket, index) => {
+              const height = Math.max(4, Math.round((bucket.count / maxDayCount) * 36));
               const isActive = bucket.day === activeDay;
               const isPast = bucket.day <= activeDay;
+              const barColor =
+                index === 0
+                  ? UI_COLORS.anthracite
+                  : isPast
+                    ? UI_COLORS.terracotta
+                    : '#ddd8ce';
               return (
                 <button
                   key={bucket.day}
@@ -178,7 +184,7 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
                   title={`${bucket.day}: ${bucket.count} ${bucket.count === 1 ? 'step' : 'steps'}`}
                   onClick={() => handleDayClick(bucket.lastStepIndex)}
                   style={{
-                    height: 46,
+                    height: 40,
                     padding: 0,
                     border: 0,
                     background: 'transparent',
@@ -192,8 +198,7 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
                     style={{
                       width: 10,
                       height,
-                      borderRadius: 2,
-                      background: isPast ? UI_COLORS.terracotta : '#ddd8ce',
+                      background: barColor,
                       outline: isActive ? `1px solid ${UI_COLORS.anthracite}` : undefined,
                       outlineOffset: 1,
                       transition: 'background 0.3s',
@@ -249,7 +254,11 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
           color: UI_COLORS.muted,
         }}
       >
-        <span>Bars: decision changes per day. Press play to replay the game.</span>
+        <span>
+          {isHistorical
+            ? 'You are looking at the past: go back to today to change the board.'
+            : 'You can change the board only today. Go back in time to see how it was.'}
+        </span>
         <span
           className="hm-mono"
           style={{

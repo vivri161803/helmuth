@@ -1,199 +1,263 @@
-import { resolveTileColor, UI_COLORS } from './palette';
+import {
+  CELL_SIZE,
+  HEX_DIRS,
+  HEX_NORMALS,
+  HEX_RADIUS,
+  SQ3,
+  hexAdd,
+  hexAt,
+  hexCenter,
+  hexKey,
+  type HexCoord,
+} from '../layout';
+import { UI_COLORS } from './palette';
 
-type BiomePattern = {
-  base: string;
-  mid: string;
-  detail: string;
-  grid: readonly string[];
+export type BiomeSpec = {
+  g: string;
+  g2: string;
+  d: string;
+  frame: string;
 };
 
-export const BIOMES: Record<string, BiomePattern> = {
-  montagna: {
-    base: '#ece8df',
-    mid: '#d4cfc4',
-    detail: '#a8a296',
-    grid: [
-      '........',
-      '...2....',
-      '..232...',
-      '.23322..',
-      '2332232.',
-      '22222222',
-      '11111111',
-      '11111111',
-    ],
-  },
-  prateria: {
-    base: '#edf2e4',
-    mid: '#d7e3c5',
-    detail: '#b5ca9a',
-    grid: [
-      '........',
-      '........',
-      '..2...2.',
-      '.232.232',
-      '11211121',
-      '11111111',
-      '12111121',
-      '11111111',
-    ],
-  },
-  mare: {
-    base: '#e5eef4',
-    mid: '#c8dce8',
-    detail: '#9ebdd1',
-    grid: [
-      '........',
-      '.22..22.',
-      '11111111',
-      '11331111',
-      '11111122',
-      '22111111',
-      '11113311',
-      '11111111',
-    ],
-  },
-  tundra: {
-    base: '#eef1f5',
-    mid: '#d8dfe8',
-    detail: '#b6c3d4',
-    grid: [
-      '..3..3..',
-      '........',
-      '.222....',
-      '11112221',
-      '11111111',
-      '12211131',
-      '11111111',
-      '11111111',
-    ],
-  },
-  palude: {
-    base: '#e6ece4',
-    mid: '#cad6c5',
-    detail: '#9db097',
-    grid: [
-      '........',
-      '....2...',
-      '.22232..',
-      '11211111',
-      '11112221',
-      '13311111',
-      '11111331',
-      '11111111',
-    ],
-  },
-  foresta: {
-    base: '#e5efe7',
-    mid: '#c6dbc9',
-    detail: '#94b89a',
-    grid: [
-      '..3..3..',
-      '.333333.',
-      '.232232.',
-      '..2..2..',
-      '11111111',
-      '12111211',
-      '11111111',
-      '11111111',
-    ],
-  },
-  deserto: {
-    base: '#f5efe0',
-    mid: '#e6d8b8',
-    detail: '#cbb589',
-    grid: [
-      '........',
-      '........',
-      '..222...',
-      '.23332..',
-      '23333222',
-      '11111111',
-      '11211111',
-      '11111121',
-    ],
-  },
-  vulcano: {
-    base: '#efe8e4',
-    mid: '#d6c8c0',
-    detail: '#b49587',
-    grid: [
-      '...33...',
-      '..2222..',
-      '.223322.',
-      '22222222',
-      '11222211',
-      '11111111',
-      '11121111',
-      '11111111',
-    ],
-  },
+export type WeatherKind = 'clear' | 'clouds' | 'rain';
+
+export type PixelRect = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  f: string;
 };
 
-export function drawBiome(
-  canvas: HTMLCanvasElement,
+type CachedGround = {
+  rects: PixelRect[];
+  shuffled: [number, number][];
+  inside: Record<string, boolean>;
+};
+
+export const BIOMES: Record<string, BiomeSpec> = {
+  prateria: { g: '#9cb071', g2: '#8fa466', d: '#6e8f55', frame: '#3f5a2c' },
+  foresta: { g: '#6e8f55', g2: '#63814c', d: '#3f5f36', frame: '#2e4626' },
+  montagna: { g: '#8e8a80', g2: '#7f7b72', d: '#e8e6df', frame: '#4a4740' },
+  tundra: { g: '#c9d3d2', g2: '#b9c4c3', d: '#8fa3a8', frame: '#3e5459' },
+  deserto: { g: '#d8c08a', g2: '#cdb37c', d: '#b0915a', frame: '#6b5428' },
+  lava: { g: '#4a3a36', g2: '#5a4640', d: '#8c3b2e', frame: '#3a2a26' },
+  vulcano: { g: '#4a3a36', g2: '#5a4640', d: '#8c3b2e', frame: '#3a2a26' },
+  mare: { g: '#4f86a8', g2: '#457a9b', d: '#8db8d0', frame: '#1f4a66' },
+  palude: { g: '#6f7a52', g2: '#626c48', d: '#4a5a3a', frame: '#3a4228' },
+};
+
+const CLOUD_OFFSETS: readonly [number, number][] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+  [2, 1],
+  [3, 1],
+];
+
+const RAIN_OFFSETS: readonly [number, number][] = [
+  [0, 3],
+  [0, 4],
+  [2, 3],
+  [2, 4],
+  [1, 5],
+];
+
+const GROUND_CACHE = new Map<string, CachedGround>();
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashStr(value: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    h ^= value.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function resolveBiome(name: string): BiomeSpec {
+  return BIOMES[name] ?? BIOMES.montagna;
+}
+
+export function weatherKind(driftCount: number, totalCount: number): WeatherKind {
+  if (totalCount === 0 || driftCount === 0) return 'clear';
+  return driftCount / totalCount < 0.4 ? 'clouds' : 'rain';
+}
+
+function baseGround(
+  tileId: string,
   biomeName: string,
-  colorName: string,
-  decisionCount: number,
+  cells: readonly HexCoord[],
+): CachedGround {
+  const cacheKey = `${tileId}:${biomeName}:${cells.map(hexKey).join(';')}`;
+  const existing = GROUND_CACHE.get(cacheKey);
+  if (existing) return existing;
+
+  const biome = resolveBiome(biomeName);
+  const cellSet: Record<string, boolean> = {};
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+
+  for (const cell of cells) {
+    cellSet[hexKey(cell)] = true;
+    const [cx, cy] = hexCenter(cell);
+    x0 = Math.min(x0, cx - HEX_RADIUS);
+    x1 = Math.max(x1, cx + HEX_RADIUS);
+    y0 = Math.min(y0, cy - HEX_RADIUS);
+    y1 = Math.max(y1, cy + HEX_RADIUS);
+  }
+
+  const apothem = (HEX_RADIUS * SQ3) / 2;
+  const inset = 3.5;
+  const rects: PixelRect[] = [];
+  const all: [number, number][] = [];
+  const inside: Record<string, boolean> = {};
+
+  const i0 = Math.floor(x0 / CELL_SIZE);
+  const i1 = Math.ceil(x1 / CELL_SIZE);
+  const j0 = Math.floor(y0 / CELL_SIZE);
+  const j1 = Math.ceil(y1 / CELL_SIZE);
+
+  for (let j = j0; j <= j1; j += 1) {
+    let run: number | null = null;
+    for (let i = i0; i <= i1 + 1; i += 1) {
+      let inn = false;
+      if (i <= i1) {
+        const px = i * CELL_SIZE + CELL_SIZE / 2;
+        const py = j * CELL_SIZE + CELL_SIZE / 2;
+        const c = hexAt(px, py);
+        if (cellSet[hexKey(c)]) {
+          const [cx, cy] = hexCenter(c);
+          inn = true;
+          for (let k = 0; k < 6; k += 1) {
+            if (cellSet[hexKey(hexAdd(c, HEX_DIRS[k]))]) continue;
+            const proj =
+              (px - cx) * HEX_NORMALS[k][0] + (py - cy) * HEX_NORMALS[k][1];
+            if (apothem - proj < inset) {
+              inn = false;
+              break;
+            }
+          }
+        }
+      }
+      if (inn) {
+        all.push([i, j]);
+        inside[`${i},${j}`] = true;
+        if (run === null) run = i;
+      } else if (run !== null) {
+        rects.push({
+          x: run * CELL_SIZE,
+          y: j * CELL_SIZE,
+          w: (i - run) * CELL_SIZE,
+          h: CELL_SIZE,
+          f: biome.g,
+        });
+        run = null;
+      }
+    }
+  }
+
+  const rand = mulberry32(hashStr(`${tileId}:${biomeName}`));
+  for (const [i, j] of all) {
+    if (rand() < 0.08) {
+      rects.push({
+        x: i * CELL_SIZE,
+        y: j * CELL_SIZE,
+        w: CELL_SIZE,
+        h: CELL_SIZE,
+        f: biome.g2,
+      });
+    }
+  }
+
+  const shuffled = all.slice();
+  for (let k = shuffled.length - 1; k > 0; k -= 1) {
+    const m = Math.floor(rand() * (k + 1));
+    const tmp = shuffled[k];
+    shuffled[k] = shuffled[m];
+    shuffled[m] = tmp;
+  }
+
+  const built: CachedGround = { rects, shuffled, inside };
+  GROUND_CACHE.set(cacheKey, built);
+  return built;
+}
+
+export function tileGroundPixels(
+  tileId: string,
+  biomeName: string,
+  cells: readonly HexCoord[],
+  distinctCount: number,
   driftCount: number,
-): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  totalCount: number,
+): PixelRect[] {
+  const biome = resolveBiome(biomeName);
+  const ground = baseGround(tileId, biomeName, cells);
+  const pixels = ground.rects.slice();
 
-  const width = canvas.width;
-  const height = canvas.height;
-  const biome = BIOMES[biomeName] ?? BIOMES.montagna;
-  const swatch = resolveTileColor(colorName);
+  const decorCount = Math.min(
+    40 * cells.length,
+    Math.floor((distinctCount * distinctCount) / 2),
+    ground.shuffled.length,
+  );
+  for (let k = 0; k < decorCount; k += 1) {
+    const [i, j] = ground.shuffled[k];
+    pixels.push({
+      x: i * CELL_SIZE,
+      y: j * CELL_SIZE,
+      w: CELL_SIZE,
+      h: CELL_SIZE,
+      f: biome.d,
+    });
+  }
 
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = swatch.surface;
-  ctx.fillRect(0, 0, width, height);
-
-  const cols = 8;
-  const rows = 8;
-  const cellW = Math.ceil(width / cols);
-  const cellH = Math.ceil(height / rows);
-
-  for (let row = 0; row < rows; row += 1) {
-    const line = biome.grid[row] ?? '';
-    for (let col = 0; col < cols; col += 1) {
-      const ch = line[col];
-      if (ch === '1') ctx.fillStyle = biome.base;
-      else if (ch === '2') ctx.fillStyle = biome.mid;
-      else if (ch === '3') ctx.fillStyle = biome.detail;
-      else continue;
-      ctx.fillRect(col * cellW, row * cellH, cellW, cellH);
+  const ratio = totalCount > 0 ? driftCount / totalCount : 0;
+  if (ratio > 0 && ground.shuffled.length > 0) {
+    const cloudCount = Math.max(1, Math.round(ratio * 4 * cells.length));
+    const cloudColor = ratio < 0.4 ? UI_COLORS.cloudLight : UI_COLORS.cloudHeavy;
+    for (let k = 0; k < cloudCount; k += 1) {
+      const [ci, cj] = ground.shuffled[(60 + k * 37) % ground.shuffled.length];
+      for (const [dx, dy] of CLOUD_OFFSETS) {
+        if (ground.inside[`${ci + dx},${cj + dy}`]) {
+          pixels.push({
+            x: (ci + dx) * CELL_SIZE,
+            y: (cj + dy) * CELL_SIZE,
+            w: CELL_SIZE,
+            h: CELL_SIZE,
+            f: cloudColor,
+          });
+        }
+      }
+      if (ratio >= 0.4) {
+        for (const [dx, dy] of RAIN_OFFSETS) {
+          if (ground.inside[`${ci + dx},${cj + dy}`]) {
+            pixels.push({
+              x: (ci + dx) * CELL_SIZE + 2,
+              y: (cj + dy) * CELL_SIZE,
+              w: 2,
+              h: CELL_SIZE,
+              f: UI_COLORS.rain,
+            });
+          }
+        }
+      }
     }
   }
 
-  const landmarks = Math.min(decisionCount, 6);
-  ctx.fillStyle = swatch.light;
-  ctx.globalAlpha = 0.22;
-  for (let i = 0; i < landmarks; i += 1) {
-    const x = 14 + ((i * 19) % Math.max(width - 28, 16));
-    const y = height - 20 - (i % 2) * 6;
-    ctx.fillRect(x, y, 4, 4);
-  }
-  ctx.globalAlpha = 1;
-
-  if (driftCount >= 1) {
-    ctx.fillStyle = UI_COLORS.ruinMid;
-    ctx.globalAlpha = 0.35;
-    ctx.fillRect(18, 8, 22, 6);
-    ctx.fillRect(22, 4, 14, 4);
-    if (driftCount >= 2) {
-      ctx.fillRect(width - 44, 10, 20, 6);
-      ctx.fillRect(width - 40, 6, 12, 4);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  if (driftCount >= 3) {
-    ctx.fillStyle = UI_COLORS.terracotta;
-    ctx.globalAlpha = 0.4;
-    for (let drop = 0; drop < 5; drop += 1) {
-      ctx.fillRect(20 + drop * 16, 18 + (drop % 2) * 6, 2, 6);
-    }
-    ctx.globalAlpha = 1;
-  }
+  return pixels;
 }
