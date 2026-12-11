@@ -545,6 +545,7 @@ Registro:
 - MINORI: (1) `delete_tile` e `_installation_board`/`create_tile` in `services/tiles.py` duplicano parte della logica di lock e controllo dello stato della board; (2) se il job `reassign_tiles` finisce `failed`, la board si ricarica senza avviso e le pedine restano in «Other» senza spiegazione; (3) alla cancellazione di una tile le decisioni con `ruin_tile_id` su quella tile tengono il riferimento: con D19 la tile non arriva più al frontend e quella rovina d'origine non si disegna (caso limite).
 - Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): editor della tile e anteprima, X e rotellina al passaggio del mouse e da tastiera, riquadro di conferma, barra «Reclassifying the pawns…» e proposte «to confirm» in «Other» dopo il job reale con i modelli veri.
 - **Chiusura (2026-12-11):** sha finale 3975d55.
+- Aggiunte dopo la chiusura, su richiesta dell'utente (2026-12-11), solo frontend: il riquadro di conferma della cancellazione sta sopra le tile vicine (la tile che lo mostra alza il suo livello); dopo la creazione compare l'avviso «New tile» (`setup/NewTileNotice.tsx`, stile 8 bit, chiusura con «Got it» o Esc) che spiega che le pedine già sulla board restano dove sono e che la tile nuova entra fra le candidate del classificatore da quel momento («Tile nuove» del design). Test: `board/TileDeleteLayer.test.tsx`, `setup/NewTileNotice.test.tsx`.
 
 ## T17 · Server MCP con token per board   [todo]
 Tipo: fetta verticale

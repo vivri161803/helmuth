@@ -11,6 +11,7 @@ import {
   type BoardResponse,
   type Decision,
   type JobSummary,
+  type Tile,
   type TileSpec,
 } from "./api/client";
 import { BoardGuide } from "./board/BoardGuide";
@@ -23,6 +24,7 @@ import { BaselineReview } from "./review/BaselineReview";
 import { JobProgress } from "./jobs/JobProgress";
 import { PixelProgress } from "./loading/PixelProgress";
 import { SetupWizard } from "./setup/SetupWizard";
+import { NewTileNotice } from "./setup/NewTileNotice";
 import { TileEditor } from "./setup/TileEditor";
 import { stateAt } from "./state/projection";
 import { Timeline } from "./timeline/Timeline";
@@ -277,6 +279,8 @@ function ActiveBoardView({
   const [creatingTile, setCreatingTile] = useState(false);
   const [confirmTileId, setConfirmTileId] = useState<string | null>(null);
   const [reassignJob, setReassignJob] = useState<JobSummary | null>(null);
+  const [createdTile, setCreatedTile] = useState<Tile | null>(null);
+  const closeCreatedTile = useCallback(() => setCreatedTile(null), []);
   const [cursor, setCursor] = useState<TimelineCursor>(() => ({
     board,
     step: null,
@@ -384,10 +388,11 @@ function ActiveBoardView({
       setCreatingTile(true);
       setTileError(null);
       try {
-        await createTile(spec);
+        const created = await createTile(spec);
         const refreshed = await getBoard(projectKey);
         onBoardUpdated(refreshed);
         setTilePanel(null);
+        setCreatedTile(created);
       } catch (error: unknown) {
         setTileError(describeError(error));
       } finally {
@@ -492,6 +497,7 @@ function ActiveBoardView({
         boxSizing: 'border-box',
       }}
     >
+      {createdTile ? <NewTileNotice tile={createdTile} onClose={closeCreatedTile} /> : null}
       <header
         style={{
           display: 'flex',
