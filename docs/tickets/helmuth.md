@@ -163,6 +163,11 @@ Registro:
 - Anteprima in Chrome headless con 7 tile e 37 decisioni: crescita (Architecture 3 esagoni, Data model 2), meteo, «+», zoom e Fit, panchina, timeline e guida come nel design. Difetto visto: le etichette di alcune tile finiscono sotto le tile vicine e restano tagliate.
 - review: correttezza OK (1 MINORE); conformità DA SISTEMARE: 1 IMPORTANTE (la guida dice sempre «7 tiles»), 6 MINORI. Aggiunto dal master come IMPORTANTE il difetto delle etichette coperte (impedisce A5).
 - giro di fix affidato ad Antigravity (tentativo 3, stessa conversation)
+- agy: tentativo 3, status SUCCESS, esito FATTO; verifica superata (172 verdi, `tsc`, `eslint`, build, test congelati invariati); fix in a514c0d: la guida usa il numero di tile vive, etichette in uno strato sopra tile e pedine (confermato nell'anteprima).
+- verifica del fix: correttezza OK, conformità OK; nessun rilievo aperto.
+- MINORI: (1) `layoutTiles` non gestisce due tile con lo stesso punto d'origine (il backend lo impedisce); (2) la guida descrive anche controlli in basso e modalità modifica, che arrivano con T16 e T26; (3) «to confirm» prende il massimo fra pedine provvisorie visibili e `pending_count`; (4) il contatore «N to confirm» è passato dal banner alla testata (il piano dei file lo metteva nel banner); (5) il bordo terracotta sulla tile con più drift è sostituito dal meteo; (6) `HEX_SHAPE` esportato e `sprites/marks.ts` non più usati; (7) «Fit» non scende sotto la scala 0.3; (8) l'ombra della tile sollevata non copre più pedine ed etichetta; (9) nessun test sul numero dinamico della guida.
+- Da fare a mano: A5, confronto con il design sul sito con screenshot.
+- **Chiusura (2026-12-11):** sha finale a514c0d. A1–A4 coperti dai test; A5 manuale.
 - agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, esito FATTO
 - Verifica del master: HEAD invariato, solo file di produzione, backend 69 passati, frontend 13 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
 - esecutore: agy (tentativi 1) — commit d5df67b
@@ -670,7 +675,7 @@ Registro:
 - Da fare a mano: A8, sul sito di sviluppo con la macchina Fly spenta.
 - **Chiusura (2026-12-11):** sha finale bd8753e. A1–A7 coperti dai test (la parte visiva di A5 a occhio); A8 manuale.
 
-## T24 · Board componibile: piano senza bordi e tile che crescono   [in-corso]
+## T24 · Board componibile: piano senza bordi e tile che crescono   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D19, D9); Riferimento di dominio, «Board e UX» (Forma, Posizioni, Colore, Timeline, Pannello laterale, Stile); Pipeline A, passo 6 (Layout); Piano, file 9 e 10; design `docs/designs/Board personalizzabile a tile-html.zip`
 Dipende da: T22
