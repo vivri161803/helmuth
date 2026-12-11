@@ -630,7 +630,7 @@ Registro:
 - **Chiusura (2026-12-11):** sha finale 6796f50. A1–A5 coperti dai test; A6 manuale.
 
 
-## T23 · Barre di caricamento 8 bit che dicono cosa succede   [todo]
+## T23 · Barre di caricamento 8 bit che dicono cosa succede   [in-corso]
 Tipo: fetta verticale
 Fonte: Board e UX (Stile); richiesta dell'utente del 2026-12-11 (l'apertura della board passa da almeno due attese senza spiegazione); Decisioni (D10: in sviluppo il backend si spegne quando non serve, deviazione D1)
 Dipende da: T22
@@ -647,7 +647,8 @@ Accettazione:
 - T23-A7 — Dato la board caricata nel browser, quando la barra è visibile, allora il carattere Press Start 2P viene dal pacchetto dell'app con la sua licenza OFL e nessuna richiesta va a domini esterni.
 - T23-A8 — Dato il sito di sviluppo con la macchina Fly spenta, quando l'utente apre la board (verifica manuale con screenshot), allora vede la barra in `index.html`, le tre fasi con «Still waking the backend…» e poi la board.
 Fuori scope: suoni; schermate di caricamento a tutta pagina o mini giochi; misurare l'avanzamento reale di una singola richiesta; cambiare i tempi del backend o tenere accesa la macchina di sviluppo.
-Registro: —
+Registro:
+- base: b6f2ef7
 
 ---
 
