@@ -25,8 +25,9 @@ function gapText(detail: FirstContactDetail): string | null {
   const days = detail.days_after_spec;
   if (days === null || days === undefined) return null;
   if (days === 0) return 'the same day as the spec';
-  if (days === 1) return '1 day after the spec';
-  return `${days} days after the spec`;
+  const count = Math.abs(days);
+  const unit = count === 1 ? 'day' : 'days';
+  return `${count} ${unit} ${days < 0 ? 'before' : 'after'} the spec`;
 }
 
 function PathStep({ label, how, color }: { label: string; how: string; color: string }) {
