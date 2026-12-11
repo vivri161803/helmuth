@@ -724,7 +724,7 @@ Registro:
 - Da fare a mano: A5, confronto con il design sul sito con screenshot.
 - **Chiusura (2026-12-11):** sha finale 51daf69. A1–A4 coperti dai test; A5 manuale.
 
-## T26 · Spostare le tile in modalità modifica   [todo]
+## T26 · Spostare le tile in modalità modifica   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D27); CUJ 8; Riferimento di dominio, «Board e UX» (Forma); Piano, fatto `tile_moved`, `POST /api/tiles/{id}/move`, errore `validation_error`, file 9
 Dipende da: T24
@@ -738,7 +738,9 @@ Accettazione:
 - T26-A4 — Dato la timeline su un passo passato, quando l'utente tiene premuta una tile, allora non entra in modalità modifica, e le tile stanno dove erano a quel passo.
 - T26-A5 — Dato una richiesta di spostamento verso un punto fuori dal piano, o per una tile cancellata o inesistente, quando arriva al backend, allora viene rifiutata con un messaggio chiaro e non scrive nulla.
 Fuori scope: creazione e cancellazione delle tile (T16); spostare più tile insieme.
-Registro: —
+Registro:
+- base: e4216c5
+- caratterizzazione: nessun test nuovo; proiezione delle tile, salvataggio, `GET /api/board` e trascinamento delle pedine sono già fissati dai test congelati (T1, T4, T14, T22, T24).
 
 ---
 
