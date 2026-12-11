@@ -663,7 +663,7 @@ Registro:
 - Da fare a mano: A8, sul sito di sviluppo con la macchina Fly spenta.
 - **Chiusura (2026-12-11):** sha finale bd8753e. A1–A7 coperti dai test (la parte visiva di A5 a occhio); A8 manuale.
 
-## T24 · Board componibile: piano senza bordi e tile che crescono   [todo]
+## T24 · Board componibile: piano senza bordi e tile che crescono   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D19, D9); Riferimento di dominio, «Board e UX» (Forma, Posizioni, Colore, Timeline, Pannello laterale, Stile); Pipeline A, passo 6 (Layout); Piano, file 9 e 10; design `docs/designs/Board personalizzabile a tile-html.zip`
 Dipende da: T22
@@ -677,7 +677,9 @@ Accettazione:
 - T24-A4 — Dato una board attiva senza pedina selezionata, quando viene mostrata, allora ogni tile ha l'etichetta con titolo e «drift/totale», la testata dice quante decisioni ci sono, quante in drift e quante da confermare, la legenda mostra le pedine dei cinque stati e il meteo, e a destra c'è la guida «Your board» con le modifiche alla board di oggi.
 - T24-A5 — Dato la board accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora palette, biomi, pedine, meteo, etichette, comandi di zoom, panchina «Other», timeline e guida corrispondono, con i testi in inglese.
 Fuori scope: creazione e cancellazione delle tile (T16); spostamento delle tile (T26); nuovo pannello della pedina (T25); riquadro «Prova la crescita» del design (solo dimostrativo); tema scuro.
-Registro: —
+Registro:
+- base: 4b500d5
+- Antigravity disponibile: prova del 2026-12-11 con esito BLOCCATO «prova», working tree invariato.
 
 ## T25 · Pannello della pedina del nuovo design   [todo]
 Tipo: fetta verticale
