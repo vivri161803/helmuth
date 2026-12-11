@@ -577,7 +577,7 @@ Accettazione:
 Fuori scope: —
 Registro: —
 
-## T19 · Privacy: disinstallazione, cancellazione e dati personali   [todo]
+## T19 · Privacy: disinstallazione, cancellazione e dati personali   [in-corso]
 Tipo: fetta verticale
 Fonte: Non-Functional Requirements (sicurezza e privacy); Decisioni (D23); Piano, `DELETE /api/board`, `POST /forge/uninstalled`, file 3 (trigger), 35 (`lifecycle.py`, `board_admin.py`), 35c, 35d, DI28, DI44
 Dipende da: T9
@@ -590,7 +590,11 @@ Accettazione:
 - T19-A3 — Dato un account chiuso tra autori e attori salvati, quando il replay esegue il reporting (al massimo ogni 7 giorni), allora quell'id è sostituito da `deleted-account` in fatti, prove, eventi e collegamenti.
 - T19-A4 — Dato la pulizia dei siti inattivi accesa, quando un sito non chiama il backend da più di 30 giorni, allora i suoi dati vengono cancellati; con la pulizia spenta restano.
 Fuori scope: —
-Registro: —
+Registro:
+- base: 13805f0
+- test congelati: 524b24c — backend/tests/integration/privacy/ (conftest.py, test_uninstall.py, test_delete_board.py, test_personal_data.py, test_purge.py): 29 rossi per la ragione giusta, 1 verde di guardia (nessun reporting se l'ultima segnalazione è recente)
+- assunzioni dei test: l'id chiuso si sostituisce in tutto il payload (non solo in campi autore noti); `DELETE /api/board` senza parametri, progetto preso dalla board; 409 con job `queued` o `running` di qualsiasi tipo
+- sospeso su richiesta dell'utente dopo i test (passo 4 da fare)
 
 ## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [todo]
 Tipo: fetta verticale
