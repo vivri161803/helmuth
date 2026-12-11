@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 dal commit 7537274)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11)
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11)
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -760,6 +760,22 @@ Registro:
 - Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): pressione lunga e trascinamento con mouse e touch, oscillazione spenta con «riduci movimento».
 - **Chiusura (2026-12-11):** sha finale ad6c4d0.
 
+## T27 · Fonti della tile con ricerca, Browse e link incollati   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D27, D28); «Board e UX», «Editor della tile»; Piano, `GET /api/sources/search`, errori `validation_error` e `upstream_error`
+Dipende da: T16
+Codice esistente toccato: `forge-app/static/board/src/setup/TileEditor.tsx`, `forge-app/static/board/src/api/client.ts`, `backend/helmuth/api/`, `backend/helmuth/ingest/` (Jira, Confluence, Bitbucket)
+Esecutore: claude
+Obiettivo: Nell'editor di una nuova tile l'utente sceglie le fonti suggerite senza scriverle a mano: cerca mentre scrive, sfoglia con «Browse» o incolla un link, per Confluence, Jira e Bitbucket.
+Accettazione:
+- T27-A1 — Dato l'editor di una nuova tile, quando l'utente scrive almeno 2 caratteri nel campo di un gruppo, allora compare un menù con al massimo 10 risultati della fonte (pagine Confluence per titolo; epiche, componenti o label del progetto Jira secondo il tipo scelto; file e cartelle del repository), e scegliendone uno il riferimento entra nel gruppo.
+- T27-A2 — Dato un gruppo, quando l'utente preme «Browse», allora vede l'elenco senza scrivere (pagine Confluence aggiornate di recente; tutte le epiche, i componenti o le label; le cartelle del repository dalla radice, con ingresso nelle sottocartelle) e può sceglierne uno.
+- T27-A3 — Dato un link incollato (pagina Confluence, issue o epica Jira, file o cartella del repository della board), quando l'utente lo incolla nel campo, allora l'editor lo riconosce e aggiunge il riferimento al gruppo giusto con il nome leggibile; un link non riconosciuto mostra un messaggio e non aggiunge nulla.
+- T27-A4 — Dato una richiesta di ricerca con un tipo non valido, o una fonte che risponde con un errore, quando arriva al backend, allora risponde con un errore chiaro (422 `validation_error` o 502 `upstream_error`) e l'editor dice che la ricerca non è disponibile, lasciando l'inserimento a mano.
+- T27-A5 — Dato una tile creata con riferimenti scelti dalla ricerca, quando si salva, allora i riferimenti finiscono nelle `sources` della tile nello stesso formato di oggi.
+Fuori scope: modificare le fonti di una tile esistente (D27); fonti diverse da Confluence, Jira e Bitbucket.
+Registro:
+
 ---
 
 ## Copertura
@@ -774,6 +790,7 @@ Registro:
 | Goals, G7 | Agente Rovo con `check_against_spec`; pannello della issue | T15, T18 |
 | Goals, G8 | Teamwork Graph sul sito di sviluppo | T20 |
 | Goals, G9 | Video demo | — (attività manuale, Domande aperte) |
+| D28 | Fonti della tile con ricerca, Browse e link incollati | T27 |
 | Non-Goals | Una board per sito, un repository; tile non modificabili; niente lettura del codice; nessuna scrittura senza anteprima | T1, T9, T12, T13, T16 |
 | Decisioni, D1 | Solo replay, unico trigger la disinstallazione | T7, T19 |
 | Decisioni, D2, D10 | Backend FastAPI in container sempre acceso, Postgres con pgvector | T0, T1, T21 |
