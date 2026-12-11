@@ -29,6 +29,9 @@ export type BaselineReviewResponse = Schemas['BaselineReviewResponse'];
 export type JobResponse = Schemas['JobResponse'];
 export type JobSummary = Schemas['JobSummary'];
 export type DeleteTileResponse = Schemas['DeleteTileResponse'];
+export type SourceItem = Schemas['SourceItem'];
+export type SourceSearchResponse = Schemas['SourceSearchResponse'];
+export type SourceKind = SourceItem['group'] | 'link';
 export type ConfluenceSpace = Schemas['ConfluenceSpace'];
 export type DemoRequest = Schemas['DemoRequest'];
 export type DemoResponse = Schemas['DemoResponse'];
@@ -112,6 +115,16 @@ export function createTile(spec: TileSpec): Promise<Tile> {
 
 export function deleteTile(tileId: string): Promise<DeleteTileResponse> {
   return request<DeleteTileResponse>('DELETE', `/api/tiles/${encodeURIComponent(tileId)}`);
+}
+
+export function searchSources(
+  kind: SourceKind,
+  q: string,
+  path = '',
+): Promise<SourceSearchResponse> {
+  const params = new URLSearchParams({ kind, q });
+  if (path) params.set('path', path);
+  return request<SourceSearchResponse>('GET', `/api/sources/search?${params.toString()}`);
 }
 
 export function moveTile(tileId: string, q: number, r: number): Promise<BoardStep> {

@@ -1,5 +1,11 @@
-import { useId, useMemo, useState, type ChangeEvent } from 'react';
-import type { Tile, TileSpec } from '../api/client';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  searchSources,
+  type SourceItem,
+  type SourceKind,
+  type Tile,
+  type TileSpec,
+} from '../api/client';
 import { BIOMES, resolveBiome, type BiomeSpec } from '../board/sprites/biomes';
 import { resolveTileColor, TILE_PALETTE, UI_COLORS } from '../board/sprites/palette';
 import { pawnSpriteCells, PAWN_SPRITES } from '../board/sprites/pawns';
@@ -7,6 +13,21 @@ import { pawnSpriteCells, PAWN_SPRITES } from '../board/sprites/pawns';
 type SourceKey = 'confluence_pages' | 'jira' | 'repo_paths';
 type JiraKind = 'jira_epics' | 'jira_components' | 'jira_labels';
 type Sources = NonNullable<TileSpec['sources']>;
+
+type MenuState = {
+  group: SourceKey;
+  mode: 'search' | 'browse';
+  path: string;
+  items: SourceItem[];
+  status: 'loading' | 'ready' | 'error' | 'unrecognised';
+};
+
+const SEARCH_DELAY_MS = 300;
+const MIN_QUERY = 2;
+const LINK = /^https?:\/\//i;
+const SEARCH_UNAVAILABLE = 'Search is not available right now. You can still add it by hand.';
+const LINK_NOT_RECOGNISED =
+  "This link was not recognised. Paste a Confluence page, a Jira issue or a path in the board's repository.";
 
 const BIOME_OPTIONS: readonly (readonly [string, string])[] = [
   ['prateria', 'Grassland'],
@@ -200,6 +221,16 @@ export function TileEditor({
     repo_paths: '',
   });
   const [jiraKind, setJiraKind] = useState<JiraKind>('jira_epics');
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const requestRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const biome = resolveBiome(draft.biome);
   const color = resolveTileColor(draft.color);
@@ -210,16 +241,96 @@ export function TileEditor({
 
   const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
 
+  const addValue = (field: keyof Sources, value: string) => {
+    setDraft((current) =>
+      current.sources[field].includes(value)
+        ? current
+        : {
+            ...current,
+            sources: { ...current.sources, [field]: [...current.sources[field], value] },
+          },
+    );
+  };
+
+  const closeMenu = () => {
+    requestRef.current += 1;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setMenu(null);
+  };
+
   const addSource = (key: SourceKey) => {
     const value = inputs[key].trim();
     if (!value) return;
-    const field: keyof Sources = key === 'jira' ? jiraKind : key;
-    setDraft((current) => ({
-      ...current,
-      sources: { ...current.sources, [field]: [...current.sources[field], value] },
-    }));
+    addValue(key === 'jira' ? jiraKind : key, value);
     setInputs((current) => ({ ...current, [key]: '' }));
+    closeMenu();
   };
+
+  const kindFor = (key: SourceKey): SourceKind => (key === 'jira' ? jiraKind : key);
+
+  const runSearch = (key: SourceKey, kind: SourceKind, q: string, path: string, browsing: boolean) => {
+    requestRef.current += 1;
+    const request = requestRef.current;
+    const base = { group: key, mode: browsing ? 'browse' : 'search', path } as const;
+    setMenu({ ...base, items: [], status: 'loading' });
+    searchSources(kind, q, path)
+      .then((response) => {
+        if (request !== requestRef.current) return;
+        const items = response.items ?? [];
+        if (kind === 'link') {
+          const first = items[0];
+          if (!first) {
+            setMenu({ ...base, items: [], status: 'unrecognised' });
+            return;
+          }
+          addValue(first.group, first.value);
+          setInputs((current) => ({ ...current, [key]: '' }));
+          setMenu(null);
+          return;
+        }
+        setMenu({ ...base, items, status: 'ready' });
+      })
+      .catch(() => {
+        if (request !== requestRef.current) return;
+        setMenu({ ...base, items: [], status: 'error' });
+      });
+  };
+
+  const typeSource = (key: SourceKey, value: string) => {
+    setInputs((current) => ({ ...current, [key]: value }));
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const text = value.trim();
+    if (LINK.test(text)) {
+      timerRef.current = setTimeout(() => runSearch(key, 'link', text, '', false), SEARCH_DELAY_MS);
+      return;
+    }
+    if (text.length < MIN_QUERY) {
+      requestRef.current += 1;
+      setMenu(null);
+      return;
+    }
+    timerRef.current = setTimeout(
+      () => runSearch(key, kindFor(key), text, '', false),
+      SEARCH_DELAY_MS,
+    );
+  };
+
+  const browse = (key: SourceKey, path = '') => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    runSearch(key, kindFor(key), '', path, true);
+  };
+
+  const pick = (key: SourceKey, item: SourceItem) => {
+    if (item.folder && item.group === 'repo_paths') {
+      browse(key, item.value);
+      return;
+    }
+    addValue(item.group, item.value);
+    setInputs((current) => ({ ...current, [key]: '' }));
+    closeMenu();
+  };
+
+  const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
   const removeSource = (field: keyof Sources, index: number) => {
     setDraft((current) => ({
@@ -610,9 +721,7 @@ export function TileEditor({
                           type="text"
                           value={inputs[group.key]}
                           placeholder={group.placeholder}
-                          onChange={(event) =>
-                            setInputs((current) => ({ ...current, [group.key]: event.target.value }))
-                          }
+                          onChange={(event) => typeSource(group.key, event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
                               event.preventDefault();
@@ -651,8 +760,40 @@ export function TileEditor({
                         >
                           Add
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => browse(group.key)}
+                          aria-label={`Browse ${group.title}`}
+                          style={{
+                            flex: 'none',
+                            minHeight: 40,
+                            padding: '0 10px',
+                            border: `2px solid ${FIELD_BORDER}`,
+                            background: '#FFFFFF',
+                            cursor: 'pointer',
+                            font: 'inherit',
+                            fontSize: 13,
+                            color: TEXT,
+                          }}
+                        >
+                          Browse
+                        </button>
                       </div>
                     )}
+                    {!readOnly && menu && menu.group === group.key ? (
+                      <SourceMenu
+                        title={group.title}
+                        menu={menu}
+                        onPick={(item) => pick(group.key, item)}
+                        onOpenFolder={(path) => browse(group.key, path)}
+                        onUseFolder={(path) => {
+                          addValue('repo_paths', `${path}/**`);
+                          closeMenu();
+                        }}
+                        onClose={closeMenu}
+                        parentOf={parentOf}
+                      />
+                    ) : null}
                   </div>
                 );
               })}
@@ -730,6 +871,112 @@ export function TileEditor({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type SourceMenuProps = {
+  title: string;
+  menu: MenuState;
+  onPick: (item: SourceItem) => void;
+  onOpenFolder: (path: string) => void;
+  onUseFolder: (path: string) => void;
+  onClose: () => void;
+  parentOf: (path: string) => string;
+};
+
+const menuButton = {
+  display: 'block',
+  width: '100%',
+  minHeight: 36,
+  padding: '6px 10px',
+  border: 0,
+  borderBottom: `1px solid ${IDLE_BORDER}`,
+  background: '#FFFFFF',
+  textAlign: 'left',
+  cursor: 'pointer',
+  font: 'inherit',
+  fontSize: 12,
+  color: TEXT,
+  overflowWrap: 'anywhere',
+} as const;
+
+const menuNote = { padding: '8px 10px', fontSize: 12, color: HINT } as const;
+
+function SourceMenu({ title, menu, onPick, onOpenFolder, onUseFolder, onClose, parentOf }: SourceMenuProps) {
+  const inFolder = menu.mode === 'browse' && menu.path !== '';
+  return (
+    <div
+      aria-label={`${title}: results`}
+      style={{
+        marginTop: 4,
+        border: `2px solid ${FIELD_BORDER}`,
+        background: '#FFFFFF',
+        maxHeight: 260,
+        overflowY: 'auto',
+      }}
+    >
+      {inFolder ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 10px',
+            borderBottom: `1px solid ${IDLE_BORDER}`,
+            background: '#F6F4EF',
+            fontSize: 12,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => onOpenFolder(parentOf(menu.path))}
+            style={{ ...menuButton, width: 'auto', minHeight: 28, border: `1px solid ${IDLE_BORDER}` }}
+          >
+            Back
+          </button>
+          <span className="hm-mono" style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+            {`${menu.path}/`}
+          </span>
+          <button
+            type="button"
+            onClick={() => onUseFolder(menu.path)}
+            style={{ ...menuButton, width: 'auto', minHeight: 28, border: `1px solid ${TEXT}`, fontWeight: 600 }}
+          >
+            Use this folder
+          </button>
+        </div>
+      ) : null}
+      {menu.status === 'loading' ? <div style={menuNote}>Searching…</div> : null}
+      {menu.status === 'error' ? (
+        <div role="alert" style={{ ...menuNote, color: UI_COLORS.terracottaText }}>
+          {SEARCH_UNAVAILABLE}
+        </div>
+      ) : null}
+      {menu.status === 'unrecognised' ? (
+        <div role="alert" style={{ ...menuNote, color: UI_COLORS.terracottaText }}>
+          {LINK_NOT_RECOGNISED}
+        </div>
+      ) : null}
+      {menu.status === 'ready' && menu.items.length === 0 ? <div style={menuNote}>No results</div> : null}
+      {menu.items.map((item) => (
+        <button
+          key={`${item.group}-${item.value}`}
+          type="button"
+          onClick={() => onPick(item)}
+          style={menuButton}
+        >
+          {item.folder ? <span aria-hidden="true">▸ </span> : null}
+          <span className={item.group === 'repo_paths' ? 'hm-mono' : undefined}>{item.label}</span>
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={onClose}
+        style={{ ...menuButton, borderBottom: 0, color: HINT, textAlign: 'center' }}
+      >
+        Close the list
+      </button>
     </div>
   );
 }

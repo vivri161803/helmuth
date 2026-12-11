@@ -292,3 +292,74 @@ class RepositoryActivity:
         if response.status_code != 200:
             return ""
         return response.text
+
+
+@dataclass(frozen=True)
+class RepositoryPath:
+    path: str
+    folder: bool
+
+
+SEARCH_DEPTH = 20
+SEARCH_PAGE = 100
+DIRECTORY = "commit_directory"
+
+
+def _repository_paths(values: list[dict[str, Any]]) -> list[RepositoryPath]:
+    return [
+        RepositoryPath(path=str(entry["path"]).strip("/"), folder=entry.get("type") == DIRECTORY)
+        for entry in values
+        if entry.get("path")
+    ]
+
+
+async def search_paths(
+    workspace: str, slug: str, commit: str, text: str, token: str, limit: int
+) -> list[RepositoryPath]:
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{commit}/"
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    params = {"q": f'path ~ "{escaped}"', "max_depth": SEARCH_DEPTH, "pagelen": SEARCH_PAGE}
+    async with _client() as client:
+        response = await _get_with_params(client, url, token, params)
+    if response.status_code == 404:
+        return []
+    if response.status_code != 200:
+        raise BitbucketUnavailable(str(response.status_code))
+    found = _repository_paths((response.json() or {}).get("values") or [])
+    lowered = text.lower()
+    return [entry for entry in found if lowered in entry.path.lower()][:limit]
+
+
+async def list_paths(
+    workspace: str, slug: str, commit: str, path: str, token: str, limit: int
+) -> list[RepositoryPath]:
+    folder = path.strip("/")
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{commit}/{folder}"
+    if folder:
+        url += "/"
+    async with _client() as client:
+        response = await _get_with_params(client, url, token, {"pagelen": SEARCH_PAGE})
+    if response.status_code == 404:
+        return []
+    if response.status_code != 200:
+        raise BitbucketUnavailable(str(response.status_code))
+    try:
+        values = (response.json() or {}).get("values") or []
+    except ValueError:
+        return []
+    entries = _repository_paths(values)
+    entries.sort(key=lambda entry: (not entry.folder, entry.path.lower()))
+    return entries[:limit]
+
+
+async def path_is_folder(workspace: str, slug: str, ref: str, path: str, token: str) -> bool:
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/src/{ref}/{path.strip('/')}"
+    async with _client() as client:
+        response = await _get_with_params(client, url, token, {"format": "meta"})
+    if response.status_code != 200:
+        return False
+    try:
+        meta = response.json() or {}
+    except ValueError:
+        return False
+    return meta.get("type") == DIRECTORY or "values" in meta

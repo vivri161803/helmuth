@@ -45,10 +45,11 @@ async def request_json(
     token: str,
     params: dict[str, Any] | None = None,
     body: Any = None,
+    attempts: int = ATTEMPTS,
 ) -> Any:
     headers = {"authorization": f"Bearer {token}", "accept": "application/json"}
     async with httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT_SECONDS) as client:
-        for attempt in range(ATTEMPTS):
+        for attempt in range(attempts):
             response: httpx.Response | None = None
             try:
                 if body is None:
@@ -66,7 +67,7 @@ async def request_json(
             retryable = (
                 response is None or response.status_code == 429 or (response.status_code >= 500)
             )
-            if not retryable or attempt == ATTEMPTS - 1:
+            if not retryable or attempt == attempts - 1:
                 status = response.status_code if response is not None else None
                 raise AtlassianError(
                     f"{status or 'no response'} from Atlassian on {method} {httpx.URL(url).path}",

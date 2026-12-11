@@ -760,7 +760,7 @@ Registro:
 - Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): pressione lunga e trascinamento con mouse e touch, oscillazione spenta con «riduci movimento».
 - **Chiusura (2026-12-11):** sha finale ad6c4d0.
 
-## T27 · Fonti della tile con ricerca, Browse e link incollati   [todo]
+## T27 · Fonti della tile con ricerca, Browse e link incollati   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D28); «Board e UX», «Editor della tile»; Piano, `GET /api/sources/search`, errori `validation_error` e `upstream_error`
 Dipende da: T16
@@ -775,6 +775,12 @@ Accettazione:
 - T27-A5 — Dato una tile creata con riferimenti scelti dalla ricerca, quando si salva, allora i riferimenti finiscono nelle `sources` della tile nello stesso formato di oggi.
 Fuori scope: modificare le fonti di una tile esistente (D27); fonti diverse da Confluence, Jira e Bitbucket.
 Registro:
+- base: e4ef991
+- caratterizzazione: nessun test nuovo; editor e creazione della tile sono già fissati dai test congelati di T16 (`TileCreateDelete.test.tsx`, `test_tiles.py`); l'inserimento a mano delle fonti lo coprono i test di T27-A4 e T27-A5.
+- test congelati: b7a7c13 — backend/tests/integration/baseline/test_sources_search.py, forge-app/static/board/src/setup/TileSources.test.tsx
+- esecutore: claude. Backend: `GET /api/sources/search` in `api/sources.py` e `services/sources.py` (Confluence con CQL sull'API v1 di ricerca e titolo della pagina dall'API v2; epiche con JQL su `/search/jql`; componenti e label filtrati dal backend; percorsi con `search_paths`, `list_paths` e `path_is_folder` aggiunti a `ingest/bitbucket.py` sul commit del ramo principale; link riconosciuti solo sul sito della board, nel progetto Jira della board e nel repository della board); `request_json` ha il parametro `attempts` e la ricerca fa un solo tentativo, così un errore della fonte risponde subito 502 `upstream_error`. Frontend: `searchSources` in `api/client.ts`; in `setup/TileEditor.tsx` ricerca con attesa di 300 ms da 2 caratteri, «Browse» per ogni gruppo, link riconosciuto quando il campo contiene un URL, menù con «Back», «Use this folder» (salva `<cartella>/**`) e «Close the list», messaggi «Search is not available right now…» e «This link was not recognised…».
+- Scelte locali: il valore salvato è il titolo per le pagine Confluence, la chiave per le epiche, il nome per componenti e label, il percorso per i file e le cartelle; una issue Jira che non è un'epica, incollata come link, finisce nel gruppo delle epiche con il tipo tra parentesi nell'etichetta (il gruppo raccoglie i riferimenti Jira usati come indizi); scegliere una cartella nel menù la apre invece di aggiungerla.
+- Verificato: `npm test` 237 passati, `eslint`, `tsc`, build e `check:api` puliti; `uv run pytest` 381 passati, `ruff check`, `ruff format` e `mypy` puliti.
 
 ---
 

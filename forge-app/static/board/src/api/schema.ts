@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_sources_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tiles": {
         parameters: {
             query?: never;
@@ -1110,6 +1127,28 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** SourceItem */
+        SourceItem: {
+            /**
+             * Folder
+             * @default false
+             */
+            folder: boolean;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "confluence_pages" | "jira_epics" | "jira_components" | "jira_labels" | "repo_paths";
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** SourceSearchResponse */
+        SourceSearchResponse: {
+            /** Items */
+            items: components["schemas"]["SourceItem"][];
+        };
         /** SpecDocumentRef */
         SpecDocumentRef: {
             /**
@@ -1736,6 +1775,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_sources_search_get: {
+        parameters: {
+            query: {
+                kind: "confluence_pages" | "jira_epics" | "jira_components" | "jira_labels" | "repo_paths" | "link";
+                q?: string;
+                path?: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSearchResponse"];
                 };
             };
             /** @description Validation Error */
