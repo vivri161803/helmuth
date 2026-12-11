@@ -680,6 +680,9 @@ Fuori scope: creazione e cancellazione delle tile (T16); spostamento delle tile 
 Registro:
 - base: 4b500d5
 - Antigravity disponibile: prova del 2026-12-11 con esito BLOCCATO «prova», working tree invariato.
+- caratterizzazione: 2968907 — forge-app/static/board/src/board/ComposableCharacterization.test.tsx
+- test congelati: ce12a22 — forge-app/static/board/src/board/layout.test.ts, forge-app/static/board/src/board/BoardComposable.test.tsx
+- agy: tentativo 1 avviato
 
 ## T25 · Pannello della pedina del nuovo design   [todo]
 Tipo: fetta verticale
