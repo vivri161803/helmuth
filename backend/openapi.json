@@ -637,6 +637,16 @@
             "title": "Facts",
             "type": "array"
           },
+          "first_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstContactDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pending": {
             "items": {
               "$ref": "#/components/schemas/RealignPreviewItem"
@@ -935,6 +945,121 @@
           "job_id"
         ],
         "title": "ExtractionResponse",
+        "type": "object"
+      },
+      "FirstContactDetail": {
+        "properties": {
+          "born_in_work": {
+            "title": "Born In Work",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_after_spec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days After Spec"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstContactIssue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue_link": {
+            "anyOf": [
+              {
+                "enum": [
+                  "classifier",
+                  "attached"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Link"
+          },
+          "kind": {
+            "enum": [
+              "pull_request",
+              "commit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "date",
+          "born_in_work",
+          "kind",
+          "ref"
+        ],
+        "title": "FirstContactDetail",
+        "type": "object"
+      },
+      "FirstContactIssue": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "FirstContactIssue",
         "type": "object"
       },
       "HTTPValidationError": {

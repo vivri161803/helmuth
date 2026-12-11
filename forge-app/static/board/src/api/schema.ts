@@ -577,6 +577,7 @@ export interface components {
             decision: components["schemas"]["HistoryDecision"];
             /** Facts */
             facts: components["schemas"]["HistoryFact"][];
+            first_contact?: components["schemas"]["FirstContactDetail"] | null;
             /** Pending */
             pending?: components["schemas"]["RealignPreviewItem"][];
         };
@@ -684,6 +685,39 @@ export interface components {
              * Format: uuid
              */
             job_id: string;
+        };
+        /** FirstContactDetail */
+        FirstContactDetail: {
+            /** Born In Work */
+            born_in_work: boolean;
+            /**
+             * Date
+             * Format: date-time
+             */
+            date: string;
+            /** Days After Spec */
+            days_after_spec?: number | null;
+            issue?: components["schemas"]["FirstContactIssue"] | null;
+            /** Issue Link */
+            issue_link?: ("classifier" | "attached") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pull_request" | "commit";
+            /** Ref */
+            ref: string;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** FirstContactIssue */
+        FirstContactIssue: {
+            /** Key */
+            key: string;
+            /** Url */
+            url?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

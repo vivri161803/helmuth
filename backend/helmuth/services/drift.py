@@ -32,7 +32,7 @@ from helmuth.domain.models import (
 )
 from helmuth.models import budget, embeddings
 from helmuth.models.llm import ModelUnavailable, synchronous_calls
-from helmuth.pipeline import classify, extraction, retrieval
+from helmuth.pipeline import classify, extraction, first_contact, retrieval
 
 
 class PendingEvidence(BaseModel):
@@ -802,6 +802,21 @@ async def get_decision_history(
         .all()
     )
     decision = eventstore.decision_from_row(decision_row)
+    first_contact_payloads = [
+        row["payload"] for row in event_rows if row["type"] == "first_contact"
+    ]
+    first_contact_detail = (
+        await first_contact.describe(
+            conn,
+            tenant_id,
+            board_id,
+            fact_payload=first_contact_payloads[-1] or {},
+            decision_origin=str(decision.origin),
+            decision_events=[dict(row) for row in event_rows],
+        )
+        if first_contact_payloads
+        else None
+    )
     facts = [
         {
             "seq": row["seq"],
@@ -824,6 +839,7 @@ async def get_decision_history(
             "board_url": board_url,
         },
         "facts": facts,
+        "first_contact": first_contact_detail,
     }
 
 

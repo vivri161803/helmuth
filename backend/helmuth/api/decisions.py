@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -52,10 +52,28 @@ class RealignPreviewItem(BaseModel):
     status: str
 
 
+class FirstContactIssue(BaseModel):
+    key: str
+    url: str | None = None
+
+
+class FirstContactDetail(BaseModel):
+    date: datetime
+    days_after_spec: int | None = None
+    born_in_work: bool
+    kind: Literal["pull_request", "commit"]
+    ref: str
+    title: str | None = None
+    url: str | None = None
+    issue: FirstContactIssue | None = None
+    issue_link: Literal["classifier", "attached"] | None = None
+
+
 class DecisionHistoryResponse(BaseModel):
     decision: HistoryDecision
     facts: list[HistoryFact]
     pending: list[RealignPreviewItem] = Field(default_factory=list)
+    first_contact: FirstContactDetail | None = None
 
 
 @router.post("/{decision_id}/move", response_model=BoardStep)

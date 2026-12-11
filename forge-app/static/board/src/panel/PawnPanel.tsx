@@ -10,9 +10,11 @@ import {
   type PendingTransition,
   type Tile,
 } from '../api/client';
-import { resolveTileColor, UI_COLORS } from '../board/sprites/palette';
+import { resolveBiome } from '../board/sprites/biomes';
+import { UI_COLORS } from '../board/sprites/palette';
 import { PixelProgress } from '../loading/PixelProgress';
 import { RealignPreview } from './RealignPreview';
+import { FirstContactSection } from './FirstContactSection';
 
 type PawnPanelProps = {
   decision: Decision;
@@ -54,6 +56,27 @@ const STATE_LABELS: Record<Decision['state'], string> = {
   new: 'New',
 };
 
+const NO_BIOME_FRAME = '#4a4740';
+
+const BIOME_NAMES: Record<string, string> = {
+  prateria: 'Grassland',
+  foresta: 'Forest',
+  montagna: 'Mountain',
+  tundra: 'Tundra',
+  deserto: 'Desert',
+  lava: 'Lava',
+  mare: 'Sea',
+  palude: 'Swamp',
+};
+
+const PAWN_SET_NAMES: Record<string, string> = {
+  edifici: 'Buildings',
+  alberi: 'Trees',
+  cristalli: 'Crystals',
+  barche: 'Boats',
+  torri: 'Towers',
+};
+
 function formatDate(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
@@ -86,6 +109,7 @@ export function PawnPanel({
   const [correctedState, setCorrectedState] = useState<DecisionState | ''>('confirmed');
   const [correctedStatement, setCorrectedStatement] = useState('');
   const [correctedTileId, setCorrectedTileId] = useState('');
+  const [otherTileId, setOtherTileId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
@@ -154,7 +178,6 @@ export function PawnPanel({
   const currentTile = decision.tile_id
     ? liveTiles.find((tile) => tile.id === decision.tile_id)
     : undefined;
-  const swatch = resolveTileColor(currentTile?.color ?? 'inchiostro');
 
   const handleTileChange = (event: ChangeEvent<HTMLSelectElement>) => {
     if (readOnly) return;
@@ -234,15 +257,50 @@ export function PawnPanel({
     }
   };
 
+  const handleUseOtherTile = async () => {
+    if (!activeTransition || readOnly || otherTileId === '') return;
+    setSubmitting(true);
+    setReviewError(null);
+    try {
+      await reviewTransition(activeTransition.transition_id, {
+        outcome: 'corrected',
+        expected_seq: activeTransition.last_seq,
+        state: activeTransition.to_state,
+        statement: activeTransition.new_statement ?? decision.statement,
+        tile_id: otherTileId,
+      });
+      await onReviewed?.();
+    } catch (error: unknown) {
+      handleReviewError(error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const struck = decision.state === 'superseded' || decision.state === 'abandoned';
   const specText =
     decision.spec_statement ?? (decision.origin === 'emerged' ? null : decision.statement);
   const sameAsSpec = specText !== null && specText === decision.statement;
-  const frame = swatch.primary;
+  const biome = currentTile ? resolveBiome(currentTile.biome) : null;
+  const frame = biome ? biome.frame : NO_BIOME_FRAME;
+  const originTile =
+    decision.ruin_tile_id && decision.ruin_tile_id !== decision.tile_id
+      ? tiles.find((tile) => tile.id === decision.ruin_tile_id)
+      : undefined;
+  const tileName = currentTile ? currentTile.title : 'Other';
+  const tileLine = originTile ? `${originTile.title} → ${tileName}` : tileName;
+  const biomeLine = currentTile
+    ? `${BIOME_NAMES[currentTile.biome] ?? currentTile.biome} · ${PAWN_SET_NAMES[currentTile.pawn_set] ?? currentTile.pawn_set}`
+    : 'No tile';
   const stateBadge =
     decision.state === 'confirmed' || (decision.state === 'abandoned' && decision.accepted_at)
       ? { background: '#ece8e0', color: '#3e3b36' }
       : { background: UI_COLORS.terracottaSoft, color: '#7a2e16' };
+  const proposedTile =
+    activeTransition?.new_tile_id && activeTransition.new_tile_id !== decision.tile_id
+      ? liveTiles.find((tile) => tile.id === activeTransition.new_tile_id)
+      : undefined;
+  const firstContact = history.kind === 'ready' ? (history.data.first_contact ?? null) : null;
 
   return (
     <aside
@@ -253,62 +311,95 @@ export function PawnPanel({
         maxWidth: 440,
         margin: 4,
         background: UI_COLORS.tileSurface,
+        border: `3px solid ${UI_COLORS.tileSurface}`,
         boxShadow: [
           `0 -4px 0 0 ${frame}`,
           `0 4px 0 0 ${frame}`,
           `-4px 0 0 0 ${frame}`,
           `4px 0 0 0 ${frame}`,
-          `8px 8px 0 0 ${swatch.light}`,
+          `inset 0 0 0 2px ${frame}`,
         ].join(', '),
-        padding: '18px 20px',
         boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
         color: UI_COLORS.anthracite,
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 10,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
-          <span className="hm-eyebrow" style={{ color: swatch.dark }}>
-            {currentTile ? currentTile.title : 'Other'}
-          </span>
-          <span
+      <div data-testid="pawn-panel-header">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '10px 12px',
+            background: frame,
+            color: UI_COLORS.tileSurface,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              className="hm-mono"
+              style={{ fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.9 }}
+            >
+              {tileLine}
+            </div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>{biomeLine}</div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
             style={{
+              flex: 'none',
+              minHeight: 32,
+              padding: '0 10px',
+              border: `2px solid ${UI_COLORS.tileSurface}`,
+              background: 'transparent',
+              color: UI_COLORS.tileSurface,
+              cursor: 'pointer',
+              font: 'inherit',
               fontSize: 12,
-              fontWeight: 500,
-              padding: '3px 10px',
-              borderRadius: 999,
-              ...stateBadge,
+              fontWeight: 600,
             }}
           >
+            Close
+          </button>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            padding: '14px 18px 0',
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 600, padding: '3px 10px', ...stateBadge }}>
             {STATE_LABELS[decision.state]}
           </span>
           {decision.open_transition_id ? (
             <span
               style={{
-                fontSize: 11,
-                border: `1px dashed ${UI_COLORS.anthracite}`,
-                borderRadius: 4,
-                padding: '1px 6px',
+                fontSize: 12,
+                fontWeight: 600,
+                padding: '2px 8px',
+                border: `2px dashed ${UI_COLORS.terracottaText}`,
+                color: '#7a2e16',
               }}
             >
               To confirm
             </span>
           ) : null}
         </div>
-        <button type="button" className="hm-btn" onClick={onClose} aria-label="Close">
-          Close
-        </button>
       </div>
 
+      <div
+        style={{
+          padding: '14px 18px 18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14,
+        }}
+      >
       <div>
         <div className="hm-eyebrow">In the spec</div>
         {specText === null ? (
@@ -343,11 +434,6 @@ export function PawnPanel({
         )}
       </div>
 
-      {decision.first_contact_at ? (
-        <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
-          First contact: {formatDate(decision.first_contact_at)}
-        </div>
-      ) : null}
 
       {pendingError ? (
         <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
@@ -537,6 +623,12 @@ export function PawnPanel({
               </div>
             </div>
           ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {proposedTile ? (
+              <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+                {`Moved automatically to ${proposedTile.title}. Is that right?`}
+              </p>
+            ) : null}
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
@@ -568,12 +660,44 @@ export function PawnPanel({
                 Correct
               </button>
             </div>
+            {proposedTile ? (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  aria-label="Or choose another tile"
+                  className="hm-field"
+                  value={otherTileId}
+                  disabled={submitting || readOnly}
+                  onChange={(event) => setOtherTileId(event.target.value)}
+                >
+                  <option value="">Choose a tile</option>
+                  {liveTiles
+                    .filter((tile) => tile.id !== proposedTile.id)
+                    .map((tile) => (
+                      <option key={tile.id} value={tile.id}>
+                        {tile.title}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  className="hm-btn"
+                  disabled={submitting || readOnly || otherTileId === ''}
+                  onClick={() => void handleUseOtherTile()}
+                >
+                  Use this tile
+                </button>
+              </div>
+            ) : null}
+            </div>
           )}
         </section>
       ) : null}
 
       <div>
         <div className="hm-eyebrow">History</div>
+        <div style={{ marginTop: 2, fontSize: 12, color: UI_COLORS.muted }}>
+          How it changed, with sources
+        </div>
         <div style={{ marginTop: 8 }}>
           {history.kind === 'loading' ? (
             <PixelProgress label="Reading the history" />
@@ -663,7 +787,7 @@ export function PawnPanel({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <label htmlFor="pawn-move-select" className="hm-eyebrow">
-          Move…
+          Move to another tile
         </label>
         <select
           id="pawn-move-select"
@@ -679,6 +803,10 @@ export function PawnPanel({
           ))}
           <option value="">Other</option>
         </select>
+      </div>
+      {decision.first_contact_at ? (
+        <FirstContactSection date={decision.first_contact_at} detail={firstContact} frame={frame} />
+      ) : null}
       </div>
     </aside>
   );
