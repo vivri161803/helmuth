@@ -786,6 +786,7 @@ Registro:
 - MINORI: (1) un link Bitbucket a un ramo con `/` nel nome viene spezzato male (il primo segmento è preso come ref); (2) un 401/403 del repository diventa `upstream_error` generico, senza dire che il token è scaduto; (3) cambiando il tipo Jira con il menù aperto restano i risultati del tipo precedente; (4) nella lettura delle label `startAt` conta solo i nomi non vuoti; (5) il testo di T27-A1 dice ancora «label del progetto Jira» (vale D20).
 - Da verificare a mano sul sito: ricerca, «Browse» e link incollati con Confluence, Jira e Bitbucket reali (la CQL, la JQL e il filtro `q` di Bitbucket sono provati solo con i finti dei test).
 - **Chiusura (2026-12-11):** sha finale d033c65.
+- Correzione dopo il deploy (2026-12-11, segnalata dall'utente sul sito): la ricerca Confluence rispondeva 502 perché l'API di ricerca CQL (`/wiki/rest/api/search`) richiede il permesso `search:confluence`, assente dal manifest; ora usa l'elenco delle pagine dell'API v2 (`read:page:confluence`, già concesso), ordinato per modifica e filtrato per titolo nel backend (fino a 4 pagine da 250). La ricerca nel repository rispondeva 502 sulla board demo, che non ha un repository vero (i commit vengono dallo scenario): ora la demo usa un repository virtuale con i percorsi dei file dello scenario (`demo/repository.py`). Il backend registra nel log la causa di ogni 502 della ricerca, senza token. Test nuovi: `tests/unit/test_demo_repository.py`.
 
 ---
 

@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
@@ -10,6 +11,7 @@ from helmuth.api.errors import ApiError
 from helmuth.crypto import decrypt_token
 from helmuth.db.engine import connect
 from helmuth.db.tables import boards, tenants
+from helmuth.demo import repository as demo_repository
 from helmuth.ingest import bitbucket
 from helmuth.ingest.atlassian import (
     AtlassianError,
@@ -20,6 +22,8 @@ from helmuth.ingest.atlassian import (
     request_json,
 )
 from helmuth.tenancy import RequestContext
+
+logger = logging.getLogger(__name__)
 
 SourceGroup = Literal[
     "confluence_pages", "jira_epics", "jira_components", "jira_labels", "repo_paths"
@@ -33,6 +37,8 @@ MIN_QUERY = 2
 SEARCH_ATTEMPTS = 1
 LABEL_PAGE = 1000
 LABEL_PAGES = 10
+CONFLUENCE_PAGE = 250
+CONFLUENCE_PAGES = 4
 EPIC = "epic"
 JIRA_KEY = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
 CONFLUENCE_PAGE_PATH = re.compile(r"/wiki/(?:spaces/[^/]+/)?pages/(\d+)")
@@ -111,22 +117,27 @@ def _matching(names: list[str], text: str) -> list[str]:
 
 
 async def _confluence_pages(target: _Target, text: str) -> list[SourceItem]:
-    cql = (
-        f'type = page AND title ~ "{_quoted(text)}*"'
-        if text
-        else "type = page ORDER BY lastmodified DESC"
-    )
-    result = await target.confluence("/rest/api/search", {"cql": cql, "limit": MAX_ITEMS}) or {}
-    items: list[SourceItem] = []
-    for row in result.get("results") or []:
-        content = row.get("content") or {}
-        title = str(content.get("title") or row.get("title") or "").strip()
-        if not title:
-            continue
-        space = (row.get("resultGlobalContainer") or {}).get("title")
-        label = f"{title} · {space}" if space else title
-        items.append(SourceItem(group="confluence_pages", value=title, label=label))
-    return items[:MAX_ITEMS]
+    lowered = text.lower()
+    titles: list[str] = []
+    path: str | None = "/api/v2/pages"
+    params: dict[str, Any] | None = {"limit": CONFLUENCE_PAGE, "sort": "-modified-date"}
+    for _ in range(CONFLUENCE_PAGES):
+        if path is None:
+            break
+        result = await target.confluence(path, params) or {}
+        for row in result.get("results") or []:
+            title = str(row.get("title") or "").strip()
+            if title and lowered in title.lower() and title not in titles:
+                titles.append(title)
+        if len(titles) >= MAX_ITEMS:
+            break
+        next_link = (result.get("_links") or {}).get("next")
+        path = next_link.split("/wiki", 1)[-1] if next_link else None
+        params = None
+    return [
+        SourceItem(group="confluence_pages", value=title, label=title)
+        for title in titles[:MAX_ITEMS]
+    ]
 
 
 async def _jira_epics(target: _Target, text: str) -> list[SourceItem]:
@@ -183,6 +194,8 @@ async def _repo_paths(target: _Target, text: str, path: str) -> list[SourceItem]
         raise ApiError(
             422, "validation_error", "The folder is not a valid repository path", {"path": path}
         ) from error
+    if target.board["is_demo"]:
+        return [_path_item(entry) for entry in demo_repository.paths(text, path, MAX_ITEMS)]
     workspace, slug, token = target.repository()
     head = await bitbucket.repository_head(workspace, slug, token)
     if text:
@@ -329,6 +342,7 @@ async def search_sources(
         bitbucket.BitbucketUnavailable,
         bitbucket.RepositoryAccessDenied,
     ) as error:
+        logger.warning("source search %s failed: %s %s", kind, type(error).__name__, error)
         raise ApiError(
             502, "upstream_error", f"{SOURCE_NAMES[kind]} did not answer the search"
         ) from error
