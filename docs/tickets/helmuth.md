@@ -161,6 +161,8 @@ Registro:
 - agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, esito FATTO; verifica superata: suite frontend 172 verdi, `tsc`, `eslint`, build; test congelati e caratterizzazione invariati; nessun commento; solo file di produzione toccati (più `BoardGuide.tsx` e `layout.ts` nuovi).
 - esecutore: agy (tentativi 2) — commit 9cb9a58
 - Anteprima in Chrome headless con 7 tile e 37 decisioni: crescita (Architecture 3 esagoni, Data model 2), meteo, «+», zoom e Fit, panchina, timeline e guida come nel design. Difetto visto: le etichette di alcune tile finiscono sotto le tile vicine e restano tagliate.
+- review: correttezza OK (1 MINORE); conformità DA SISTEMARE: 1 IMPORTANTE (la guida dice sempre «7 tiles»), 6 MINORI. Aggiunto dal master come IMPORTANTE il difetto delle etichette coperte (impedisce A5).
+- giro di fix affidato ad Antigravity (tentativo 3, stessa conversation)
 - agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, esito FATTO
 - Verifica del master: HEAD invariato, solo file di produzione, backend 69 passati, frontend 13 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
 - esecutore: agy (tentativi 1) — commit d5df67b
