@@ -712,6 +712,12 @@ Accettazione:
 Fuori scope: «Correggi il collegamento» del primo contatto (rinviato, D27); «Update the spec» (T13).
 Registro:
 - base: f34b164
+- caratterizzazione: nessun test nuovo; i comportamenti che T25 non cambia sono già fissati dai test congelati di T4, T8, T10, T12, T14, T22 (pannello) e da `tests/integration/newdecisions` (storia e primo contatto).
+- test congelati: 8e53410 — forge-app/static/board/src/panel/NewPanel.test.tsx, backend/tests/integration/newdecisions/test_first_contact_detail.py (spostati dall'agente in un file nuovo, così `test_new_decisions.py` di T10 resta intatto)
+- Interfaccia fissata con i test: `GET /api/decisions/{id}/history` porta `first_contact` (data, giorni dopo la spec, nata nel lavoro, tipo, riferimento, titolo, url, issue, provenienza del collegamento), calcolato in lettura; il fatto salvato non cambia.
+- Scelte locali imposte dai test congelati: l'intestazione resta «History» con sotto «How it changed, with sources» (test di T22); «Move to another tile» sposta appena si sceglie la tile, senza pulsante «Move» separato (test di T4); un solo elemento «First contact: <data>» (test di T10). La sezione «First contact» sta in fondo al pannello, come nel design.
+- esecutore: claude — commit 648cc41
+- Verificato: frontend 188 verdi, `tsc`, `eslint`, build, `check:api`; backend 305 verdi, `ruff`, `mypy`. Anteprima in Chrome headless: testata nel colore del bioma con «Architecture → Data model» e «Sea · Boats», sezioni, cronologia con fonti e primo contatto con il percorso a tre passi.
 
 ## T26 · Spostare le tile in modalità modifica   [todo]
 Tipo: fetta verticale
