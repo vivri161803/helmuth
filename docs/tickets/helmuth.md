@@ -630,7 +630,7 @@ Registro:
 - **Chiusura (2026-12-11):** sha finale 6796f50. A1–A5 coperti dai test; A6 manuale.
 
 
-## T23 · Barre di caricamento 8 bit che dicono cosa succede   [in-corso]
+## T23 · Barre di caricamento 8 bit che dicono cosa succede   [fatto]
 Tipo: fetta verticale
 Fonte: Board e UX (Stile); richiesta dell'utente del 2026-12-11 (l'apertura della board passa da almeno due attese senza spiegazione); Decisioni (D10: in sviluppo il backend si spegne quando non serve, deviazione D1)
 Dipende da: T22
@@ -656,6 +656,10 @@ Registro:
 - esecutore: claude — commit bd8753e
 - Scelte locali: la richiesta della board parte subito e `/health` le va in parallelo (i test di T1 e della timeline vogliono la board come prima chiamata); la fase 2 dura finché `/health` risponde, un errore di `/health` non ferma il caricamento; fasi e `/health` solo alla prima apertura, i ricaricamenti dopo un job leggono solo la board. Press Start 2P preso dal pacchetto npm pubblico `@fontsource/press-start-2p` (file e licenza copiati in `src/fonts/`, nessuna dipendenza nuova). Anche «Preparing the ticket…» usa la barra.
 - Verificato: frontend 137 test verdi, `tsc`, `eslint`, build (Press Start 2P riscritto verso `dist/assets` anche nella barra di `index.html`, nessun URL esterno); backend non toccato. Anteprima in Chrome headless con backend che non risponde: «Reaching the backend» 2/3, poi «Still waking the backend…» con 8 blocchi e la pedina sopra l'ultimo.
+- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun giro di fix. Nessun file toccato dai revisori.
+- MINORI: (1) se `/health` resta appeso, un errore della board compare solo quando `/health` finisce; (2) `ariaValue` calcolato anche senza percentuale (nessun effetto); (3) cornice della barra da 2 px invece delle linee da 1 px del design (scelta 8 bit, da confermare in A8); (4) nell'attesa senza numero la pedina saltella sopra il blocco 0 vuoto; (5) al primo render la fase 1 riempie i 4 blocchi insieme e la pedina arriva un po' prima dell'ultimo blocco; (6) classe `page-loading` senza regole CSS; (7) `prefers-reduced-motion` letto solo al montaggio.
+- Da fare a mano: A8, sul sito di sviluppo con la macchina Fly spenta.
+- **Chiusura (2026-12-11):** sha finale bd8753e. A1–A7 coperti dai test (la parte visiva di A5 a occhio); A8 manuale.
 
 ---
 
