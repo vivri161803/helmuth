@@ -15,6 +15,7 @@ import { UI_COLORS } from '../board/sprites/palette';
 import { PixelProgress } from '../loading/PixelProgress';
 import { RealignPreview } from './RealignPreview';
 import { FirstContactSection } from './FirstContactSection';
+import { SourceLink } from './SourceLink';
 
 type PawnPanelProps = {
   decision: Decision;
@@ -321,6 +322,8 @@ export function PawnPanel({
         ].join(', '),
         boxSizing: 'border-box',
         color: UI_COLORS.anthracite,
+        overflowWrap: 'anywhere',
+        minWidth: 0,
       }}
     >
       <div data-testid="pawn-panel-header">
@@ -459,9 +462,9 @@ export function PawnPanel({
           </span>
           {staleLinks.map((item, idx) =>
             item.url ? (
-              <a key={`${item.ref}-${idx}`} href={item.url} target="_blank" rel="noreferrer">
+              <SourceLink key={`${item.ref}-${idx}`} url={item.url}>
                 {item.ref}
-              </a>
+              </SourceLink>
             ) : (
               <span key={`${item.ref}-${idx}`}>{item.ref}</span>
             ),
@@ -498,9 +501,7 @@ export function PawnPanel({
               {activeTransition.evidence.map((item, idx) => (
                 <li key={`${item.ref}-${idx}`} style={{ fontSize: 12 }}>
                   {item.url ? (
-                    <a href={item.url} target="_blank" rel="noreferrer">
-                      {item.ref}
-                    </a>
+                    <SourceLink url={item.url}>{item.ref}</SourceLink>
                   ) : (
                     <span>{item.ref}</span>
                   )}
@@ -747,14 +748,9 @@ export function PawnPanel({
                           {fact.evidence.map((item, idx) => (
                             <li key={`${fact.seq}-${idx}`} style={{ fontSize: 11 }}>
                               {item.url ? (
-                                <a
-                                  className="hm-chip"
-                                  href={item.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
+                                <SourceLink className="hm-chip" url={item.url}>
                                   {item.ref}
-                                </a>
+                                </SourceLink>
                               ) : (
                                 <span className="hm-chip">{item.ref}</span>
                               )}

@@ -1,5 +1,6 @@
 import type { DecisionHistoryResponse } from '../api/client';
 import { UI_COLORS } from '../board/sprites/palette';
+import { SourceLink } from './SourceLink';
 
 type FirstContactDetail = NonNullable<DecisionHistoryResponse['first_contact']>;
 
@@ -82,9 +83,9 @@ export function FirstContactSection({ date, detail, frame }: FirstContactSection
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
             {detail.url ? (
-              <a className="hm-chip" href={detail.url} target="_blank" rel="noreferrer">
+              <SourceLink className="hm-chip" url={detail.url}>
                 {detail.ref}
-              </a>
+              </SourceLink>
             ) : (
               <span className="hm-chip">{detail.ref}</span>
             )}

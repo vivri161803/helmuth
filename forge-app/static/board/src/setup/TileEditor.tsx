@@ -261,6 +261,8 @@ export function TileEditor({
         fontSize: 14,
         lineHeight: 1.45,
         color: TEXT,
+        overflowWrap: 'anywhere',
+        minWidth: 0,
       }}
     >
       <div
@@ -537,6 +539,8 @@ export function TileEditor({
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
+                            maxWidth: '100%',
+                            boxSizing: 'border-box',
                             fontSize: 11,
                             padding: readOnly ? '2px 8px' : '2px 4px 2px 8px',
                             border: `1px solid ${IDLE_BORDER}`,
