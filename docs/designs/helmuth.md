@@ -512,7 +512,7 @@ La board è una Custom UI di Forge (React) che legge un solo JSON di decisioni e
 
 **Agente Rovo.** Risponde in chat a domande come «cosa è cambiato rispetto alla spec da ottobre?» con action di sola lettura sugli stessi dati della board (vedi Agente Rovo e server MCP).
 
-**Stile.** Fondo avorio, linee antracite da 1 px, accento terracotta, sans per l'interfaccia e monospace per date e contatori, animazioni brevi solo sulle pedine che cambiano. Tema scuro da aggiungere.
+**Stile.** Fondo avorio, linee antracite da 1 px, accento terracotta, sans per l'interfaccia e monospace per date e contatori, animazioni brevi solo sulle pedine che cambiano. Tema scuro da aggiungere. Le attese hanno una barra a blocchi in stile 8 bit, con il carattere pixel Press Start 2P (nel pacchetto dell'app) e una pedina sprite che avanza sopra la barra: la barra dice la fase in corso e mostra una percentuale solo quando il backend la fornisce (job); all'apertura della board le fasi sono «Connecting to Jira», «Reaching the backend» e «Reading the board», e dopo 2 secondi nella seconda l'etichetta diventa «Still waking the backend…» (T23).
 
 **Editor della tile.** Titolo, descrizione, bioma, set di pedine, colore e fonti suggerite (pagine Confluence, riferimenti Jira per epica, componente o label, percorsi Bitbucket), con anteprima della tile. Su una tile esistente l'editor si apre in sola lettura, con il pulsante per cancellarla.
 

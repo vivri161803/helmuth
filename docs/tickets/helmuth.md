@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10)
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11)
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -613,6 +613,26 @@ Accettazione:
 - T22-A5 — Dato la board, quando viene caricata nel browser, allora i caratteri Inter e JetBrains Mono vengono dal pacchetto dell'app e nessuna richiesta va a domini esterni (la Custom UI di Forge li blocca).
 - T22-A6 — Dato la board accanto al prototipo, quando l'utente li confronta (verifica manuale sul sito con screenshot), allora palette, caratteri, disposizione di intestazione, nido d'ape, panchina, timeline e pannello corrispondono, con i testi in inglese.
 Fuori scope: creazione e cancellazione delle tile e scheda della tile (T16); tema scuro (il design lo rimanda); strato meteo e biomi animati oltre a quanto già c'è; pannello della issue (T18).
+Registro: —
+
+
+## T23 · Barre di caricamento 8 bit che dicono cosa succede   [todo]
+Tipo: fetta verticale
+Fonte: Board e UX (Stile); richiesta dell'utente del 2026-12-11 (l'apertura della board passa da almeno due attese senza spiegazione); Decisioni (D10: in sviluppo il backend si spegne quando non serve, deviazione D1)
+Dipende da: T22
+Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `jobs/JobProgress.tsx`, `panel/PawnPanel.tsx`, `board/sprites/` (pedine), `index.html`
+Esecutore: claude
+Obiettivo: Ogni attesa della board mostra una barra a blocchi in stile 8 bit, con il carattere pixel Press Start 2P (OFL, nel pacchetto dell'app), la palette della board e una pedina sprite che avanza sopra la barra. La barra dice quale fase è in corso. La percentuale compare solo dove il backend la fornisce (job); nelle attese di una sola richiesta la barra avanza per fasi, senza numeri inventati. Un solo componente serve tutte le attese.
+Accettazione:
+- T23-A1 — Dato la board che si apre, quando il bundle React non è ancora partito, allora il frame mostra già una barra 8 bit fatta solo di HTML e CSS in `index.html`, che sparisce quando l'app si monta.
+- T23-A2 — Dato l'apertura della board, quando l'app carica, allora la barra mostra in ordine le fasi «Connecting to Jira» (1/3), «Reaching the backend» (2/3) e «Reading the board» (3/3), con l'etichetta della fase corrente, e non mostra una percentuale.
+- T23-A3 — Dato la fase «Reaching the backend», quando dura più di 2 secondi, allora l'etichetta diventa «Still waking the backend…»; se la risposta arriva prima, l'etichetta non cambia.
+- T23-A4 — Dato un job in corso (caricamento del progetto demo, estrazione), quando la board ne legge lo stato, allora la barra riempie un numero di blocchi proporzionale a `progress` e mostra la percentuale; senza `progress` la barra è in attesa senza numero.
+- T23-A5 — Dato una barra in corso, quando avanza, allora i blocchi si riempiono uno alla volta (nessun riempimento continuo) e una pedina sprite sta sopra l'ultimo blocco pieno; con `prefers-reduced-motion` la pedina e i blocchi si spostano senza animazione.
+- T23-A6 — Dato la barra, quando è visibile, allora ha `role="progressbar"`, l'etichetta della fase come nome accessibile e, solo per i job, `aria-valuenow`.
+- T23-A7 — Dato la board caricata nel browser, quando la barra è visibile, allora il carattere Press Start 2P viene dal pacchetto dell'app con la sua licenza OFL e nessuna richiesta va a domini esterni.
+- T23-A8 — Dato il sito di sviluppo con la macchina Fly spenta, quando l'utente apre la board (verifica manuale con screenshot), allora vede la barra in `index.html`, le tre fasi con «Still waking the backend…» e poi la board.
+Fuori scope: suoni; schermate di caricamento a tutta pagina o mini giochi; misurare l'avanzamento reale di una singola richiesta; cambiare i tempi del backend o tenere accesa la macchina di sviluppo.
 Registro: —
 
 ---
