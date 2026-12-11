@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
-Design doc: docs/designs/helmuth.md (commit e0c7ffe)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11)
+Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 dal commit 7537274)
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11)
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -509,18 +509,20 @@ Registro:
 
 ## T16 · Creare e cancellare tile   [todo]
 Tipo: fetta verticale
-Fonte: CUJ 8; Non-Goals (modifica delle tile); Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate); Decisioni (D11, D19); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, file 11 (`TileEditor`), 26b, DI13
-Dipende da: T8, T22
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: L'utente aggiunge una tile in una posizione libera o ne cancella una. Cancellando, le pedine vanno in «Altro» e il classificatore propone per ciascuna una tile rimasta come transizione da confermare; se nessuna è adatta resta in «Altro». Le tile non si modificano.
+Fonte: CUJ 8; Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate) e «Board e UX» (Forma, Editor della tile); Decisioni (D11, D19, D27); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, errori `position_taken` e `validation_error`, file 11 (`TileEditor`), 26b, DI13; design `docs/designs/Editor della tile-html.zip`
+Dipende da: T8, T24
+Codice esistente toccato: `forge-app/static/board/src/` (board, pannello laterale), `backend/helmuth/api/`, `backend/helmuth/jobs/` (riassegnazione)
+Esecutore: claude
+Obiettivo: Sulla board di oggi l'utente crea una tile da un «+» con l'editor del design (titolo, descrizione, bioma, set di pedine, colore, fonti suggerite, anteprima) e cancella una tile con la X, dopo una conferma. Cancellando, le pedine vanno in «Other» e il classificatore propone per ciascuna una tile rimasta come transizione da confermare; se nessuna è adatta resta in «Other». La rotellina apre la scheda della tile in sola lettura. Le tile non si modificano dopo la creazione.
 Accettazione:
-- T16-A1 — Dato una tile con pedine, quando l'utente la cancella, allora le pedine passano in «Altro» e, dopo il job di riassegnazione, ciascuna mostra la tile proposta con il segno «da confermare», oppure resta in «Altro» senza proposta.
-- T16-A2 — Dato una pedina in «Altro» con una tile proposta, quando l'utente conferma, allora la pedina si sposta in quella tile.
-- T16-A3 — Dato una posizione già occupata o fuori dalla griglia, quando l'utente crea una tile lì, allora l'app rifiuta con un messaggio chiaro.
-- T16-A4 — Dato una pedina con una transizione aperta nella tile cancellata, quando l'utente rivede quella transizione, allora la pedina riceve la sua proposta di tile.
-Fuori scope: modifica di una tile esistente (Non-Goal).
-Registro: —
+- T16-A1 — Dato uno spazio libero con «+» sulla board di oggi, quando l'utente compila l'editor e preme «Create the tile», allora la tile compare in quel punto, con titolo, bioma, set e colore scelti; finché titolo o descrizione sono vuoti il pulsante resta disabilitato, e «Cancel» chiude l'editor senza creare nulla.
+- T16-A2 — Dato una tile con pedine, quando l'utente preme la X e conferma «Delete» nel riquadro che dice quante pedine passano in «Other», allora le pedine passano in «Other» e, dopo il job di riassegnazione, ciascuna mostra la tile proposta con il segno «da confermare», oppure resta in «Other» senza proposta; con «Cancel» non cambia nulla.
+- T16-A3 — Dato una tile, quando l'utente preme la rotellina, allora a destra si apre la scheda della tile in sola lettura, con la spiegazione che le tile non si modificano e il pulsante per cancellarla.
+- T16-A4 — Dato una posizione già occupata o fuori dal piano, quando arriva la richiesta di creare una tile lì, allora l'app rifiuta con un messaggio chiaro e non scrive nulla; sulla timeline al passato «+», X e rotellina di cancellazione non sono disponibili.
+- T16-A5 — Dato una pedina con una transizione aperta nella tile cancellata, quando l'utente rivede quella transizione, allora la pedina riceve la sua proposta di tile.
+Fuori scope: modifica di una tile esistente (D27); spostamento delle tile (T26); conferma della proposta dal pannello della pedina (T25).
+Registro:
+- Rivisto il 2026-12-11 per D27: editor e piano senza bordi del nuovo design; esecutore da `agy` a `claude` perché crea le API delle tile.
 
 ## T17 · Server MCP con token per board   [todo]
 Tipo: fetta verticale
@@ -661,6 +663,54 @@ Registro:
 - Da fare a mano: A8, sul sito di sviluppo con la macchina Fly spenta.
 - **Chiusura (2026-12-11):** sha finale bd8753e. A1–A7 coperti dai test (la parte visiva di A5 a occhio); A8 manuale.
 
+## T24 · Board componibile: piano senza bordi e tile che crescono   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D27, D19, D9); Riferimento di dominio, «Board e UX» (Forma, Posizioni, Colore, Timeline, Pannello laterale, Stile); Pipeline A, passo 6 (Layout); Piano, file 9 e 10; design `docs/designs/Board personalizzabile a tile-html.zip`
+Dipende da: T22
+Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot, sprites), `timeline/Timeline.tsx`, `styles.css`
+Esecutore: agy
+Obiettivo: La board prende l'aspetto del nuovo design, con i testi in inglese. Gli esagoni hanno il lato in alto, su un piano senza bordi che si sposta trascinando lo sfondo, con «−», «+» e «Fit». Ogni esagono tiene al massimo 5 pedine: una tile con più decisioni si allarga di un esagono e, se serve, spinge le vicine verso l'esterno. In più: etichetta con titolo e «drift/totale», pedine sprite 5×5, strato meteo, legenda con le pedine dei cinque stati, «da confermare» nel conteggio in testata, guida «Your board» a destra quando nulla è selezionato. Il comportamento attuale non cambia.
+Accettazione:
+- T24-A1 — Dato una tile con N decisioni, quando la board si apre, allora la tile occupa un esagono ogni 5 slot (almeno uno), nessun esagono mostra più di 5 pedine e nessuna pedina si sovrappone a un'altra.
+- T24-A2 — Dato una tile che deve crescere senza esagoni liberi accanto, quando la board si apre, allora le tile vicine si spostano verso l'esterno, nessuna tile si sovrappone a un'altra, e i punti d'origine salvati nel backend non cambiano.
+- T24-A3 — Dato la board, quando l'utente trascina lo sfondo o preme «−», «+» o «Fit», allora la vista si sposta o cambia scala; «Fit» mostra tutte le tile; trascinare una pedina sposta la pedina, non la vista.
+- T24-A4 — Dato una board attiva senza pedina selezionata, quando viene mostrata, allora ogni tile ha l'etichetta con titolo e «drift/totale», la testata dice quante decisioni ci sono, quante in drift e quante da confermare, la legenda mostra le pedine dei cinque stati e il meteo, e a destra c'è la guida «Your board» con le modifiche alla board di oggi.
+- T24-A5 — Dato la board accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora palette, biomi, pedine, meteo, etichette, comandi di zoom, panchina «Other», timeline e guida corrispondono, con i testi in inglese.
+Fuori scope: creazione e cancellazione delle tile (T16); spostamento delle tile (T26); nuovo pannello della pedina (T25); riquadro «Prova la crescita» del design (solo dimostrativo); tema scuro.
+Registro: —
+
+## T25 · Pannello della pedina del nuovo design   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D27, D19); Riferimento di dominio, «Board e UX» (Pannello della pedina) e «Primo contatto»; CUJ 3; Piano, fatto `first_contact`, `GET /api/decisions/{id}/history`; design `docs/designs/Pannello della pedina-html.zip`
+Dipende da: T22
+Codice esistente toccato: `forge-app/static/board/src/panel/` (PawnPanel, RealignPreview), `backend/helmuth/api/decisions.py`, `backend/helmuth/pipeline/first_contact.py`, `backend/helmuth/services/drift.py`
+Esecutore: claude
+Obiettivo: Il pannello della pedina prende l'aspetto del nuovo design, con i testi in inglese. Contiene: testata nel colore del bioma, «In the spec», «Today in the work», la cronologia «How it changed, with sources», la domanda sulla riclassificazione provvisoria, «Move to another tile», le azioni di riallineamento e la sezione «First contact» con il percorso decisione → issue → PR o commit. Per mostrare il primo contatto la storia della decisione porta anche il tipo, il titolo e la issue della prima PR o del primo commit.
+Accettazione:
+- T25-A1 — Dato una pedina, quando l'utente apre il pannello, allora la testata mostra la tile (con «tile d'origine → tile» se ha cambiato tile), bioma e set, stato ed eventuale «To confirm», e sotto ci sono «In the spec», «Today in the work» e «How it changed, with sources» con le fonti di ogni passo.
+- T25-A2 — Dato una pedina riclassificata in automatico in una tile, quando l'utente apre il pannello, allora vede «Moved automatically to <tile>. Is that right?»: «Confirm» conferma la transizione e toglie il segno «da confermare»; scegliendo un'altra tile la transizione si corregge con quella tile.
+- T25-A3 — Dato una decisione con primo contatto, quando si apre il pannello, allora «First contact» mostra la data, i giorni dopo la spec (o «born in the work»), se è la prima PR o il primo commit, riferimento e titolo, e il percorso decisione → issue → PR o commit con la provenienza di ogni anello; senza primo contatto la sezione non compare.
+- T25-A4 — Dato il pannello aperto sulla board di oggi, quando l'utente sceglie una tile in «Move to another tile» e preme «Move», allora la pedina si sposta come con il trascinamento; sulla timeline al passato lo spostamento non è disponibile.
+- T25-A5 — Dato il pannello accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora aspetto e sezioni corrispondono, con i testi in inglese.
+Fuori scope: «Correggi il collegamento» del primo contatto (rinviato, D27); «Update the spec» (T13).
+Registro: —
+
+## T26 · Spostare le tile in modalità modifica   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D27); CUJ 8; Riferimento di dominio, «Board e UX» (Forma); Piano, fatto `tile_moved`, `POST /api/tiles/{id}/move`, errore `validation_error`, file 9
+Dipende da: T24
+Codice esistente toccato: `backend/helmuth/domain/` (fatti, proiezione), `backend/helmuth/eventstore.py`, `backend/helmuth/api/`, `forge-app/static/board/src/board/`
+Esecutore: claude
+Obiettivo: Sulla board di oggi l'utente tiene premuta una tile per entrare in modalità modifica e la trascina su uno spazio libero, oppure su un'altra tile per scambiarle. Lo spostamento si salva come fatto `tile_moved` e la timeline lo rigioca. Le pedine restano nella loro tile.
+Accettazione:
+- T26-A1 — Dato la board di oggi, quando l'utente tiene premuta una tile, allora entra in modalità modifica: le tile oscillano e in alto una barra spiega cosa fare, con «Done» per uscire.
+- T26-A2 — Dato la modalità modifica, quando l'utente trascina una tile su uno spazio libero, allora la tile si sposta lì con tutte le sue pedine e, ricaricando la pagina, è ancora lì.
+- T26-A3 — Dato la modalità modifica, quando l'utente trascina una tile su un'altra tile, allora le due si scambiano di posto, e la timeline mostra lo scambio come un solo passo.
+- T26-A4 — Dato la timeline su un passo passato, quando l'utente tiene premuta una tile, allora non entra in modalità modifica, e le tile stanno dove erano a quel passo.
+- T26-A5 — Dato una richiesta di spostamento verso un punto fuori dal piano, o per una tile cancellata o inesistente, quando arriva al backend, allora viene rifiutata con un messaggio chiaro e non scrive nulla.
+Fuori scope: creazione e cancellazione delle tile (T16); spostare più tile insieme.
+Registro: —
+
 ---
 
 ## Copertura
@@ -700,6 +750,7 @@ Registro:
 | Decisioni, D24 | Decisione nuova solo da cambiamento definitivo e confermata dal giudice | T10 |
 | Decisioni, D25 | Modulo Confluence, verifica, ripiego senza «aggiorna la spec» | T0, T6, T13 |
 | Decisioni, D26 | Deploy bloccati, riavvio, controllo esterno, backup | T21 |
+| Decisioni, D27 | Board componibile: piano senza bordi, crescita delle tile, nuovo pannello, editor, spostamento delle tile | T24, T25, T16, T26 |
 | CUJ 1 | Creare la board e fissare la baseline | T1, T2, T3, T20 |
 | CUJ 2 | Aggiornare la board | T7, T9 |
 | CUJ 3 | Confermare o correggere | T8 |
@@ -707,7 +758,7 @@ Registro:
 | CUJ 5 | Timeline | T14 |
 | CUJ 6 | Rovo | T15 |
 | CUJ 7 | Installazione del giudice | T6, T21 |
-| CUJ 8 | Cancellare una tile o spostare una pedina | T4, T16 |
+| CUJ 8 | Creare, cancellare o spostare una tile, o spostare una pedina | T4, T16, T26 |
 | CUJ 9 | Contraddizione nella issue | T18 |
 | Non-Functional Requirements, sicurezza e privacy | FIT, filtro per tenant, token cifrati e hash, testi normalizzati, prompt injection, disinstallazione, dati personali | T0, T1, T2, T9, T17, T19 |
 | Non-Functional Requirements, costi e latenza | Replay sotto 10 minuti e 2 USD, misurati | T11 |
@@ -717,6 +768,7 @@ Registro:
 | Piano, «API del backend» (errori) | Forma unica degli errori e codici | T1 (forma), ogni ticket per i suoi codici |
 
 ## Domande aperte
+- **«Correggi il collegamento» del primo contatto (D27)** — rinviata dall'utente il 2026-12-11: niente ticket per ora.
 - **Video (G9)** — risolta: niente ticket, il video resta un'attività manuale dopo T21.
 - **Nome (Q11)** — risolta: si controlla in T0 con `forge register`; se il nome è preso, T0 va in `attesa-umano` per la scelta di un nome nuovo.
 
