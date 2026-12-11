@@ -618,6 +618,12 @@ Registro:
 - Antigravity non serve: T22 e T23 hanno `Esecutore: claude`.
 - D18 (titolo della spec in `GET /api/board`) accettata dall'utente prima dei test: il ticket tocca anche `backend/helmuth/api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json` e `src/api/schema.ts`.
 - Scelta locale: Inter e JetBrains Mono sono i file woff2 (variabili, sottoinsieme latino, OFL) già incorporati nel prototipo, copiati in `src/fonts/` con le loro licenze; nessuna dipendenza npm nuova.
+- caratterizzazione: c53e0a6 — forge-app/static/board/src/board/BoardCharacterization.test.tsx (clic sulle barre della timeline, Enter sulla pedina, Close del pannello, attributi tile/slot)
+- test congelati: ad162a6 — forge-app/static/board/src/board/BoardPrototype.test.tsx, forge-app/static/board/src/fonts.test.ts, backend/tests/integration/demo/test_board_spec_title.py
+- Non testabile in automatico: A6 (confronto visivo sul sito con screenshot) e il bordo a pixel del pannello; A3 «primo slot libero» lo decide il backend, il test controlla la chiamata.
+- esecutore: claude — commit 6796f50
+- Scelte locali: esagoni con il lato in alto come nel prototipo (stesse coordinate `q`, `r`); l'etichetta dello stato `challenged` diventa «Under discussion» anche nel pannello; «suggested» sta accanto al pulsante, così il nome del pulsante resta «Accept» / «Open ticket»; `css: true` in `vite.config.ts` perché i test leggano i CSS; il wizard e la revisione della baseline prendono lo stile dalle classi che avevano già.
+- Verificato: frontend 106 test verdi, `tsc`, `eslint`, `check:api`, build (caratteri in `dist/assets`, nessun URL esterno); backend 300 verdi, `ruff`, `mypy`. Anteprima con dati di prova in Chrome headless: testata, legenda, nido d'ape, panchina, timeline e pannello come nel prototipo.
 
 
 ## T23 · Barre di caricamento 8 bit che dicono cosa succede   [todo]
