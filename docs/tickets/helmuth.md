@@ -696,7 +696,7 @@ Registro:
 - test congelati: ce12a22 — forge-app/static/board/src/board/layout.test.ts, forge-app/static/board/src/board/BoardComposable.test.tsx
 - agy: tentativo 1 avviato
 
-## T25 · Pannello della pedina del nuovo design   [todo]
+## T25 · Pannello della pedina del nuovo design   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D19); Riferimento di dominio, «Board e UX» (Pannello della pedina) e «Primo contatto»; CUJ 3; Piano, fatto `first_contact`, `GET /api/decisions/{id}/history`; design `docs/designs/Pannello della pedina-html.zip`
 Dipende da: T22
@@ -710,7 +710,8 @@ Accettazione:
 - T25-A4 — Dato il pannello aperto sulla board di oggi, quando l'utente sceglie una tile in «Move to another tile» e preme «Move», allora la pedina si sposta come con il trascinamento; sulla timeline al passato lo spostamento non è disponibile.
 - T25-A5 — Dato il pannello accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora aspetto e sezioni corrispondono, con i testi in inglese.
 Fuori scope: «Correggi il collegamento» del primo contatto (rinviato, D27); «Update the spec» (T13).
-Registro: —
+Registro:
+- base: f34b164
 
 ## T26 · Spostare le tile in modalità modifica   [todo]
 Tipo: fetta verticale
