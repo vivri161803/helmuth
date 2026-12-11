@@ -281,7 +281,7 @@ export function BaselineReview({ board, onReload }: Props) {
   };
 
   return (
-    <main>
+    <main className="draft-review">
       <h1>Helmuth (draft board)</h1>
       <HexBoard tiles={board.tiles ?? []} />
       {running && <JobProgress job={job} onFinished={onReload} label="Extracting decisions from the specification documents…" />}

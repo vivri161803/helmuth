@@ -353,12 +353,14 @@ class DemoLoader:
                     "board_id": board_id,
                     "kind": "confluence",
                     "ref": self.spec_page_id,
+                    "title": self.scenario["spec"]["page"]["title"],
                 },
                 {
                     "tenant_id": self.run.tenant_id,
                     "board_id": board_id,
                     "kind": "repo_file",
                     "ref": readme.get("path") or "README.md",
+                    "title": None,
                 },
             ],
         )

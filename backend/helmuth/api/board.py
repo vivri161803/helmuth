@@ -33,6 +33,7 @@ class BoardSummary(BaseModel):
     time_zero: datetime | None
     last_refresh_at: datetime | None
     budget_exceeded: bool = False
+    spec_title: str | None = None
 
 
 class BoardResponse(BaseModel):

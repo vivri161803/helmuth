@@ -102,51 +102,157 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
     onStepChange(targetStep);
   };
 
+  const dayLabel = (day: string) => {
+    const parsed = new Date(`${day}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return day;
+    return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  };
+
   return (
     <section
       aria-label="Timeline"
       style={{
-        marginTop: 14,
-        padding: '10px 14px',
-        background: UI_COLORS.tileSurface,
-        border: `1px solid ${UI_COLORS.anthracite}`,
-        borderRadius: 4,
+        marginTop: 22,
+        paddingTop: 18,
+        borderTop: `1px solid ${UI_COLORS.line}`,
         display: 'flex',
         flexDirection: 'column',
-        gap: 10,
+        gap: 8,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <button
           type="button"
+          className="hm-btn"
           onClick={handleTogglePlay}
           disabled={lastStepIndex === 0}
+          aria-label={playing ? 'Pause' : 'Play'}
           style={{
+            flex: 'none',
+            width: 44,
+            height: 44,
+            padding: 0,
+            borderRadius: '50%',
+            border: `1px solid ${playing ? UI_COLORS.terracotta : UI_COLORS.anthracite}`,
             background: playing ? UI_COLORS.terracotta : UI_COLORS.anthracite,
-            color: '#fff',
-            border: `1px solid ${UI_COLORS.anthracite}`,
-            cursor: lastStepIndex === 0 ? 'default' : 'pointer',
-            padding: '4px 12px',
-            fontSize: 12,
-            minWidth: 64,
+            color: UI_COLORS.tileSurface,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          {playing ? 'Pause' : 'Play'}
+          {playing ? (
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <rect x="2" y="1.5" width="3.5" height="11" fill="currentColor" />
+              <rect x="8.5" y="1.5" width="3.5" height="11" fill="currentColor" />
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M3 1.5 L12.5 7 L3 12.5 Z" fill="currentColor" />
+            </svg>
+          )}
         </button>
-        <input
-          type="range"
-          aria-label="Timeline step"
-          min={0}
-          max={lastStepIndex}
-          step={1}
-          value={stepIndex}
-          onChange={handleSliderChange}
-          style={{ flex: 1 }}
-        />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+              alignItems: 'end',
+              height: 46,
+            }}
+          >
+            {days.map((bucket) => {
+              const height = Math.max(4, Math.round((bucket.count / maxDayCount) * 40));
+              const isActive = bucket.day === activeDay;
+              const isPast = bucket.day <= activeDay;
+              return (
+                <button
+                  key={bucket.day}
+                  type="button"
+                  className="hm-day"
+                  data-testid="timeline-day"
+                  data-day={bucket.day}
+                  data-count={String(bucket.count)}
+                  aria-label={`${bucket.day}: ${bucket.count} ${bucket.count === 1 ? 'step' : 'steps'}`}
+                  aria-current={isActive ? 'date' : undefined}
+                  title={`${bucket.day}: ${bucket.count} ${bucket.count === 1 ? 'step' : 'steps'}`}
+                  onClick={() => handleDayClick(bucket.lastStepIndex)}
+                  style={{
+                    height: 46,
+                    padding: 0,
+                    border: 0,
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 10,
+                      height,
+                      borderRadius: 2,
+                      background: isPast ? UI_COLORS.terracotta : '#ddd8ce',
+                      outline: isActive ? `1px solid ${UI_COLORS.anthracite}` : undefined,
+                      outlineOffset: 1,
+                      transition: 'background 0.3s',
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="range"
+            aria-label="Timeline step"
+            min={0}
+            max={lastStepIndex}
+            step={1}
+            value={stepIndex}
+            onChange={handleSliderChange}
+            style={{ display: 'block', width: '100%', margin: '6px 0 0', accentColor: UI_COLORS.anthracite }}
+          />
+          <div
+            className="hm-mono"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+              marginTop: 4,
+            }}
+          >
+            {days.map((bucket) => (
+              <span
+                key={bucket.day}
+                aria-hidden="true"
+                style={{
+                  textAlign: 'center',
+                  fontSize: 11,
+                  color: bucket.day === activeDay ? UI_COLORS.anthracite : UI_COLORS.muted,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                }}
+              >
+                {dayLabel(bucket.day)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
+          fontSize: 12,
+          color: UI_COLORS.muted,
+        }}
+      >
+        <span>Bars: decision changes per day. Press play to replay the game.</span>
         <span
+          className="hm-mono"
           style={{
-            fontFamily: 'ui-monospace, monospace',
-            fontSize: 12,
             whiteSpace: 'nowrap',
             color: isHistorical ? UI_COLORS.terracotta : UI_COLORS.anthracite,
           }}
@@ -154,39 +260,6 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
           {activeDay} · {stepIndex + 1}/{steps.length}
           {isHistorical ? ' · Read-only' : ''}
         </span>
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 6,
-          height: 36,
-          paddingTop: 4,
-        }}
-      >
-        {days.map((bucket) => {
-          const height = Math.max(4, Math.round((bucket.count / maxDayCount) * 28));
-          const isActive = bucket.day === activeDay;
-          return (
-            <div
-              key={bucket.day}
-              data-testid="timeline-day"
-              data-day={bucket.day}
-              data-count={String(bucket.count)}
-              title={`${bucket.day}: ${bucket.count} ${bucket.count === 1 ? 'step' : 'steps'}`}
-              onClick={() => handleDayClick(bucket.lastStepIndex)}
-              style={{
-                flex: 1,
-                minWidth: 8,
-                height,
-                background: isActive ? UI_COLORS.terracotta : UI_COLORS.anthracite,
-                opacity: isActive ? 1 : 0.45,
-                cursor: 'pointer',
-                borderRadius: '2px 2px 0 0',
-              }}
-            />
-          );
-        })}
       </div>
     </section>
   );

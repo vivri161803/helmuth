@@ -6,11 +6,17 @@ export type TileColorSwatch = {
 };
 
 export const UI_COLORS = {
-  ivoryBg: '#f6f1e5',
-  tileSurface: '#faf6ec',
-  emptyHex: '#ece6d8',
-  anthracite: '#2f2f2f',
-  terracotta: '#c85a32',
+  ivoryBg: '#f6f4ef',
+  tileSurface: '#fbfaf7',
+  emptyHex: '#efece5',
+  anthracite: '#1f1e1c',
+  muted: '#6b675f',
+  label: '#5e5a53',
+  line: '#e2ddd3',
+  hexStroke: '#d3cdc2',
+  terracotta: '#c2502e',
+  terracottaText: '#9c3c1e',
+  terracottaSoft: 'rgba(194, 80, 46, 0.14)',
   ruinDark: '#5e5b55',
   ruinMid: '#8a867e',
   ruinLight: '#bab6ae',

@@ -282,6 +282,17 @@
               }
             ]
           },
+          "spec_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Title"
+          },
           "status": {
             "enum": [
               "draft",

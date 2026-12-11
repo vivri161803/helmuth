@@ -473,6 +473,8 @@ export interface components {
             /** Last Refresh At */
             last_refresh_at: string | null;
             repository: components["schemas"]["RepositorySummary"] | null;
+            /** Spec Title */
+            spec_title?: string | null;
             /**
              * Status
              * @enum {string}

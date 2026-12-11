@@ -44,6 +44,11 @@ const ACTION_LABELS: Record<BoardAction, string> = {
   accept: 'Accept',
 };
 
+const ACTION_DESCRIPTIONS: Record<BoardAction, string> = {
+  open_ticket: 'The work goes back toward the spec.',
+  accept: 'The work becomes the reference. The spec is not changed.',
+};
+
 function isBoardAction(kind: RealignKind): kind is BoardAction {
   return kind === 'open_ticket' || kind === 'accept';
 }
@@ -60,13 +65,6 @@ function failureMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return 'The action could not be completed.';
 }
-
-const buttonStyle = {
-  border: `1px solid ${UI_COLORS.anthracite}`,
-  cursor: 'pointer',
-  padding: '4px 10px',
-  fontSize: 12,
-} as const;
 
 export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
   const [mode, setMode] = useState<BoardAction | null>(null);
@@ -148,38 +146,57 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
     <section
       aria-label="Realign"
       style={{
-        border: `1px solid ${UI_COLORS.terracotta}`,
-        background: '#fff',
-        padding: 10,
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>Realign</div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {actions.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            disabled={busy}
-            aria-pressed={mode === kind}
-            onClick={() => (kind === 'accept' ? startAccept() : void startTicket())}
-            style={{
-              ...buttonStyle,
-              background: kind === suggested ? UI_COLORS.anthracite : 'transparent',
-              color: kind === suggested ? '#fff' : UI_COLORS.anthracite,
-              fontWeight: mode === kind ? 700 : 400,
-            }}
-          >
-            {ACTION_LABELS[kind]}
-          </button>
-        ))}
+      <div className="hm-eyebrow">Realign</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {actions.map((kind) => {
+          const isSuggested = kind === suggested;
+          const descriptionId = `realign-${decision.id}-${kind}`;
+          return (
+            <div
+              key={kind}
+              style={{
+                padding: '10px 14px',
+                borderRadius: 8,
+                border: `1px solid ${isSuggested ? UI_COLORS.terracotta : '#cfc9bd'}`,
+                background: isSuggested ? UI_COLORS.terracottaSoft : UI_COLORS.tileSurface,
+                outline: mode === kind ? `2px solid ${UI_COLORS.anthracite}` : undefined,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={isSuggested ? 'hm-btn hm-btn-accent' : 'hm-btn'}
+                  disabled={busy}
+                  aria-pressed={mode === kind}
+                  aria-describedby={descriptionId}
+                  onClick={() => (kind === 'accept' ? startAccept() : void startTicket())}
+                  style={{ fontWeight: 600 }}
+                >
+                  {ACTION_LABELS[kind]}
+                </button>
+                {isSuggested ? (
+                  <span style={{ fontSize: 12, color: UI_COLORS.terracottaText }}>suggested</span>
+                ) : null}
+              </div>
+              <span id={descriptionId} style={{ fontSize: 12, color: UI_COLORS.muted }}>
+                {ACTION_DESCRIPTIONS[kind]}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       {mode === 'accept' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="realign-reason" style={{ fontSize: 12, fontWeight: 600 }}>
+          <label htmlFor="realign-reason" className="hm-eyebrow">
             Reason
           </label>
           <textarea
@@ -188,13 +205,7 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
             disabled={busy}
             rows={3}
             onChange={(event) => setReason(event.target.value)}
-            style={{
-              padding: '6px 8px',
-              border: `1px solid ${UI_COLORS.anthracite}`,
-              background: '#fff',
-              fontSize: 13,
-              fontFamily: 'inherit',
-            }}
+            className="hm-field"
           />
         </div>
       ) : null}
@@ -204,13 +215,25 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
       ) : null}
 
       {mode === 'open_ticket' && ticket ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
+        <div
+          style={{
+            border: '1px solid #dcd6cb',
+            borderRadius: 8,
+            padding: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            fontSize: 12,
+          }}
+        >
+          <div style={{ color: UI_COLORS.muted }}>
             New {ticketBody.issue_type ?? 'issue'} in {ticketBody.project_key}
           </div>
-          <strong>{ticketBody.summary}</strong>
-          <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{ticketBody.description}</p>
-          <div>
+          <strong style={{ fontSize: 14 }}>{ticketBody.summary}</strong>
+          <p style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 13, color: '#3e3b36' }}>
+            {ticketBody.description}
+          </p>
+          <div style={{ color: UI_COLORS.muted }}>
             {ticketBody.assignee_name ? `Assignee: ${ticketBody.assignee_name}` : 'Unassigned'}
           </div>
         </div>
@@ -226,18 +249,13 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
+            className="hm-btn hm-btn-primary"
             disabled={!canConfirm}
             onClick={() => void confirm()}
-            style={{ ...buttonStyle, background: UI_COLORS.anthracite, color: '#fff' }}
           >
             Confirm action
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={reset}
-            style={{ ...buttonStyle, background: 'transparent' }}
-          >
+          <button type="button" className="hm-btn" disabled={busy} onClick={reset}>
             Cancel
           </button>
         </div>

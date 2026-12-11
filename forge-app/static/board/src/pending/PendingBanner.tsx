@@ -66,10 +66,10 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
       <button type="button" onClick={refresh} disabled={!!running || readOnly}>
         Refresh
       </button>
-      <span style={{ fontFamily: 'ui-monospace, monospace' }}>
+      <span className="hm-mono" style={{ fontSize: 12 }}>
         {lastRefresh ? `Last refresh: ${formatDate(lastRefresh)}` : 'Not refreshed yet'}
       </span>
-      <strong style={{ fontFamily: 'ui-monospace, monospace' }}>{pending} to confirm</strong>
+      <strong className="hm-mono" style={{ fontSize: 12 }}>{pending} to confirm</strong>
       {board.board?.budget_exceeded ? <span>Daily model spending limit reached.</span> : null}
       {running ? <JobProgress job={running} onFinished={finished} label="Refreshing the board…" /> : null}
       {stopped ? <p role="status">{stopped}</p> : null}

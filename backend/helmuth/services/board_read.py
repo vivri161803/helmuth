@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from helmuth import eventstore
 from helmuth.db.engine import connect
-from helmuth.db.tables import decisions, jobs, realign_previews, tiles
+from helmuth.db.tables import decisions, jobs, realign_previews, spec_documents, tiles
 from helmuth.domain import projection
 from helmuth.models import budget
 from helmuth.services import drift
@@ -61,6 +61,18 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             .all()
         )
         budget_exceeded = await _budget_exceeded(conn, ctx.tenant_id)
+        spec_title = (
+            await conn.execute(
+                select(spec_documents.c.title)
+                .where(
+                    spec_documents.c.tenant_id == ctx.tenant_id,
+                    spec_documents.c.board_id == board["id"],
+                    spec_documents.c.kind == "confluence",
+                )
+                .order_by(spec_documents.c.created_at, spec_documents.c.id)
+                .limit(1)
+            )
+        ).scalar_one_or_none()
         loaded_decisions = None
         pending_count = None
         board_steps = None
@@ -104,6 +116,7 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             "time_zero": board["time_zero"],
             "last_refresh_at": board["last_refresh_at"],
             "budget_exceeded": budget_exceeded,
+            "spec_title": spec_title,
         },
         "tiles": [dict(row) for row in tile_rows],
     }

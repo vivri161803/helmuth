@@ -47,7 +47,7 @@ const DECISION_STATES: DecisionState[] = [
 
 const STATE_LABELS: Record<Decision['state'], string> = {
   confirmed: 'Confirmed',
-  challenged: 'Challenged',
+  challenged: 'Under discussion',
   superseded: 'Superseded',
   abandoned: 'Abandoned',
   new: 'New',
@@ -154,8 +154,6 @@ export function PawnPanel({
     ? liveTiles.find((tile) => tile.id === decision.tile_id)
     : undefined;
   const swatch = resolveTileColor(currentTile?.color ?? 'inchiostro');
-  const hasDistinctSpec =
-    Boolean(decision.spec_statement) && decision.spec_statement !== decision.statement;
 
   const handleTileChange = (event: ChangeEvent<HTMLSelectElement>) => {
     if (readOnly) return;
@@ -235,43 +233,59 @@ export function PawnPanel({
     }
   };
 
+  const struck = decision.state === 'superseded' || decision.state === 'abandoned';
+  const specText =
+    decision.spec_statement ?? (decision.origin === 'emerged' ? null : decision.statement);
+  const sameAsSpec = specText !== null && specText === decision.statement;
+  const frame = swatch.primary;
+  const stateBadge =
+    decision.state === 'confirmed' || (decision.state === 'abandoned' && decision.accepted_at)
+      ? { background: '#ece8e0', color: '#3e3b36' }
+      : { background: UI_COLORS.terracottaSoft, color: '#7a2e16' };
+
   return (
     <aside
       role="dialog"
       aria-label="Decision details"
       style={{
-        width: 340,
-        maxWidth: '100%',
+        width: '100%',
+        maxWidth: 440,
+        margin: 4,
         background: UI_COLORS.tileSurface,
-        border: `2px solid ${swatch.primary}`,
-        boxShadow: `3px 3px 0 ${swatch.dark}`,
-        padding: 16,
+        boxShadow: [
+          `0 -4px 0 0 ${frame}`,
+          `0 4px 0 0 ${frame}`,
+          `-4px 0 0 0 ${frame}`,
+          `4px 0 0 0 ${frame}`,
+          `8px 8px 0 0 ${swatch.light}`,
+        ].join(', '),
+        padding: '18px 20px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
+        gap: 14,
         color: UI_COLORS.anthracite,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: swatch.dark,
-              background: swatch.surface,
-              border: `1px solid ${swatch.primary}`,
-              padding: '2px 6px',
-            }}
-          >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
+          <span className="hm-eyebrow" style={{ color: swatch.dark }}>
             {currentTile ? currentTile.title : 'Other'}
           </span>
           <span
             style={{
               fontSize: 12,
-              fontWeight: 600,
-              color: decision.state === 'confirmed' ? UI_COLORS.anthracite : UI_COLORS.terracotta,
+              fontWeight: 500,
+              padding: '3px 10px',
+              borderRadius: 999,
+              ...stateBadge,
             }}
           >
             {STATE_LABELS[decision.state]}
@@ -281,47 +295,55 @@ export function PawnPanel({
               style={{
                 fontSize: 11,
                 border: `1px dashed ${UI_COLORS.anthracite}`,
-                padding: '1px 5px',
+                borderRadius: 4,
+                padding: '1px 6px',
               }}
             >
               To confirm
             </span>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          style={{
-            background: 'transparent',
-            border: `1px solid ${UI_COLORS.anthracite}`,
-            cursor: 'pointer',
-            padding: '2px 8px',
-            fontSize: 12,
-          }}
-        >
+        <button type="button" className="hm-btn" onClick={onClose} aria-label="Close">
           Close
         </button>
       </div>
 
-      {hasDistinctSpec ? (
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
-            In specification
-          </div>
-          <p style={{ margin: '4px 0 0', fontSize: 13 }}>{decision.spec_statement}</p>
-        </div>
-      ) : null}
+      <div>
+        <div className="hm-eyebrow">In the spec</div>
+        {specText === null ? (
+          <p style={{ margin: '4px 0 0', fontSize: 15, color: UI_COLORS.muted }}>
+            Not in the spec
+          </p>
+        ) : (
+          <p
+            style={{
+              margin: '4px 0 0',
+              fontSize: 17,
+              fontWeight: 500,
+              color: struck ? '#7a766e' : UI_COLORS.anthracite,
+              textDecoration: struck ? 'line-through' : undefined,
+            }}
+          >
+            {specText}
+          </p>
+        )}
+      </div>
 
       <div>
-        <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
-          {decision.spec_statement && !hasDistinctSpec ? 'Specification & current' : 'Current'}
+        <div className="hm-eyebrow" style={{ color: UI_COLORS.terracottaText }}>
+          Today in the work
         </div>
-        <p style={{ margin: '4px 0 0', fontSize: 14, fontWeight: 500 }}>{decision.statement}</p>
+        {sameAsSpec ? (
+          <p style={{ margin: '4px 0 0', fontSize: 15, color: UI_COLORS.muted }}>
+            Same as the spec
+          </p>
+        ) : (
+          <p style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 500 }}>{decision.statement}</p>
+        )}
       </div>
 
       {decision.first_contact_at ? (
-        <div style={{ fontSize: 12, fontFamily: 'monospace' }}>
+        <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
           First contact: {formatDate(decision.first_contact_at)}
         </div>
       ) : null}
@@ -337,6 +359,7 @@ export function PawnPanel({
           aria-label="Realignment warning"
           style={{
             border: `1px solid ${UI_COLORS.terracotta}`,
+            borderRadius: 8,
             padding: 10,
             fontSize: 12,
             display: 'flex',
@@ -359,23 +382,20 @@ export function PawnPanel({
         </section>
       ) : null}
 
-      {!readOnly ? <RealignPreview decision={decision} onExecuted={onReviewed} /> : null}
-
       {activeTransition ? (
         <section
           aria-label="Pending transition"
           style={{
-            border: `1px solid ${UI_COLORS.anthracite}`,
+            border: `1px dashed ${UI_COLORS.anthracite}`,
+            borderRadius: 8,
             background: '#fff',
-            padding: 10,
+            padding: 12,
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>
-            Proposed change
-          </div>
+          <div className="hm-eyebrow">Proposed change</div>
           <div style={{ fontSize: 12 }}>
             {activeTransition.from_state ? STATE_LABELS[activeTransition.from_state] : 'None'}
             {' → '}
@@ -551,21 +571,105 @@ export function PawnPanel({
         </section>
       ) : null}
 
+      <div>
+        <div className="hm-eyebrow">History</div>
+        <div style={{ marginTop: 8 }}>
+          {history.kind === 'loading' ? (
+            <p style={{ margin: 0, fontSize: 12, color: UI_COLORS.muted }}>Loading…</p>
+          ) : null}
+          {history.kind === 'error' ? (
+            <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
+              {history.message}
+            </p>
+          ) : null}
+          {history.kind === 'ready' ? (
+            history.data.facts.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 12, color: UI_COLORS.muted }}>
+                No history recorded yet.
+              </p>
+            ) : (
+              <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                {history.data.facts.map((fact) => (
+                  <li
+                    key={fact.seq}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '84px minmax(0, 1fr)',
+                      gap: 10,
+                      padding: '10px 0',
+                      borderTop: '1px solid #ece8e0',
+                    }}
+                  >
+                    <div
+                      className="hm-mono"
+                      style={{ fontSize: 11, color: UI_COLORS.muted, paddingTop: 2 }}
+                    >
+                      {formatDate(fact.occurred_at)}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13, color: '#3e3b36' }}>{fact.summary}</div>
+                      {fact.evidence && fact.evidence.length > 0 ? (
+                        <ul
+                          style={{
+                            margin: '6px 0 0',
+                            padding: 0,
+                            listStyle: 'none',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          {fact.evidence.map((item, idx) => (
+                            <li key={`${fact.seq}-${idx}`} style={{ fontSize: 11 }}>
+                              {item.url ? (
+                                <a
+                                  className="hm-chip"
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {item.ref}
+                                </a>
+                              ) : (
+                                <span className="hm-chip">{item.ref}</span>
+                              )}
+                              <span style={{ color: UI_COLORS.muted }}> · {item.source}</span>
+                              {item.excerpt ? (
+                                <blockquote
+                                  style={{
+                                    margin: '4px 0 0',
+                                    fontStyle: 'italic',
+                                    color: '#3e3b36',
+                                  }}
+                                >
+                                  {item.excerpt}
+                                </blockquote>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )
+          ) : null}
+        </div>
+      </div>
+
+      {!readOnly ? <RealignPreview decision={decision} onExecuted={onReviewed} /> : null}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <label htmlFor="pawn-move-select" style={{ fontSize: 12, fontWeight: 600 }}>
+        <label htmlFor="pawn-move-select" className="hm-eyebrow">
           Move…
         </label>
         <select
           id="pawn-move-select"
+          className="hm-field"
           value={decision.tile_id ?? ''}
           disabled={moving || readOnly}
           onChange={handleTileChange}
-          style={{
-            padding: '6px 8px',
-            border: `1px solid ${UI_COLORS.anthracite}`,
-            background: '#fff',
-            fontSize: 13,
-          }}
         >
           {liveTiles.map((tile) => (
             <option key={tile.id} value={tile.id}>
@@ -574,55 +678,6 @@ export function PawnPanel({
           ))}
           <option value="">Other</option>
         </select>
-      </div>
-
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>
-          History
-        </div>
-        {history.kind === 'loading' ? <p style={{ margin: 0, fontSize: 12 }}>Loading…</p> : null}
-        {history.kind === 'error' ? (
-          <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
-            {history.message}
-          </p>
-        ) : null}
-        {history.kind === 'ready' ? (
-          history.data.facts.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 12 }}>No history recorded yet.</p>
-          ) : (
-            <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {history.data.facts.map((fact) => (
-                <li key={fact.seq} style={{ fontSize: 12 }}>
-                  <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#5f5b55' }}>
-                    {formatDate(fact.occurred_at)}
-                  </div>
-                  <div>{fact.summary}</div>
-                  {fact.evidence && fact.evidence.length > 0 ? (
-                    <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
-                      {fact.evidence.map((item, idx) => (
-                        <li key={`${fact.seq}-${idx}`} style={{ fontSize: 11 }}>
-                          {item.url ? (
-                            <a href={item.url} target="_blank" rel="noreferrer">
-                              {item.ref}
-                            </a>
-                          ) : (
-                            <span>{item.ref}</span>
-                          )}
-                          <span> · {item.source}</span>
-                          {item.excerpt ? (
-                            <blockquote style={{ margin: '2px 0 0', fontStyle: 'italic' }}>
-                              {item.excerpt}
-                            </blockquote>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          )
-        ) : null}
       </div>
     </aside>
   );

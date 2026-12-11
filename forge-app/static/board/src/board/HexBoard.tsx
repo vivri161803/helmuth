@@ -1,12 +1,14 @@
 import type { Decision, Tile as TileModel } from '../api/client';
 import { Bench } from './Bench';
 import { EmptySlot } from './EmptySlot';
+import { isInDrift } from './Pawn';
 import { Tile } from './Tile';
 
 const GRID_RADIUS = 2;
-const HEX_SIZE = 72;
-const HEX_WIDTH = Math.sqrt(3) * HEX_SIZE;
-const HEX_HEIGHT = 2 * HEX_SIZE;
+const HEX_SIZE = 74;
+const HEX_WIDTH = 2 * HEX_SIZE;
+const HEX_HEIGHT = Math.sqrt(3) * HEX_SIZE;
+const HEX_GAP = 4;
 
 type Position = { q: number; r: number };
 
@@ -20,15 +22,18 @@ function boardPositions(): Position[] {
   return positions;
 }
 
+const STEP_X = (HEX_SIZE + HEX_GAP / Math.sqrt(3)) * 1.5;
+const STEP_Y = HEX_HEIGHT + HEX_GAP;
+
 function centre({ q, r }: Position) {
   return {
-    left: HEX_WIDTH * (q + r / 2) + HEX_WIDTH * GRID_RADIUS,
-    top: HEX_SIZE * 1.5 * r + HEX_SIZE * 1.5 * GRID_RADIUS,
+    left: STEP_X * (q + GRID_RADIUS),
+    top: STEP_Y * (r + q / 2) + STEP_Y * GRID_RADIUS,
   };
 }
 
-const BOARD_WIDTH = HEX_WIDTH * (2 * GRID_RADIUS + 1);
-const BOARD_HEIGHT = HEX_SIZE * 1.5 * 2 * GRID_RADIUS + HEX_HEIGHT;
+const BOARD_WIDTH = STEP_X * 2 * GRID_RADIUS + HEX_WIDTH;
+const BOARD_HEIGHT = STEP_Y * 2 * GRID_RADIUS + HEX_HEIGHT;
 
 type HexBoardProps = {
   tiles: TileModel[];
@@ -79,11 +84,17 @@ export function HexBoard({
     }
   }
 
+  const driftRatio = (tileId: string) => {
+    const list = byTile.get(tileId) ?? [];
+    return list.length === 0 ? 0 : list.filter(isInDrift).length / list.length;
+  };
+  const highestRatio = live.reduce((highest, tile) => Math.max(highest, driftRatio(tile.id)), 0);
+
   return (
-    <div style={{ width: BOARD_WIDTH }}>
+    <div style={{ width: BOARD_WIDTH, maxWidth: '100%', margin: '0 auto' }}>
       <div
         className="hex-board"
-        style={{ position: 'relative', width: BOARD_WIDTH, height: BOARD_HEIGHT }}
+        style={{ position: 'relative', width: BOARD_WIDTH, height: BOARD_HEIGHT, margin: '0 auto' }}
       >
         {empty.map((position) => (
           <EmptySlot
@@ -104,6 +115,7 @@ export function HexBoard({
             height={HEX_HEIGHT}
             selectedDecisionId={selectedDecisionId}
             readOnly={readOnly}
+            highlighted={highestRatio > 0 && driftRatio(tile.id) === highestRatio}
             changedDecisionIds={changedDecisionIds}
             onSelectDecision={onSelectDecision}
             onDropDecision={readOnly ? undefined : onMoveDecision}

@@ -8,6 +8,7 @@ import {
   type Decision,
 } from "./api/client";
 import { HexBoard } from "./board/HexBoard";
+import { isInDrift } from "./board/Pawn";
 import { UI_COLORS } from "./board/sprites/palette";
 import { PawnPanel } from "./panel/PawnPanel";
 import { PendingBanner } from "./pending/PendingBanner";
@@ -89,6 +90,135 @@ function sameDecisionState(a: Decision, b: Decision): boolean {
     a.statement === b.statement &&
     (a.accepted_at ?? null) === (b.accepted_at ?? null) &&
     (a.dismissed_at ?? null) === (b.dismissed_at ?? null)
+  );
+}
+
+function utcDay(occurredAt: string): string {
+  const parsed = new Date(occurredAt);
+  if (Number.isNaN(parsed.getTime())) return occurredAt.slice(0, 10);
+  return parsed.toISOString().slice(0, 10);
+}
+
+type LegendState = Decision['state'];
+
+const LEGEND: { state: LegendState; label: string }[] = [
+  { state: 'confirmed', label: 'Confirmed' },
+  { state: 'challenged', label: 'Under discussion' },
+  { state: 'superseded', label: 'Superseded' },
+  { state: 'abandoned', label: 'Abandoned' },
+  { state: 'new', label: 'New' },
+];
+
+function LegendMark({ state }: { state: LegendState }) {
+  const dot = { display: 'inline-block', borderRadius: '50%', boxSizing: 'border-box' } as const;
+  if (state === 'confirmed') {
+    return <span style={{ ...dot, width: 10, height: 10, background: UI_COLORS.anthracite }} />;
+  }
+  if (state === 'challenged') {
+    return (
+      <span
+        style={{ ...dot, width: 10, height: 10, border: `2px dashed ${UI_COLORS.terracotta}` }}
+      />
+    );
+  }
+  if (state === 'superseded') {
+    return (
+      <span
+        style={{
+          ...dot,
+          width: 10,
+          height: 10,
+          background: UI_COLORS.terracotta,
+          outline: `1px solid ${UI_COLORS.terracotta}`,
+          outlineOffset: 1,
+        }}
+      />
+    );
+  }
+  if (state === 'abandoned') {
+    return (
+      <span
+        style={{
+          ...dot,
+          position: 'relative',
+          width: 10,
+          height: 10,
+          border: `1.5px solid ${UI_COLORS.ruinMid}`,
+        }}
+      >
+        <span
+          style={{
+            position: 'absolute',
+            left: -2,
+            top: 3,
+            width: 12,
+            height: 1.5,
+            background: UI_COLORS.ruinMid,
+            transform: 'rotate(-45deg)',
+          }}
+        />
+      </span>
+    );
+  }
+  return (
+    <span
+      style={{
+        ...dot,
+        width: 10,
+        height: 10,
+        background: UI_COLORS.terracotta,
+        boxShadow: `0 0 0 3px ${UI_COLORS.terracottaSoft}`,
+      }}
+    />
+  );
+}
+
+function BoardSummaryHeader({ decisions }: { decisions: Decision[] }) {
+  const visible = decisions.filter((decision) => !decision.dismissed_at);
+  const drift = visible.filter(isInDrift).length;
+  return (
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 10,
+        }}
+      >
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' }}>
+          Where the spec drifted from the work
+        </h1>
+        <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
+          {`${visible.length} decisions · `}
+          <span style={{ color: UI_COLORS.terracotta }}>{`${drift} in drift`}</span>
+        </div>
+      </div>
+      <ul
+        aria-label="Legend"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 16,
+          margin: '12px 0 0',
+          padding: 0,
+          listStyle: 'none',
+          fontSize: 12,
+          color: UI_COLORS.muted,
+        }}
+      >
+        {LEGEND.map(({ state, label }) => (
+          <li key={state} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <LegendMark state={state} />
+            <span>{label}</span>
+            <span className="hm-mono">
+              {` · ${visible.filter((decision) => decision.state === state).length}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -218,63 +348,122 @@ function ActiveBoardView({
     setHistoryVersion((version) => version + 1);
   }, [projectKey, onBoardUpdated]);
 
+  const currentStep = hasSteps ? steps[stepIndex] : null;
+  const shownDay = currentStep ? utcDay(currentStep.occurred_at) : null;
+  const specTitle = board.board?.spec_title ?? null;
+
   return (
     <main
       style={{
         background: UI_COLORS.ivoryBg,
         color: UI_COLORS.anthracite,
-        minHeight: "100vh",
-        padding: 16,
-        boxSizing: "border-box",
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        minHeight: '100vh',
+        boxSizing: 'border-box',
       }}
     >
-      <h1 style={{ marginTop: 0, marginBottom: 12, fontSize: 20 }}>Helmuth</h1>
-      <PendingBanner board={board} onReload={onReload} readOnly={isReadOnly} />
-      {moveError ? (
-        <p role="alert" style={{ color: UI_COLORS.terracotta, marginTop: 0 }}>
-          {moveError}
-        </p>
-      ) : null}
-      <div
+      <header
         style={{
-          display: "flex",
-          gap: 20,
-          alignItems: "flex-start",
-          flexWrap: "wrap",
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '14px 28px',
+          borderBottom: `1px solid ${UI_COLORS.line}`,
+          background: UI_COLORS.tileSurface,
         }}
       >
-        <div>
-          <HexBoard
-            tiles={tiles}
-            decisions={decisions}
-            selectedDecisionId={selectedDecisionId}
-            readOnly={isReadOnly}
-            changedDecisionIds={changedDecisionIds}
-            onSelectDecision={handleSelectDecision}
-            onMoveDecision={handleMoveDecision}
-          />
-          {hasSteps ? (
-            <Timeline
-              steps={steps}
-              stepIndex={stepIndex}
-              onStepChange={handleStepChange}
-            />
-          ) : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="6" cy="10" r="3.2" fill={UI_COLORS.anthracite} />
+              <circle
+                cx="14"
+                cy="10"
+                r="3.2"
+                fill="none"
+                stroke={UI_COLORS.anthracite}
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+            </svg>
+            <span style={{ fontWeight: 600, letterSpacing: '-0.01em' }}>Helmuth</span>
+          </div>
+          <span style={{ color: UI_COLORS.muted }}>
+            Confluence ›{' '}
+            <span style={{ color: UI_COLORS.anthracite, fontWeight: 500 }}>
+              {specTitle ?? 'Specification'}
+            </span>
+          </span>
         </div>
-        {selectedDecision ? (
-          <PawnPanel
-            key={selectedDecision.id}
-            decision={selectedDecision}
-            tiles={tiles}
-            refreshVersion={historyVersion}
-            moving={moving}
-            readOnly={isReadOnly}
-            onMove={handleMoveDecision}
-            onReviewed={handleReviewed}
-            onClose={() => setSelectedDecisionId(null)}
-          />
+        {shownDay ? (
+          <div className="hm-mono" style={{ fontSize: 12, color: UI_COLORS.muted }}>
+            As of <span style={{ color: UI_COLORS.anthracite }}>{shownDay}</span>
+            {isReadOnly ? <span style={{ color: UI_COLORS.terracotta }}> · read-only</span> : null}
+          </div>
         ) : null}
+      </header>
+      <div style={{ maxWidth: 1400, margin: '0 auto', padding: '16px 28px 40px' }}>
+        <PendingBanner board={board} onReload={onReload} readOnly={isReadOnly} />
+        {moveError ? (
+          <p role="alert" style={{ color: UI_COLORS.terracotta, margin: '8px 0 0' }}>
+            {moveError}
+          </p>
+        ) : null}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 20,
+            alignItems: 'flex-start',
+            marginTop: 16,
+          }}
+        >
+          <section
+            className="hm-card"
+            aria-label="Board"
+            style={{ flex: '999 1 640px', minWidth: 0, padding: '20px 22px' }}
+          >
+            <BoardSummaryHeader decisions={decisions} />
+            <div style={{ overflowX: 'auto', marginTop: 12 }}>
+              <HexBoard
+                tiles={tiles}
+                decisions={decisions}
+                selectedDecisionId={selectedDecisionId}
+                readOnly={isReadOnly}
+                changedDecisionIds={changedDecisionIds}
+                onSelectDecision={handleSelectDecision}
+                onMoveDecision={handleMoveDecision}
+              />
+            </div>
+            {hasSteps ? (
+              <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />
+            ) : null}
+          </section>
+          <div style={{ flex: '1 1 340px', minWidth: 0, maxWidth: 440 }}>
+            {selectedDecision ? (
+              <PawnPanel
+                key={selectedDecision.id}
+                decision={selectedDecision}
+                tiles={tiles}
+                refreshVersion={historyVersion}
+                moving={moving}
+                readOnly={isReadOnly}
+                onMove={handleMoveDecision}
+                onReviewed={handleReviewed}
+                onClose={() => setSelectedDecisionId(null)}
+              />
+            ) : (
+              <div className="hm-card" style={{ padding: '20px 22px', color: UI_COLORS.muted }}>
+                <div className="hm-eyebrow">Decision</div>
+                <p style={{ margin: '10px 0 0' }}>
+                  Select a pawn to see what the spec says, what the work does today and how it got
+                  there.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </main>
   );
@@ -313,7 +502,7 @@ export function App() {
       (job.status === "queued" || job.status === "running")
     ) {
       return (
-        <main>
+        <main className="demo-loading">
           <h1>Helmuth</h1>
           <JobProgress
             job={job}

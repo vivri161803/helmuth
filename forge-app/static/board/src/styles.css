@@ -1,0 +1,238 @@
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/Inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('./fonts/JetBrainsMono-latin.woff2') format('woff2');
+}
+
+:root {
+  --hm-bg: #f6f4ef;
+  --hm-surface: #fbfaf7;
+  --hm-ink: #1f1e1c;
+  --hm-muted: #6b675f;
+  --hm-label: #5e5a53;
+  --hm-line: #e2ddd3;
+  --hm-line-strong: #cfc9bd;
+  --hm-chip: #dcd6cb;
+  --hm-accent: #c2502e;
+  --hm-accent-text: #9c3c1e;
+  --hm-accent-soft: rgba(194, 80, 46, 0.2);
+  --hm-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --hm-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--hm-bg);
+  color: var(--hm-ink);
+  font-family: var(--hm-sans);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+a {
+  color: var(--hm-muted);
+}
+
+a:hover {
+  color: var(--hm-ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.hm-mono {
+  font-family: var(--hm-mono);
+}
+
+.hm-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--hm-muted);
+}
+
+.hm-card {
+  background: var(--hm-surface);
+  border: 1px solid var(--hm-line);
+  border-radius: 12px;
+}
+
+.hm-btn {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--hm-line-strong);
+  background: var(--hm-surface);
+  color: var(--hm-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.hm-btn-primary {
+  border-color: var(--hm-ink);
+  background: var(--hm-ink);
+  color: var(--hm-surface);
+  font-weight: 600;
+}
+
+.hm-btn-accent {
+  border-color: var(--hm-accent);
+  background: var(--hm-accent);
+  color: #ffffff;
+}
+
+.hm-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.hm-btn:focus-visible,
+.hm-pawn:focus-visible,
+.hm-day:focus-visible {
+  outline: 2px solid var(--hm-ink);
+  outline-offset: 2px;
+}
+
+.hm-field {
+  padding: 6px 8px;
+  border: 1px solid var(--hm-line-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--hm-ink);
+  font-size: 13px;
+}
+
+.hm-chip {
+  font-family: var(--hm-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border: 1px solid var(--hm-chip);
+  border-radius: 4px;
+  color: #3e3b36;
+  background: var(--hm-bg);
+}
+
+
+.setup,
+.draft-review,
+.demo-loading {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+}
+
+.setup h1,
+.draft-review h1,
+.demo-loading h1 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.draft-group h2 {
+  margin: 24px 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--hm-muted);
+}
+
+.draft-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-group li {
+  padding: 12px 0;
+  border-top: 1px solid var(--hm-line);
+}
+
+.section-path {
+  font-family: var(--hm-mono);
+  font-size: 11px;
+  color: var(--hm-muted);
+  margin-top: 2px;
+}
+
+.setup-choices,
+.review-actions,
+.draft-controls,
+.confirm-warning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.setup button,
+.review-actions button,
+.draft-controls button,
+.confirm-warning button,
+.pending-banner button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--hm-line-strong);
+  background: var(--hm-surface);
+  color: var(--hm-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.draft-controls button[aria-pressed='true'] {
+  border-color: var(--hm-ink);
+  background: var(--hm-ink);
+  color: var(--hm-surface);
+}
+
+.setup button:disabled,
+.review-actions button:disabled,
+.draft-controls button:disabled,
+.confirm-warning button:disabled,
+.pending-banner button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.setup input,
+.setup select,
+.draft-controls select {
+  padding: 6px 8px;
+  border: 1px solid var(--hm-line-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--hm-ink);
+  font-size: 13px;
+}
+
+.pending-banner {
+  font-size: 13px;
+  color: var(--hm-muted);
+}
+
+.pending-banner strong {
+  color: var(--hm-ink);
+  font-weight: 500;
+}

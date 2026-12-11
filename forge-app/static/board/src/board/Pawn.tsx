@@ -111,6 +111,7 @@ export function Pawn({
   return (
     <div
       data-testid="pawn"
+      className="hm-pawn"
       role="button"
       tabIndex={0}
       draggable={!readOnly}
@@ -145,7 +146,7 @@ export function Pawn({
             : selected
               ? `1px solid ${UI_COLORS.anthracite}`
               : '1px solid transparent',
-        background: selected ? 'rgba(47, 47, 47, 0.08)' : 'transparent',
+        background: selected ? 'rgba(31, 30, 28, 0.08)' : 'transparent',
         boxShadow: changed ? `0 0 0 2px ${UI_COLORS.terracotta}` : undefined,
         transform: changed ? 'scale(1.12)' : undefined,
         transition: 'transform 200ms ease, box-shadow 200ms ease',

@@ -5,7 +5,8 @@ import { drawBiome } from './sprites/biomes';
 import { resolveTileColor, UI_COLORS } from './sprites/palette';
 
 const SLOTS_PER_RING = 5;
-const HEX_SHAPE = 'polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)';
+export const HEX_SHAPE = 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)';
+const HEX_POINTS = '25,0.5 75,0.5 99.5,50 75,99.5 25,99.5 0.5,50';
 
 export function slotCapacity(occupiedSlots: Iterable<number>): number {
   let highest = 0;
@@ -25,6 +26,7 @@ type TileProps = {
   height: number;
   selectedDecisionId?: string | null;
   readOnly?: boolean;
+  highlighted?: boolean;
   changedDecisionIds?: ReadonlySet<string>;
   onSelectDecision?: (decision: Decision) => void;
   onDropDecision?: (decisionId: string, tileId: string) => void;
@@ -40,6 +42,7 @@ export function Tile({
   height,
   selectedDecisionId,
   readOnly = false,
+  highlighted = false,
   changedDecisionIds,
   onSelectDecision,
   onDropDecision,
@@ -115,6 +118,7 @@ export function Tile({
   const columns = capacity <= 5 ? 3 : 5;
   const pawnSize = capacity <= 5 ? 22 : capacity <= 10 ? 16 : 14;
   const slotIndexes = Array.from({ length: capacity }, (_, index) => index);
+  const stroke = dragOver || highlighted ? UI_COLORS.terracotta : UI_COLORS.hexStroke;
 
   return (
     <div
@@ -136,13 +140,12 @@ export function Tile({
         height,
         clipPath: HEX_SHAPE,
         background: swatch.surface,
-        border: dragOver ? `2px solid ${UI_COLORS.terracotta}` : `1px solid ${UI_COLORS.anthracite}`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         textAlign: 'center',
-        padding: '22px 10px 18px',
+        padding: '14px 18px 12px',
         boxSizing: 'border-box',
         overflow: 'hidden',
       }}
@@ -161,22 +164,62 @@ export function Tile({
           imageRendering: 'pixelated',
         }}
       />
-      <span
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+      >
+        <polygon
+          points={HEX_POINTS}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={dragOver || highlighted ? 1.5 : 1}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div
         style={{
           position: 'relative',
           zIndex: 1,
-          fontSize: 11,
-          fontWeight: 600,
-          color: swatch.dark,
-          lineHeight: 1.15,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
           marginBottom: 4,
-          background: 'rgba(250, 246, 236, 0.78)',
-          padding: '1px 4px',
-          borderRadius: 2,
+          padding: '1px 6px',
+          borderRadius: 3,
+          background: 'rgba(251, 250, 247, 0.82)',
+          maxWidth: '100%',
         }}
       >
-        {tile.title}
-      </span>
+        <span
+          style={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            letterSpacing: '0.07em',
+            textTransform: 'uppercase',
+            color: UI_COLORS.label,
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '100%',
+          }}
+        >
+          {tile.title}
+        </span>
+        <span
+          className="hm-mono"
+          title={`${driftCount} of ${decisions.length} in drift`}
+          style={{
+            fontSize: 11,
+            lineHeight: 1.2,
+            color: driftCount > 0 ? UI_COLORS.terracotta : UI_COLORS.muted,
+          }}
+        >
+          {`${driftCount}/${decisions.length}`}
+        </span>
+      </div>
       <div
         style={{
           position: 'relative',

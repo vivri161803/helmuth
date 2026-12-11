@@ -64,18 +64,25 @@ export function Bench({
         minHeight: 54,
         background: UI_COLORS.tileSurface,
         border: dragOver
-          ? `2px solid ${UI_COLORS.terracotta}`
-          : `1px solid ${UI_COLORS.anthracite}`,
-        borderRadius: 4,
+          ? `1.5px solid ${UI_COLORS.terracotta}`
+          : `1px dashed ${UI_COLORS.hexStroke}`,
+        borderRadius: 8,
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
       }}
     >
-      <div style={{ fontSize: 12, fontWeight: 600, color: UI_COLORS.anthracite }}>Other</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span className="hm-eyebrow" style={{ color: UI_COLORS.label }}>
+          Other
+        </span>
+        <span className="hm-mono" style={{ fontSize: 11, color: UI_COLORS.muted }}>
+          {decisions.length}
+        </span>
+      </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {decisions.length === 0 ? (
-          <span style={{ fontSize: 12, color: '#6b675f' }}>
+          <span style={{ fontSize: 12, color: UI_COLORS.muted }}>
             Drop a decision here to place it outside any tile.
           </span>
         ) : (
