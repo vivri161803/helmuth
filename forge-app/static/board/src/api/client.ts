@@ -105,6 +105,10 @@ export function getJob(jobId: string): Promise<JobResponse> {
   return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`);
 }
 
+export function moveTile(tileId: string, q: number, r: number): Promise<BoardStep> {
+  return request<BoardStep>('POST', `/api/tiles/${encodeURIComponent(tileId)}/move`, { q, r });
+}
+
 export function moveDecision(decisionId: string, tileId: string | null): Promise<BoardStep> {
   const body: MoveDecisionRequest = { tile_id: tileId };
   return request<BoardStep>('POST', `/api/decisions/${encodeURIComponent(decisionId)}/move`, body);

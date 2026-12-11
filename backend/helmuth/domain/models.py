@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-GRID_RADIUS = 2
+GRID_RADIUS = 12
 
 
 class DecisionState(StrEnum):
@@ -83,6 +83,17 @@ class BoardCreated(BaseModel):
 class TileCreated(BaseModel):
     type: Literal["tile_created"] = "tile_created"
     tile: Tile
+
+
+class TileMove(BaseModel):
+    tile_id: UUID
+    q: int
+    r: int
+
+
+class TileMoved(BaseModel):
+    type: Literal["tile_moved"] = "tile_moved"
+    moves: list[TileMove]
 
 
 class DecisionCreated(BaseModel):
@@ -212,6 +223,7 @@ class RealignmentStale(BaseModel):
 Fact = Annotated[
     BoardCreated
     | TileCreated
+    | TileMoved
     | DecisionCreated
     | DecisionMoved
     | BaselineConfirmed

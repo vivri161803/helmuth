@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tiles/{tile_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move */
+        post: operations["move_api_tiles__tile_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transitions/pending": {
         parameters: {
             query?: never;
@@ -814,6 +831,13 @@ export interface components {
         MoveDecisionRequest: {
             /** Tile Id */
             tile_id?: string | null;
+        };
+        /** MoveTileRequest */
+        MoveTileRequest: {
+            /** Q */
+            q: number;
+            /** R */
+            r: number;
         };
         /** PendingEvidence */
         PendingEvidence: {
@@ -1673,6 +1697,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_tiles__tile_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path: {
+                tile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveTileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardStep"];
                 };
             };
             /** @description Validation Error */

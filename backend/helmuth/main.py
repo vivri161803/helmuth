@@ -12,6 +12,7 @@ from helmuth.api import (
     realign,
     rovo,
     setup,
+    tiles,
     transitions,
 )
 from helmuth.api.errors import install_error_handlers
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
     application.include_router(setup.router)
     application.include_router(baseline.router)
     application.include_router(decisions.router)
+    application.include_router(tiles.router)
     application.include_router(transitions.router)
     application.include_router(realign.router)
     application.include_router(rovo.router)

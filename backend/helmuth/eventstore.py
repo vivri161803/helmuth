@@ -74,9 +74,29 @@ async def _load_state(conn: AsyncConnection, tenant_id: UUID, board_id: UUID) ->
     )
 
 
+PARKING_Q = -1_000_000
+
+
+async def _park_tiles(
+    conn: AsyncConnection, tenant_id: UUID, board_id: UUID, changed: Sequence[Tile]
+) -> None:
+    for index, tile in enumerate(changed):
+        await conn.execute(
+            update(tiles)
+            .where(
+                tiles.c.id == tile.id,
+                tiles.c.tenant_id == tenant_id,
+                tiles.c.board_id == board_id,
+            )
+            .values(q=PARKING_Q - index, r=0)
+        )
+
+
 async def _save_tiles(
     conn: AsyncConnection, tenant_id: UUID, board_id: UUID, changed: Sequence[Tile]
 ) -> None:
+    if len(changed) > 1:
+        await _park_tiles(conn, tenant_id, board_id, changed)
     for tile in changed:
         values: dict[str, Any] = {
             **tile.model_dump(mode="json", exclude={"id"}),

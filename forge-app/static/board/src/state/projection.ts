@@ -7,7 +7,7 @@ export type BoardState = {
 
 export function stateAt(board: BoardResponse, stepIndex: number): BoardState {
   const steps = board.steps ?? [];
-  if (steps.length === 0) {
+  if (steps.length === 0 || stepIndex >= steps.length - 1) {
     return {
       tiles: [...(board.tiles ?? [])],
       decisions: [...(board.decisions ?? [])],

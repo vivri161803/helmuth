@@ -5,6 +5,7 @@ import {
   getBoard,
   getHealth,
   moveDecision,
+  moveTile,
   type BoardResponse,
   type Decision,
 } from "./api/client";
@@ -369,6 +370,24 @@ function ActiveBoardView({
     [decisions, isReadOnly, projectKey, onBoardUpdated],
   );
 
+  const handleMoveTile = useCallback(
+    async (tileId: string, q: number, r: number) => {
+      if (isReadOnly) return;
+      setMoving(true);
+      setMoveError(null);
+      try {
+        await moveTile(tileId, q, r);
+        const refreshed = await getBoard(projectKey);
+        onBoardUpdated(refreshed);
+      } catch (error: unknown) {
+        setMoveError(describeError(error));
+      } finally {
+        setMoving(false);
+      }
+    },
+    [isReadOnly, projectKey, onBoardUpdated],
+  );
+
   const handleReviewed = useCallback(async () => {
     const refreshed = await getBoard(projectKey);
     onBoardUpdated(refreshed);
@@ -470,6 +489,7 @@ function ActiveBoardView({
               changedDecisionIds={changedDecisionIds}
               onSelectDecision={handleSelectDecision}
               onMoveDecision={handleMoveDecision}
+              onMoveTile={handleMoveTile}
             />
             {hasSteps ? (
               <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />

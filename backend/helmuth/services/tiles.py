@@ -6,7 +6,14 @@ from helmuth import eventstore
 from helmuth.api.errors import ApiError
 from helmuth.db.engine import connect
 from helmuth.db.tables import boards, decisions, events, labeled_examples, tiles
-from helmuth.domain.models import BoardStep, DecisionMoved
+from helmuth.domain.models import (
+    GRID_RADIUS,
+    BoardStep,
+    DecisionMoved,
+    TileMove,
+    TileMoved,
+    hex_distance_from_center,
+)
 from helmuth.tenancy import RequestContext
 
 
@@ -97,3 +104,71 @@ async def move_decision(
             )
         )
         return step
+
+
+async def move_tile(ctx: RequestContext, tile_id: UUID, q: int, r: int) -> BoardStep:
+    if hex_distance_from_center(q, r) > GRID_RADIUS:
+        raise ApiError(
+            422,
+            "validation_error",
+            f"The point ({q}, {r}) is outside the board",
+            {"q": q, "r": r, "radius": GRID_RADIUS},
+        )
+    async with connect(ctx.engine) as conn:
+        tile_row = (
+            (
+                await conn.execute(
+                    select(tiles.c.id, tiles.c.board_id, tiles.c.q, tiles.c.r).where(
+                        tiles.c.id == tile_id,
+                        tiles.c.tenant_id == ctx.tenant_id,
+                        tiles.c.deleted_at.is_(None),
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if tile_row is None:
+            raise ApiError(404, "not_found", f"Tile {tile_id} not found")
+        board_row = (
+            (
+                await conn.execute(
+                    select(boards)
+                    .where(
+                        boards.c.id == tile_row["board_id"],
+                        boards.c.tenant_id == ctx.tenant_id,
+                    )
+                    .with_for_update()
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if board_row is None:
+            raise ApiError(404, "not_found", "Board not found")
+        if (tile_row["q"], tile_row["r"]) == (q, r):
+            raise ApiError(
+                422,
+                "validation_error",
+                "The tile is already at this point",
+                {"q": q, "r": r},
+            )
+        other_id = (
+            await conn.execute(
+                select(tiles.c.id).where(
+                    tiles.c.board_id == board_row["id"],
+                    tiles.c.tenant_id == ctx.tenant_id,
+                    tiles.c.deleted_at.is_(None),
+                    tiles.c.q == q,
+                    tiles.c.r == r,
+                )
+            )
+        ).scalar_one_or_none()
+        moves = [TileMove(tile_id=tile_id, q=q, r=r)]
+        if other_id is not None:
+            moves.append(TileMove(tile_id=other_id, q=tile_row["q"], r=tile_row["r"]))
+        actor = ctx.invocation.account_id or "system"
+        steps = await eventstore.append(
+            conn, ctx.tenant_id, board_row["id"], [TileMoved(moves=moves)], actor
+        )
+        return steps[0]

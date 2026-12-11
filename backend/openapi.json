@@ -1328,6 +1328,24 @@
         "title": "MoveDecisionRequest",
         "type": "object"
       },
+      "MoveTileRequest": {
+        "properties": {
+          "q": {
+            "title": "Q",
+            "type": "integer"
+          },
+          "r": {
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "q",
+          "r"
+        ],
+        "title": "MoveTileRequest",
+        "type": "object"
+      },
       "PendingEvidence": {
         "properties": {
           "committed": {
@@ -1983,14 +2001,14 @@
             "type": "string"
           },
           "q": {
-            "maximum": 2.0,
-            "minimum": -2.0,
+            "maximum": 12.0,
+            "minimum": -12.0,
             "title": "Q",
             "type": "integer"
           },
           "r": {
-            "maximum": 2.0,
-            "minimum": -2.0,
+            "maximum": 12.0,
+            "minimum": -12.0,
             "title": "R",
             "type": "integer"
           },
@@ -2082,14 +2100,14 @@
             "type": "string"
           },
           "q": {
-            "maximum": 2.0,
-            "minimum": -2.0,
+            "maximum": 12.0,
+            "minimum": -12.0,
             "title": "Q",
             "type": "integer"
           },
           "r": {
-            "maximum": 2.0,
-            "minimum": -2.0,
+            "maximum": 12.0,
+            "minimum": -12.0,
             "title": "R",
             "type": "integer"
           },
@@ -3524,6 +3542,104 @@
           }
         },
         "summary": "Verify Repository"
+      }
+    },
+    "/api/tiles/{tile_id}/move": {
+      "post": {
+        "operationId": "move_api_tiles__tile_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveTileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move"
       }
     },
     "/api/transitions/pending": {

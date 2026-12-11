@@ -25,6 +25,31 @@ const DEFAULT_VIEWPORT_WIDTH = 900;
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2;
 const ZOOM_FACTOR = 1.25;
+const LONG_PRESS_MS = 550;
+const PRESS_TOLERANCE_PX = 8;
+
+type PressState = {
+  tileId: string;
+  x: number;
+  y: number;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+type TileDragState = {
+  tileId: string;
+  sx: number;
+  sy: number;
+  dx: number;
+  dy: number;
+};
+
+function elementUnderPointer(event: PointerEvent<HTMLElement>): Element | null {
+  const fromPoint =
+    typeof document.elementFromPoint === 'function'
+      ? document.elementFromPoint(event.clientX, event.clientY)
+      : null;
+  return fromPoint ?? (event.target as Element | null);
+}
 
 type ViewState = {
   x: number;
@@ -50,6 +75,7 @@ type HexBoardProps = {
   changedDecisionIds?: ReadonlySet<string>;
   onSelectDecision?: (decision: Decision) => void;
   onMoveDecision?: (decisionId: string, tileId: string | null) => void;
+  onMoveTile?: (tileId: string, q: number, r: number) => void;
 };
 
 export function HexBoard({
@@ -60,8 +86,13 @@ export function HexBoard({
   changedDecisionIds,
   onSelectDecision,
   onMoveDecision,
+  onMoveTile,
 }: HexBoardProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const pressRef = useRef<PressState | null>(null);
+  const [editModeOn, setEditModeOn] = useState(false);
+  const [tileDrag, setTileDrag] = useState<TileDragState | null>(null);
+  const editMode = editModeOn && !readOnly;
   const panRef = useRef<PanState | null>(null);
   const [userView, setUserView] = useState<ViewState | null>(null);
   const [panning, setPanning] = useState(false);
@@ -215,7 +246,70 @@ export function HexBoard({
     setUserView({ x: activeView.x, y: activeView.y, z: activeView.z });
   };
 
+  const cancelPress = () => {
+    if (pressRef.current) clearTimeout(pressRef.current.timer);
+    pressRef.current = null;
+  };
+
+  useEffect(() => () => cancelPress(), []);
+
+  const handleTilePointerDown = (tileId: string, event: PointerEvent<Element>) => {
+    if (readOnly || (event.button !== undefined && event.button !== 0)) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    if (editMode) {
+      event.preventDefault();
+      setTileDrag({ tileId, sx: x, sy: y, dx: 0, dy: 0 });
+      return;
+    }
+    cancelPress();
+    pressRef.current = {
+      tileId,
+      x,
+      y,
+      timer: setTimeout(() => {
+        pressRef.current = null;
+        setEditModeOn(true);
+        setTileDrag({ tileId, sx: x, sy: y, dx: 0, dy: 0 });
+      }, LONG_PRESS_MS),
+    };
+  };
+
+  const finishTileDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = tileDrag;
+    setTileDrag(null);
+    if (!drag || (drag.dx === 0 && drag.dy === 0)) return;
+    const target = elementUnderPointer(event);
+    const empty = target?.closest('.hex-empty');
+    if (empty) {
+      const q = Number(empty.getAttribute('data-q'));
+      const r = Number(empty.getAttribute('data-r'));
+      if (Number.isFinite(q) && Number.isFinite(r)) onMoveTile?.(drag.tileId, q, r);
+      return;
+    }
+    const hex = target?.closest('[data-testid="tile-hex"]');
+    const otherId = hex?.getAttribute('data-tile-id');
+    if (!otherId || otherId === drag.tileId) return;
+    const other = tilesById.get(otherId);
+    if (other) onMoveTile?.(drag.tileId, other.q, other.r);
+  };
+
   const handlePanMove = (event: PointerEvent<HTMLDivElement>) => {
+    const press = pressRef.current;
+    if (
+      press &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > PRESS_TOLERANCE_PX
+    ) {
+      cancelPress();
+    }
+    if (tileDrag) {
+      setTileDrag({
+        ...tileDrag,
+        dx: (event.clientX - tileDrag.sx) / activeView.z,
+        dy: (event.clientY - tileDrag.sy) / activeView.z,
+      });
+      return;
+    }
     const current = panRef.current;
     if (!current || current.pid !== event.pointerId) return;
     setUserView({
@@ -226,6 +320,11 @@ export function HexBoard({
   };
 
   const handlePanUp = (event: PointerEvent<HTMLDivElement>) => {
+    cancelPress();
+    if (tileDrag) {
+      finishTileDrag(event);
+      return;
+    }
     if (!panRef.current) return;
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -318,7 +417,14 @@ export function HexBoard({
               ruins={ruinsByTile.get(tile.id) ?? []}
               selectedDecisionId={selectedDecisionId}
               readOnly={readOnly}
-              hovered={hoveredTileId === tile.id}
+              hovered={!editMode && hoveredTileId === tile.id}
+              editing={editMode}
+              dragOffset={
+                tileDrag && tileDrag.tileId === tile.id
+                  ? { dx: tileDrag.dx, dy: tileDrag.dy }
+                  : null
+              }
+              onTilePointerDown={handleTilePointerDown}
               changedDecisionIds={changedDecisionIds}
               onHover={setHoveredTileId}
               onSelectDecision={onSelectDecision}
@@ -326,6 +432,51 @@ export function HexBoard({
             />
           ))}
         </div>
+
+        {editMode ? (
+          <div
+            data-testid="edit-mode-bar"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: 0,
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '4px 4px 4px 12px',
+              background: UI_COLORS.anthracite,
+              color: UI_COLORS.tileSurface,
+              fontSize: 12,
+              whiteSpace: 'nowrap',
+              zIndex: 7,
+            }}
+          >
+            <span>Edit mode · drag a tile onto a free space, or onto another tile to swap them</span>
+            <button
+              type="button"
+              className="sd-btn"
+              onClick={() => {
+                cancelPress();
+                setTileDrag(null);
+                setEditModeOn(false);
+              }}
+              style={{
+                minHeight: 32,
+                padding: '0 12px',
+                border: `2px solid ${UI_COLORS.tileSurface}`,
+                background: UI_COLORS.tileSurface,
+                color: UI_COLORS.anthracite,
+                cursor: 'pointer',
+                font: 'inherit',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              Done
+            </button>
+          </div>
+        ) : null}
 
         <div
           style={{

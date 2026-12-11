@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useMemo, useState, type DragEvent, type PointerEvent } from 'react';
 import type { Decision, Tile as TileModel } from '../api/client';
 import {
   HEX_RADIUS,
@@ -28,6 +28,9 @@ type TileProps = {
   onHover?: (tileId: string) => void;
   onSelectDecision?: (decision: Decision) => void;
   onDropDecision?: (decisionId: string, tileId: string) => void;
+  editing?: boolean;
+  dragOffset?: { dx: number; dy: number } | null;
+  onTilePointerDown?: (tileId: string, event: PointerEvent<Element>) => void;
 };
 
 export function Tile({
@@ -42,6 +45,9 @@ export function Tile({
   onHover,
   onSelectDecision,
   onDropDecision,
+  editing = false,
+  dragOffset = null,
+  onTilePointerDown,
 }: TileProps) {
   const [dragOver, setDragOver] = useState(false);
 
@@ -122,11 +128,24 @@ export function Tile({
   const stroke = dragOver ? UI_COLORS.anthracite : 'transparent';
 
   const liftY = lifted ? -6 : 0;
+  const dragging = dragOffset !== null;
+  const childPointerEvents = dragging ? 'none' : 'auto';
+  const centerX = bounds.x + bounds.w / 2;
+  const centerY = bounds.y + bounds.h / 2;
+  const tileClassName = [
+    'hex-tile',
+    editing && !dragging ? 'hm-tile-wobble' : '',
+    dragging ? 'hm-tile-dragging' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div
-      className="hex-tile"
+      className={tileClassName}
       data-tile-id={tile.id}
+      data-editing={editing ? 'true' : undefined}
+      data-dragging={dragging ? 'true' : undefined}
       data-slot-count={String(capacity)}
       data-q={String(tile.q)}
       data-r={String(tile.r)}
@@ -144,6 +163,9 @@ export function Tile({
         height: 0,
         overflow: 'visible',
         pointerEvents: 'none',
+        transformOrigin: `${centerX}px ${centerY}px`,
+        translate: dragging ? `${dragOffset.dx}px ${dragOffset.dy}px` : undefined,
+        zIndex: dragging ? 8 : undefined,
       }}
     >
       <svg
@@ -185,11 +207,12 @@ export function Tile({
               data-r={String(cell[1])}
               points={hexPoints(cx, cy, HEX_RADIUS - 3)}
               onMouseEnter={() => onHover?.(tile.id)}
+              onPointerDown={(event) => onTilePointerDown?.(tile.id, event)}
               style={{
                 fill: 'transparent',
                 stroke,
                 strokeWidth: 3,
-                pointerEvents: 'all',
+                pointerEvents: dragging ? 'none' : 'all',
               }}
             />
           );
@@ -210,7 +233,7 @@ export function Tile({
               top: cy + oy + liftY,
               transform: 'translate(-50%, -50%)',
               transition: 'top 0.18s steps(3, end)',
-              pointerEvents: 'auto',
+              pointerEvents: childPointerEvents,
               zIndex: lifted ? 4 : 3,
             }}
           >
@@ -239,7 +262,7 @@ export function Tile({
               top: cy + oy + liftY,
               transform: 'translate(-50%, -50%)',
               transition: 'left 0.5s steps(5, end), top 0.18s steps(3, end)',
-              pointerEvents: 'auto',
+              pointerEvents: childPointerEvents,
               zIndex: lifted ? 4 : 3,
             }}
           >
@@ -276,7 +299,7 @@ export function Tile({
           onClick={() => onHover?.(tile.id)}
           aria-label={`${tile.title}: ${decisions.length} decisions, ${driftCount} in drift`}
           style={{
-            pointerEvents: 'auto',
+            pointerEvents: childPointerEvents,
             padding: '2px 8px',
             border: `2px solid ${biome.frame}`,
             background: UI_COLORS.tileSurface,

@@ -38,7 +38,7 @@ class BoardSetupRequest(BaseModel):
     def tiles_fit_the_grid(self) -> "BoardSetupRequest":
         positions = [(tile.q, tile.r) for tile in self.tiles]
         if any(hex_distance_from_center(q, r) > GRID_RADIUS for q, r in positions):
-            raise ValueError("tile outside the 19 board positions")
+            raise ValueError("tile outside the board")
         if len(set(positions)) != len(positions):
             raise ValueError("two tiles share a position")
         return self

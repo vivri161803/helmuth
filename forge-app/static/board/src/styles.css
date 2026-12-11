@@ -378,3 +378,27 @@ textarea {
   outline: 2px solid var(--hm-ink);
   outline-offset: 2px;
 }
+
+@keyframes hm-tile-wobble {
+  0%,
+  100% {
+    rotate: -1deg;
+  }
+  50% {
+    rotate: 1deg;
+  }
+}
+
+.hm-tile-wobble {
+  animation: hm-tile-wobble 0.32s steps(2, end) infinite;
+}
+
+.hm-tile-dragging {
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-tile-wobble {
+    animation: none;
+  }
+}

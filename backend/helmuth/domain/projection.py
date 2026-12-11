@@ -21,6 +21,7 @@ from helmuth.domain.models import (
     StoredEvent,
     Tile,
     TileCreated,
+    TileMoved,
     TransitionProposed,
     TransitionReviewed,
 )
@@ -58,6 +59,14 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, TileCreated):
         tiles = {**state.tiles, fact.tile.id: fact.tile}
         return state.model_copy(update={"tiles": tiles})
+    if isinstance(fact, TileMoved):
+        relocated = dict(state.tiles)
+        for move in fact.moves:
+            moved_tile = relocated.get(move.tile_id)
+            if moved_tile is None:
+                raise ValueError(f"unknown tile: {move.tile_id}")
+            relocated[move.tile_id] = moved_tile.model_copy(update={"q": move.q, "r": move.r})
+        return state.model_copy(update={"tiles": relocated})
     if isinstance(fact, DecisionCreated):
         decision = fact.decision
         if decision.tile_id is None:
