@@ -156,6 +156,8 @@ Registro:
 - base: 750b80b
 - test congelati: 19a7f8b — backend/tests/integration/baseline/test_review.py, forge-app/static/board/src/review/BaselineConfirm.test.tsx. Prima del congelamento due test della UI si contraddicevano (un clic su «Confirm baseline» con bozze non riviste doveva sia inviare sia mostrare l'avviso): corretti dall'agente prima del commit. Regola: con bozze non riviste il primo clic mostra «N not reviewed will be accepted» e serve una seconda conferma; senza, il clic invia subito.
 - agy: tentativo 1 avviato
+- agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, esito FATTO; verifica fallita: `eslint` con un errore in `Tile.tsx` (react-hooks/immutability), suite 172 verdi
+- agy: tentativo 2 avviato
 - agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, esito FATTO
 - Verifica del master: HEAD invariato, solo file di produzione, backend 69 passati, frontend 13 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
 - esecutore: agy (tentativi 1) — commit d5df67b
