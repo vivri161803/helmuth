@@ -1,20 +1,36 @@
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import RowMapping, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from helmuth import eventstore
 from helmuth.api.errors import ApiError
 from helmuth.db.engine import connect
-from helmuth.db.tables import boards, decisions, events, labeled_examples, tiles
+from helmuth.db.tables import (
+    boards,
+    decisions,
+    draft_decisions,
+    events,
+    labeled_examples,
+    tiles,
+)
 from helmuth.domain.models import (
     GRID_RADIUS,
     BoardStep,
     DecisionMoved,
+    Tile,
+    TileCreated,
+    TileDeleted,
     TileMove,
     TileMoved,
+    TileSpec,
     hex_distance_from_center,
 )
+from helmuth.jobs import queue
 from helmuth.tenancy import RequestContext
+
+EDITABLE_BOARD_STATUSES = ("draft", "active")
 
 
 async def move_decision(
@@ -106,7 +122,7 @@ async def move_decision(
         return step
 
 
-async def move_tile(ctx: RequestContext, tile_id: UUID, q: int, r: int) -> BoardStep:
+def _ensure_inside_board(q: int, r: int) -> None:
     if hex_distance_from_center(q, r) > GRID_RADIUS:
         raise ApiError(
             422,
@@ -114,6 +130,131 @@ async def move_tile(ctx: RequestContext, tile_id: UUID, q: int, r: int) -> Board
             f"The point ({q}, {r}) is outside the board",
             {"q": q, "r": r, "radius": GRID_RADIUS},
         )
+
+
+async def _installation_board(conn: AsyncConnection, ctx: RequestContext) -> RowMapping:
+    board_row = (
+        (
+            await conn.execute(
+                select(boards).where(boards.c.tenant_id == ctx.tenant_id).with_for_update()
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if board_row is None:
+        raise ApiError(404, "not_found", "Board not found")
+    if board_row["status"] not in EDITABLE_BOARD_STATUSES:
+        raise ApiError(409, "invalid_state", "The board cannot be changed now")
+    return board_row
+
+
+async def create_tile(ctx: RequestContext, spec: TileSpec) -> Tile:
+    title = spec.title.strip()
+    description = spec.description.strip()
+    if not title or not description:
+        raise ApiError(
+            422,
+            "validation_error",
+            "The tile needs a title and a description",
+            {"title": bool(title), "description": bool(description)},
+        )
+    _ensure_inside_board(spec.q, spec.r)
+    async with connect(ctx.engine) as conn:
+        board_row = await _installation_board(conn, ctx)
+        occupied = (
+            await conn.execute(
+                select(tiles.c.id).where(
+                    tiles.c.board_id == board_row["id"],
+                    tiles.c.tenant_id == ctx.tenant_id,
+                    tiles.c.deleted_at.is_(None),
+                    tiles.c.q == spec.q,
+                    tiles.c.r == spec.r,
+                )
+            )
+        ).scalar_one_or_none()
+        if occupied is not None:
+            raise ApiError(
+                409,
+                "position_taken",
+                f"The point ({spec.q}, {spec.r}) already has a tile",
+                {"q": spec.q, "r": spec.r},
+            )
+        tile = Tile(
+            id=uuid4(),
+            **spec.model_dump(exclude={"title", "description"}),
+            title=title,
+            description=description,
+        )
+        actor = ctx.invocation.account_id or "system"
+        await eventstore.append(
+            conn, ctx.tenant_id, board_row["id"], [TileCreated(tile=tile)], actor
+        )
+        return tile
+
+
+async def delete_tile(ctx: RequestContext, tile_id: UUID) -> UUID | None:
+    async with connect(ctx.engine) as conn:
+        board_id = (
+            await conn.execute(
+                select(tiles.c.board_id).where(
+                    tiles.c.id == tile_id,
+                    tiles.c.tenant_id == ctx.tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if board_id is None:
+            raise ApiError(404, "not_found", f"Tile {tile_id} not found")
+        board_row = (
+            (
+                await conn.execute(
+                    select(boards)
+                    .where(boards.c.id == board_id, boards.c.tenant_id == ctx.tenant_id)
+                    .with_for_update()
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if board_row is None:
+            raise ApiError(404, "not_found", "Board not found")
+        if board_row["status"] not in EDITABLE_BOARD_STATUSES:
+            raise ApiError(409, "invalid_state", "The board cannot be changed now")
+        live = (
+            await conn.execute(
+                select(tiles.c.id).where(
+                    tiles.c.id == tile_id,
+                    tiles.c.tenant_id == ctx.tenant_id,
+                    tiles.c.deleted_at.is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if live is None:
+            raise ApiError(404, "not_found", f"Tile {tile_id} not found")
+        actor = ctx.invocation.account_id or "system"
+        await eventstore.append(
+            conn,
+            ctx.tenant_id,
+            board_id,
+            [TileDeleted(tile_id=tile_id, deleted_at=datetime.now(UTC))],
+            actor,
+        )
+        if board_row["status"] == "draft":
+            await conn.execute(
+                update(draft_decisions)
+                .where(
+                    draft_decisions.c.board_id == board_id,
+                    draft_decisions.c.tenant_id == ctx.tenant_id,
+                    draft_decisions.c.tile_id == tile_id,
+                )
+                .values(tile_id=None)
+            )
+            return None
+    return await queue.enqueue(ctx.engine, ctx.tenant_id, board_id, "reassign_tiles")
+
+
+async def move_tile(ctx: RequestContext, tile_id: UUID, q: int, r: int) -> BoardStep:
+    _ensure_inside_board(q, r)
     async with connect(ctx.engine) as conn:
         tile_row = (
             (

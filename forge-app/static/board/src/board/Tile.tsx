@@ -31,7 +31,57 @@ type TileProps = {
   editing?: boolean;
   dragOffset?: { dx: number; dy: number } | null;
   onTilePointerDown?: (tileId: string, event: PointerEvent<Element>) => void;
+  confirmingDelete?: boolean;
+  onAskDelete?: (tileId: string) => void;
+  onOpenTile?: (tileId: string) => void;
+  onConfirmDelete?: (tileId: string) => void;
+  onCancelDelete?: () => void;
 };
+
+const DELETE_RED = '#9C3C1E';
+
+const MINI_BUTTON = {
+  width: 28,
+  height: 28,
+  padding: 0,
+  border: `2px solid ${UI_COLORS.anthracite}`,
+  boxShadow: `2px 2px 0 ${UI_COLORS.anthracite}`,
+  background: UI_COLORS.tileSurface,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
+
+const CROSS_PIXELS: readonly (readonly [number, number])[] = [
+  [0, 0], [12, 0], [0, 2], [2, 2], [10, 2], [12, 2], [2, 4], [4, 4], [8, 4], [10, 4],
+  [4, 6], [6, 6], [8, 6], [2, 8], [4, 8], [8, 8], [10, 8], [0, 10], [2, 10], [10, 10],
+  [12, 10], [0, 12], [12, 12],
+];
+
+const GEAR_PIXELS: readonly (readonly [number, number])[] = [
+  [6, 0], [8, 0], [10, 0], [2, 2], [6, 2], [8, 2], [10, 2], [14, 2], [4, 4], [6, 4],
+  [8, 4], [10, 4], [12, 4], [2, 6], [4, 6], [6, 6], [10, 6], [12, 6], [14, 6], [0, 8],
+  [2, 8], [4, 8], [12, 8], [14, 8], [16, 8], [2, 10], [4, 10], [6, 10], [10, 10],
+  [12, 10], [14, 10], [4, 12], [6, 12], [8, 12], [10, 12], [12, 12], [2, 14], [6, 14],
+  [8, 14], [10, 14], [14, 14], [6, 16], [8, 16], [10, 16],
+];
+
+function PixelIcon({ pixels, size }: { pixels: readonly (readonly [number, number])[]; size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+      style={{ display: 'block', shapeRendering: 'crispEdges' }}
+    >
+      {pixels.map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width={2} height={2} fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
 
 export function Tile({
   tile,
@@ -48,6 +98,11 @@ export function Tile({
   editing = false,
   dragOffset = null,
   onTilePointerDown,
+  confirmingDelete = false,
+  onAskDelete,
+  onOpenTile,
+  onConfirmDelete,
+  onCancelDelete,
 }: TileProps) {
   const [dragOver, setDragOver] = useState(false);
 
@@ -87,12 +142,14 @@ export function Tile({
     }
     const byY = centers.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     const top = byY[0] ?? [0, 0];
+    const bottom = byY[byY.length - 1] ?? [0, 0];
     return {
       x: Math.floor(minX),
       y: Math.floor(minY),
       w: Math.ceil(maxX - minX),
       h: Math.ceil(maxY - minY),
       top,
+      bottom,
       centers,
     };
   }, [cells]);
@@ -124,11 +181,14 @@ export function Tile({
     }
   };
 
-  const lifted = !readOnly && (hovered || dragOver);
+  const lifted = !readOnly && (hovered || dragOver || confirmingDelete);
   const stroke = dragOver ? UI_COLORS.anthracite : 'transparent';
 
   const liftY = lifted ? -6 : 0;
   const dragging = dragOffset !== null;
+  const showControls =
+    !readOnly && !dragging && !confirmingDelete && (hovered || editing) && Boolean(onAskDelete || onOpenTile);
+  const pawnWord = decisions.length === 1 ? 'pawn moves' : 'pawns move';
   const childPointerEvents = dragging ? 'none' : 'auto';
   const centerX = bounds.x + bounds.w / 2;
   const centerY = bounds.y + bounds.h / 2;
@@ -329,6 +389,108 @@ export function Tile({
           </span>
         </button>
       </div>
+      {showControls ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: bounds.bottom[0],
+            top: bounds.bottom[1] + HEX_RADIUS * 0.866 - 14 + liftY,
+            transform: 'translate(-50%, 0)',
+            display: 'flex',
+            gap: 6,
+            pointerEvents: 'auto',
+            zIndex: 6,
+          }}
+        >
+          {onAskDelete ? (
+            <button
+              className="sd-mini"
+              type="button"
+              aria-label={`Delete the tile ${tile.title}`}
+              title="Delete the tile"
+              onFocus={() => onHover?.(tile.id)}
+              onClick={() => onAskDelete(tile.id)}
+              style={{ ...MINI_BUTTON, color: DELETE_RED }}
+            >
+              <PixelIcon pixels={CROSS_PIXELS} size={14} />
+            </button>
+          ) : null}
+          {onOpenTile ? (
+            <button
+              className="sd-mini"
+              type="button"
+              aria-label={`Open the tile panel ${tile.title}`}
+              title="Open the tile panel"
+              onFocus={() => onHover?.(tile.id)}
+              onClick={() => onOpenTile(tile.id)}
+              style={{ ...MINI_BUTTON, color: UI_COLORS.anthracite }}
+            >
+              <PixelIcon pixels={GEAR_PIXELS} size={18} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {confirmingDelete && !readOnly ? (
+        <div
+          role="group"
+          aria-label={`Delete the tile ${tile.title}?`}
+          style={{
+            position: 'absolute',
+            left: bounds.bottom[0],
+            top: bounds.bottom[1] + HEX_RADIUS * 0.866 - 14 + liftY,
+            transform: 'translate(-50%, 0)',
+            width: 240,
+            padding: '10px 12px',
+            background: UI_COLORS.tileSurface,
+            border: `2px solid ${UI_COLORS.anthracite}`,
+            boxShadow: `3px 3px 0 ${UI_COLORS.anthracite}`,
+            fontSize: 12,
+            color: UI_COLORS.anthracite,
+            pointerEvents: 'auto',
+            zIndex: 9,
+          }}
+        >
+          <div>{`Delete «${tile.title}»? Its ${decisions.length} ${pawnWord} to Other and then get reclassified.`}</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            <button
+              className="sd-btn"
+              type="button"
+              onClick={() => onConfirmDelete?.(tile.id)}
+              style={{
+                minHeight: 32,
+                padding: '0 10px',
+                border: `2px solid ${DELETE_RED}`,
+                background: DELETE_RED,
+                color: '#FFFFFF',
+                cursor: 'pointer',
+                font: 'inherit',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              Delete
+            </button>
+            <button
+              className="sd-btn"
+              type="button"
+              onClick={() => onCancelDelete?.()}
+              style={{
+                minHeight: 32,
+                padding: '0 10px',
+                border: '2px solid #CFC9BD',
+                background: UI_COLORS.tileSurface,
+                color: UI_COLORS.anthracite,
+                cursor: 'pointer',
+                font: 'inherit',
+                fontSize: 12,
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

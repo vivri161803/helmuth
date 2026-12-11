@@ -819,7 +819,7 @@ async def _transition_history(
     return from_state, gathered
 
 
-async def _tile_targets(conn: AsyncConnection, run: JobRun) -> list[tile_assign.TileTarget]:
+async def tile_targets(conn: AsyncConnection, run: JobRun) -> list[tile_assign.TileTarget]:
     tile_rows = (
         await conn.execute(
             select(tiles).where(
@@ -835,7 +835,7 @@ async def _tile_targets(conn: AsyncConnection, run: JobRun) -> list[tile_assign.
     ]
 
 
-async def _choose_tile(
+async def choose_tile(
     targets: list[tile_assign.TileTarget],
     statement: str,
     statement_vector: list[float] | None = None,
@@ -854,8 +854,8 @@ async def _choose_tile(
 async def _new_tile(
     conn: AsyncConnection, run: JobRun, decision: Decision, statement: str
 ) -> UUID | None:
-    targets = await _tile_targets(conn, run)
-    chosen = await _choose_tile(targets, statement)
+    targets = await tile_targets(conn, run)
+    chosen = await choose_tile(targets, statement)
     return chosen if chosen != decision.tile_id else None
 
 
@@ -954,8 +954,8 @@ async def _findings(run: JobRun, prepared: PreparedChange) -> ChangeFindings:
         if not confirmation.adopted:
             continue
         async with connect(run.engine) as conn:
-            targets = await _tile_targets(conn, run)
-        tile_id = await _choose_tile(targets, item.statement, vector)
+            targets = await tile_targets(conn, run)
+        tile_id = await choose_tile(targets, item.statement, vector)
         emerged.append(
             EmergedDecision(
                 statement=item.statement,

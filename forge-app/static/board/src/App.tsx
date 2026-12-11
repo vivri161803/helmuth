@@ -6,8 +6,12 @@ import {
   getHealth,
   moveDecision,
   moveTile,
+  createTile,
+  deleteTile,
   type BoardResponse,
   type Decision,
+  type JobSummary,
+  type TileSpec,
 } from "./api/client";
 import { BoardGuide } from "./board/BoardGuide";
 import { HexBoard } from "./board/HexBoard";
@@ -19,6 +23,7 @@ import { BaselineReview } from "./review/BaselineReview";
 import { JobProgress } from "./jobs/JobProgress";
 import { PixelProgress } from "./loading/PixelProgress";
 import { SetupWizard } from "./setup/SetupWizard";
+import { TileEditor } from "./setup/TileEditor";
 import { stateAt } from "./state/projection";
 import { Timeline } from "./timeline/Timeline";
 
@@ -135,6 +140,10 @@ type ActiveBoardViewProps = {
   linkedDecisionId: string | null;
   onBoardUpdated: (board: BoardResponse) => void;
 };
+
+type TilePanelState =
+  | { mode: "new"; q: number; r: number }
+  | { mode: "view"; tileId: string };
 
 type TimelineCursor = {
   board: BoardResponse;
@@ -263,6 +272,11 @@ function ActiveBoardView({
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [tilePanel, setTilePanel] = useState<TilePanelState | null>(null);
+  const [tileError, setTileError] = useState<string | null>(null);
+  const [creatingTile, setCreatingTile] = useState(false);
+  const [confirmTileId, setConfirmTileId] = useState<string | null>(null);
+  const [reassignJob, setReassignJob] = useState<JobSummary | null>(null);
   const [cursor, setCursor] = useState<TimelineCursor>(() => ({
     board,
     step: null,
@@ -346,8 +360,73 @@ function ActiveBoardView({
 
   const handleSelectDecision = useCallback((decision: Decision) => {
     setSelectedDecisionId(decision.id);
+    setTilePanel(null);
     setMoveError(null);
   }, []);
+
+  const handleCreateAt = useCallback((q: number, r: number) => {
+    setSelectedDecisionId(null);
+    setConfirmTileId(null);
+    setTileError(null);
+    setTilePanel({ mode: "new", q, r });
+  }, []);
+
+  const handleOpenTile = useCallback((tileId: string) => {
+    setSelectedDecisionId(null);
+    setConfirmTileId(null);
+    setTileError(null);
+    setTilePanel({ mode: "view", tileId });
+  }, []);
+
+  const handleCreateTile = useCallback(
+    async (spec: TileSpec) => {
+      if (isReadOnly) return;
+      setCreatingTile(true);
+      setTileError(null);
+      try {
+        await createTile(spec);
+        const refreshed = await getBoard(projectKey);
+        onBoardUpdated(refreshed);
+        setTilePanel(null);
+      } catch (error: unknown) {
+        setTileError(describeError(error));
+      } finally {
+        setCreatingTile(false);
+      }
+    },
+    [isReadOnly, projectKey, onBoardUpdated],
+  );
+
+  const handleDeleteTile = useCallback(
+    async (tileId: string) => {
+      if (isReadOnly) return;
+      setConfirmTileId(null);
+      setTilePanel(null);
+      setMoveError(null);
+      try {
+        const { job_id: jobId } = await deleteTile(tileId);
+        const refreshed = await getBoard(projectKey);
+        onBoardUpdated(refreshed);
+        if (jobId) {
+          setReassignJob({ id: jobId, type: "reassign_tiles", status: "queued", error: null });
+        }
+      } catch (error: unknown) {
+        setMoveError(describeError(error));
+      }
+    },
+    [isReadOnly, projectKey, onBoardUpdated],
+  );
+
+  const handleReassignFinished = useCallback(async () => {
+    setReassignJob(null);
+    try {
+      const refreshed = await getBoard(projectKey);
+      onBoardUpdated(refreshed);
+      setHistoryVersion((version) => version + 1);
+    } catch (error: unknown) {
+      setMoveError(describeError(error));
+    }
+  }, [projectKey, onBoardUpdated]);
 
   const handleMoveDecision = useCallback(
     async (decisionId: string, tileId: string | null) => {
@@ -398,6 +477,11 @@ function ActiveBoardView({
   const shownDay = currentStep ? utcDay(currentStep.occurred_at) : null;
   const specTitle = board.board?.spec_title ?? null;
   const liveTileCount = tiles.filter((tile) => !tile.deleted_at).length;
+  const shownTilePanel = isReadOnly ? null : tilePanel;
+  const viewedTile =
+    shownTilePanel?.mode === "view"
+      ? (tiles.find((tile) => tile.id === shownTilePanel.tileId && !tile.deleted_at) ?? null)
+      : null;
 
   return (
     <main
@@ -457,6 +541,13 @@ function ActiveBoardView({
       </header>
       <div style={{ maxWidth: 1400, margin: '0 auto', padding: '16px 28px 40px' }}>
         <PendingBanner board={board} onReload={onReload} readOnly={isReadOnly} />
+        {reassignJob ? (
+          <JobProgress
+            job={reassignJob}
+            label="Reclassifying the pawns of the deleted tile"
+            onFinished={handleReassignFinished}
+          />
+        ) : null}
         {moveError ? (
           <p role="alert" style={{ color: UI_COLORS.terracotta, margin: '8px 0 0' }}>
             {moveError}
@@ -490,13 +581,40 @@ function ActiveBoardView({
               onSelectDecision={handleSelectDecision}
               onMoveDecision={handleMoveDecision}
               onMoveTile={handleMoveTile}
+              onCreateTile={handleCreateAt}
+              onOpenTile={handleOpenTile}
+              confirmingTileId={isReadOnly ? null : confirmTileId}
+              onConfirmTileChange={setConfirmTileId}
+              onDeleteTile={handleDeleteTile}
             />
             {hasSteps ? (
               <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />
             ) : null}
           </section>
           <aside style={{ flex: '1 1 360px', minWidth: 0, maxWidth: 440 }}>
-            {selectedDecision ? (
+            {shownTilePanel?.mode === "new" ? (
+              <TileEditor
+                key={`new-${shownTilePanel.q}-${shownTilePanel.r}`}
+                mode="new"
+                q={shownTilePanel.q}
+                r={shownTilePanel.r}
+                busy={creatingTile}
+                error={tileError}
+                onCreate={handleCreateTile}
+                onClose={() => setTilePanel(null)}
+              />
+            ) : viewedTile ? (
+              <TileEditor
+                key={`view-${viewedTile.id}`}
+                mode="view"
+                tile={viewedTile}
+                onClose={() => setTilePanel(null)}
+                onDelete={() => {
+                  setTilePanel(null);
+                  setConfirmTileId(viewedTile.id);
+                }}
+              />
+            ) : selectedDecision ? (
               <PawnPanel
                 key={selectedDecision.id}
                 decision={selectedDecision}

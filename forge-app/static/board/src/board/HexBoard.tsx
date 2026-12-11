@@ -76,6 +76,11 @@ type HexBoardProps = {
   onSelectDecision?: (decision: Decision) => void;
   onMoveDecision?: (decisionId: string, tileId: string | null) => void;
   onMoveTile?: (tileId: string, q: number, r: number) => void;
+  onCreateTile?: (q: number, r: number) => void;
+  onOpenTile?: (tileId: string) => void;
+  confirmingTileId?: string | null;
+  onConfirmTileChange?: (tileId: string | null) => void;
+  onDeleteTile?: (tileId: string) => void;
 };
 
 export function HexBoard({
@@ -87,6 +92,11 @@ export function HexBoard({
   onSelectDecision,
   onMoveDecision,
   onMoveTile,
+  onCreateTile,
+  onOpenTile,
+  confirmingTileId = null,
+  onConfirmTileChange,
+  onDeleteTile,
 }: HexBoardProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const pressRef = useRef<PressState | null>(null);
@@ -405,7 +415,9 @@ export function HexBoard({
             <EmptySlot
               key={`empty-${hexKey(coord)}`}
               coord={coord}
+              readOnly={readOnly}
               onEnter={() => setHoveredTileId(null)}
+              onCreate={onCreateTile ? ([q, r]) => onCreateTile(q, r) : undefined}
             />
           ))}
           {live.map((tile) => (
@@ -425,6 +437,11 @@ export function HexBoard({
                   : null
               }
               onTilePointerDown={handleTilePointerDown}
+              confirmingDelete={!readOnly && confirmingTileId === tile.id}
+              onAskDelete={readOnly || !onConfirmTileChange ? undefined : onConfirmTileChange}
+              onOpenTile={readOnly ? undefined : onOpenTile}
+              onConfirmDelete={onDeleteTile}
+              onCancelDelete={() => onConfirmTileChange?.(null)}
               changedDecisionIds={changedDecisionIds}
               onHover={setHoveredTileId}
               onSelectDecision={onSelectDecision}

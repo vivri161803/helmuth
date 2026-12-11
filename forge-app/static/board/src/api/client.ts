@@ -28,6 +28,7 @@ export type BaselineReviewRequest = Schemas['BaselineReviewRequest'];
 export type BaselineReviewResponse = Schemas['BaselineReviewResponse'];
 export type JobResponse = Schemas['JobResponse'];
 export type JobSummary = Schemas['JobSummary'];
+export type DeleteTileResponse = Schemas['DeleteTileResponse'];
 export type ConfluenceSpace = Schemas['ConfluenceSpace'];
 export type DemoRequest = Schemas['DemoRequest'];
 export type DemoResponse = Schemas['DemoResponse'];
@@ -103,6 +104,14 @@ export function reviewBaseline(body: BaselineReviewRequest): Promise<BaselineRev
 
 export function getJob(jobId: string): Promise<JobResponse> {
   return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function createTile(spec: TileSpec): Promise<Tile> {
+  return request<Tile>('POST', '/api/tiles', spec);
+}
+
+export function deleteTile(tileId: string): Promise<DeleteTileResponse> {
+  return request<DeleteTileResponse>('DELETE', `/api/tiles/${encodeURIComponent(tileId)}`);
 }
 
 export function moveTile(tileId: string, q: number, r: number): Promise<BoardStep> {

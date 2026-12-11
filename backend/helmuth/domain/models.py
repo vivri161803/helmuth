@@ -85,6 +85,12 @@ class TileCreated(BaseModel):
     tile: Tile
 
 
+class TileDeleted(BaseModel):
+    type: Literal["tile_deleted"] = "tile_deleted"
+    tile_id: UUID
+    deleted_at: datetime
+
+
 class TileMove(BaseModel):
     tile_id: UUID
     q: int
@@ -145,6 +151,7 @@ class TransitionProposed(BaseModel):
     confidence: float = 0.0
     change_id: str = ""
     rationale: str = ""
+    reassign: bool = False
 
 
 class EvidenceAdded(BaseModel):
@@ -223,6 +230,7 @@ class RealignmentStale(BaseModel):
 Fact = Annotated[
     BoardCreated
     | TileCreated
+    | TileDeleted
     | TileMoved
     | DecisionCreated
     | DecisionMoved

@@ -1,6 +1,6 @@
 import time
 
-from .conftest import POSTGRES_STATEMENT, Stack
+from .conftest import Stack
 
 
 def _pending(stack: Stack):
@@ -58,7 +58,7 @@ def _wait_reassign(pg):
     raise AssertionError("reassign_tiles did not finish")
 
 
-def test_t16_a5_pedina_con_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo_la_revisione(
+def test_t16_a5_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo_la_revisione(
     stack, pg
 ):
     item = _challenged(stack)

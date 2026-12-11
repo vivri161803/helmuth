@@ -538,6 +538,9 @@ Registro:
 - base: 7c6e664
 - caratterizzazione: nessun test nuovo; revisione delle transizioni, board, pannello della pedina e spostamento delle pedine sono già fissati dai test congelati di T4, T8, T22, T24, T25 e T26.
 - test congelati: 2338a75 — backend/tests/integration/baseline/test_tiles.py, backend/tests/integration/replay/test_tile_delete_transition.py, forge-app/static/board/src/board/TileCreateDelete.test.tsx
+- esecutore: claude. Backend: fatto `TileDeleted` (`tile_id`, `deleted_at`) e campo `reassign` di `TransitionProposed` in `domain/models.py`; proiezione di `tile_deleted` (tile marcata cancellata, pedine in «Other» con `needs_reassign`, proposte verso la tile cancellata azzerate) e `needs_reassign` spento dal `transition_proposed` con `reassign`; `services/tiles.create_tile` e `delete_tile` (409 `position_taken`, 422 `validation_error` per titolo o descrizione vuoti e punto fuori dal piano, 404 per tile cancellata o inesistente; in bozza le `draft_decisions` della tile passano a nessuna tile e non si accoda il job); `POST /api/tiles` e `DELETE /api/tiles/{id}` in `api/tiles.py`; job `jobs/reassign_tiles.py` (file 26b) registrato in `main.py`, che usa `tile_targets` e `choose_tile` di `jobs/replay.py` (resi pubblici); `confirm_transition` accoda `reassign_tiles` se la pedina rivista resta da riassegnare; `GET /api/board` senza le tile cancellate (D19). Frontend: `setup/TileEditor.tsx` (editor nuovo e scheda in sola lettura, testi inglesi del design), «+» di `EmptySlot` che apre l'editor e sparisce al passato, X e rotellina in `Tile.tsx` con il riquadro di conferma, `createTile`/`deleteTile` in `api/client.ts`, pannello a destra e barra di avanzamento della riassegnazione (`JobProgress`) in `App.tsx`.
+- Modifiche a file di test autorizzate dall'utente (2026-12-11): `boardFixture.ts` (di T4) dichiara il tipo `FixtureTile` di `makeTiles()` con id, titolo, q e r non letterali, perché il test congelato di T16 non passava `tsc`; in `test_tile_delete_transition.py` (congelato di T16) tolto un import inutilizzato e accorciato il nome del test A5 (`test_t16_a5_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo_la_revisione`) per `ruff`. Nessun cambiamento di comportamento.
+- Verificato: `npm test` 218 passati, `eslint`, `tsc`, build e `check:api` puliti; `uv run pytest` 338 passati, `ruff check` e `mypy` puliti. `ruff format --check` segnala solo `tests/unit/test_projection_tile_move.py` (congelato di T26), già così prima di T16.
 
 ## T17 · Server MCP con token per board   [todo]
 Tipo: fetta verticale
@@ -938,3 +941,10 @@ La realtà: il titolo non è nella risposta. La baseline reale lo salva in `spec
 Proposta: `board.spec_title` (titolo del primo documento Confluence della spec, nullo se manca) nella risposta; `load_demo` salva il titolo della pagina dello scenario in `spec_documents.title`.
 Impatto: Piano, «API del backend» (`GET /api/board`), file del backend `api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json`, `schema.ts`; T22.
 Decisione dell'utente del 2026-12-11: accettata (prima dei test di T22).
+
+### D19 · T16 · Le tile cancellate escono dalla risposta della board   [accettata]
+Il design dice: `GET /api/board` restituisce `tiles[]` «con `q`, `r` e `deleted_at`» (Piano, «API del backend»), cioè anche le tile cancellate.
+La realtà: i test congelati di T16 (2338a75, `test_tiles.py`) si aspettano che dopo `DELETE /api/tiles/{id}` la tile non sia più in `tiles` della risposta. Il frontend nasconde già le tile con `deleted_at`, e la timeline mostra quelle passate dai `changed_tiles` dei passi.
+Proposta: `GET /api/board` restituisce solo le tile vive; le tile cancellate restano nei passi della timeline. Effetto collaterale: nel pannello della pedina, il nome della tile d'origine di una rovina non compare più se quella tile è stata cancellata.
+Impatto: Piano, «API del backend» (`GET /api/board`); `services/board_read.py`; T16.
+Decisione dell'utente del 2026-12-11: accettata (durante l'implementazione di T16). Il design doc va aggiornato.

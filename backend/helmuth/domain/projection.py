@@ -21,6 +21,7 @@ from helmuth.domain.models import (
     StoredEvent,
     Tile,
     TileCreated,
+    TileDeleted,
     TileMoved,
     TransitionProposed,
     TransitionReviewed,
@@ -59,6 +60,8 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, TileCreated):
         tiles = {**state.tiles, fact.tile.id: fact.tile}
         return state.model_copy(update={"tiles": tiles})
+    if isinstance(fact, TileDeleted):
+        return _apply_tile_deleted(state, fact)
     if isinstance(fact, TileMoved):
         relocated = dict(state.tiles)
         for move in fact.moves:
@@ -104,17 +107,16 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, BaselineConfirmed):
         return state.model_copy(update={"status": "active", "time_zero": fact.time_zero})
     if isinstance(fact, TransitionProposed):
-        return _update_decision(
-            state,
-            fact.decision_id,
-            {
-                "state": fact.to_state,
-                "pending_state": fact.to_state,
-                "pending_tile_id": fact.new_tile_id,
-                "open_transition_id": fact.transition_id,
-                "last_transition_id": fact.transition_id,
-            },
-        )
+        proposed: dict[str, object] = {
+            "state": fact.to_state,
+            "pending_state": fact.to_state,
+            "pending_tile_id": fact.new_tile_id,
+            "open_transition_id": fact.transition_id,
+            "last_transition_id": fact.transition_id,
+        }
+        if fact.reassign:
+            proposed["needs_reassign"] = False
+        return _update_decision(state, fact.decision_id, proposed)
     if isinstance(fact, EvidenceAdded):
         return _update_decision(
             state,
@@ -165,6 +167,27 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, RealignmentPreviewed | RealignmentStale):
         return state
     raise ValueError(f"unknown fact type: {fact.type}")
+
+
+def _apply_tile_deleted(state: BoardState, fact: TileDeleted) -> BoardState:
+    existing_tile = state.tiles.get(fact.tile_id)
+    if existing_tile is None:
+        raise ValueError(f"unknown tile: {fact.tile_id}")
+    tiles = {
+        **state.tiles,
+        fact.tile_id: existing_tile.model_copy(update={"deleted_at": fact.deleted_at}),
+    }
+    decisions = dict(state.decisions)
+    for decision_id, decision in state.decisions.items():
+        changes: dict[str, object] = {}
+        live = decision.dismissed_at is None
+        if decision.tile_id == fact.tile_id:
+            changes.update({"tile_id": None, "slot": None, "needs_reassign": live})
+        if decision.pending_tile_id == fact.tile_id:
+            changes.update({"pending_tile_id": None, "needs_reassign": live})
+        if changes:
+            decisions[decision_id] = decision.model_copy(update=changes)
+    return state.model_copy(update={"tiles": tiles, "decisions": decisions})
 
 
 def _apply_realignment(state: BoardState, fact: RealignmentExecuted) -> BoardState:

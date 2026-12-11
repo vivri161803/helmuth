@@ -10,7 +10,20 @@ const TILE_DEFS = [
   ['t-data', 'Data model', 1, 0],
 ] as const;
 
-export function makeTiles() {
+export type FixtureTile = {
+  id: string;
+  title: string;
+  description: string;
+  biome: string;
+  pawn_set: string;
+  color: string;
+  q: number;
+  r: number;
+  sources: Record<string, string[]>;
+  deleted_at: string | null;
+};
+
+export function makeTiles(): FixtureTile[] {
   return TILE_DEFS.map(([id, title, q, r]) => ({
     id,
     title,

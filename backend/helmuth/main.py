@@ -19,6 +19,7 @@ from helmuth.api.errors import install_error_handlers
 from helmuth.db.engine import create_engine
 from helmuth.jobs import build_baseline as build_baseline_job
 from helmuth.jobs import load_demo as load_demo_job
+from helmuth.jobs import reassign_tiles as reassign_tiles_job
 from helmuth.jobs import replay as replay_job
 from helmuth.jobs.worker import Worker
 
@@ -51,6 +52,6 @@ def create_app() -> FastAPI:
     return application
 
 
-JOB_MODULES = (build_baseline_job, load_demo_job, replay_job)
+JOB_MODULES = (build_baseline_job, load_demo_job, reassign_tiles_job, replay_job)
 
 app = create_app()

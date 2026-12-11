@@ -30,6 +30,7 @@ from helmuth.domain.models import (
     Relation,
     TransitionReviewed,
 )
+from helmuth.jobs import queue
 from helmuth.models import budget, embeddings
 from helmuth.models.llm import ModelUnavailable, synchronous_calls
 from helmuth.pipeline import classify, extraction, first_contact, retrieval
@@ -746,7 +747,23 @@ async def confirm_transition(
                     target_decision_id = decision_id
     if updated_statement is not None and target_decision_id is not None:
         await _refresh_decision_embedding(engine, tenant_id, target_decision_id, updated_statement)
+    if _waits_for_reassign(steps, decision_id):
+        await queue.enqueue(engine, tenant_id, board_id, "reassign_tiles")
     return steps
+
+
+def _waits_for_reassign(steps: Sequence[BoardStep], decision_id: UUID) -> bool:
+    latest: Decision | None = None
+    for step in steps:
+        for changed in step.changed_decisions:
+            if changed.id == decision_id:
+                latest = changed
+    return (
+        latest is not None
+        and latest.needs_reassign
+        and latest.open_transition_id is None
+        and latest.dismissed_at is None
+    )
 
 
 async def get_decision_history(

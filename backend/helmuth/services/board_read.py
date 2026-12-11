@@ -53,7 +53,11 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             (
                 await conn.execute(
                     select(tiles)
-                    .where(tiles.c.tenant_id == ctx.tenant_id, tiles.c.board_id == board["id"])
+                    .where(
+                        tiles.c.tenant_id == ctx.tenant_id,
+                        tiles.c.board_id == board["id"],
+                        tiles.c.deleted_at.is_(None),
+                    )
                     .order_by(tiles.c.created_at, tiles.c.r, tiles.c.q)
                 )
             )
