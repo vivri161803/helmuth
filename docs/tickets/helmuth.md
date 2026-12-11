@@ -760,7 +760,7 @@ Registro:
 - Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): pressione lunga e trascinamento con mouse e touch, oscillazione spenta con «riduci movimento».
 - **Chiusura (2026-12-11):** sha finale ad6c4d0.
 
-## T27 · Fonti della tile con ricerca, Browse e link incollati   [in-corso]
+## T27 · Fonti della tile con ricerca, Browse e link incollati   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D27, D28); «Board e UX», «Editor della tile»; Piano, `GET /api/sources/search`, errori `validation_error` e `upstream_error`
 Dipende da: T16
@@ -781,6 +781,11 @@ Registro:
 - esecutore: claude. Backend: `GET /api/sources/search` in `api/sources.py` e `services/sources.py` (Confluence con CQL sull'API v1 di ricerca e titolo della pagina dall'API v2; epiche con JQL su `/search/jql`; componenti e label filtrati dal backend; percorsi con `search_paths`, `list_paths` e `path_is_folder` aggiunti a `ingest/bitbucket.py` sul commit del ramo principale; link riconosciuti solo sul sito della board, nel progetto Jira della board e nel repository della board); `request_json` ha il parametro `attempts` e la ricerca fa un solo tentativo, così un errore della fonte risponde subito 502 `upstream_error`. Frontend: `searchSources` in `api/client.ts`; in `setup/TileEditor.tsx` ricerca con attesa di 300 ms da 2 caratteri, «Browse» per ogni gruppo, link riconosciuto quando il campo contiene un URL, menù con «Back», «Use this folder» (salva `<cartella>/**`) e «Close the list», messaggi «Search is not available right now…» e «This link was not recognised…».
 - Scelte locali: il valore salvato è il titolo per le pagine Confluence, la chiave per le epiche, il nome per componenti e label, il percorso per i file e le cartelle; una issue Jira che non è un'epica, incollata come link, finisce nel gruppo delle epiche con il tipo tra parentesi nell'etichetta (il gruppo raccoglie i riferimenti Jira usati come indizi); scegliere una cartella nel menù la apre invece di aggiungerla.
 - Verificato: `npm test` 237 passati, `eslint`, `tsc`, build e `check:api` puliti; `uv run pytest` 381 passati, `ruff check`, `ruff format` e `mypy` puliti.
+- review: correttezza 2 IMPORTANTI (percorsi Bitbucket da `path` e dai link incollati senza validazione né codifica; risposta non JSON di Bitbucket che dava 500) e 2 MINORI; conformità 1 IMPORTANTE (label Jira di tutto il sito, una sola pagina, non dichiarato) e 3 MINORI.
+- fix in d033c65: `safe_path` in `ingest/bitbucket.py` rifiuta `.`, `..`, `?`, `#`, `\` e caratteri di controllo e codifica ogni segmento (422 `validation_error` per `path`, nessun elemento per un link), JSON non valido diventa `upstream_error`, test `tests/unit/test_bitbucket_safe_path.py`; label Jira lette a pagine (fino a 10 da 1000) e deviazione D20 accettata dall'utente. Suite backend 391 passati. Verifica del fix: correttezza OK, conformità OK.
+- MINORI: (1) un link Bitbucket a un ramo con `/` nel nome viene spezzato male (il primo segmento è preso come ref); (2) un 401/403 del repository diventa `upstream_error` generico, senza dire che il token è scaduto; (3) cambiando il tipo Jira con il menù aperto restano i risultati del tipo precedente; (4) nella lettura delle label `startAt` conta solo i nomi non vuoti; (5) il testo di T27-A1 dice ancora «label del progetto Jira» (vale D20).
+- Da verificare a mano sul sito: ricerca, «Browse» e link incollati con Confluence, Jira e Bitbucket reali (la CQL, la JQL e il filtro `q` di Bitbucket sono provati solo con i finti dei test).
+- **Chiusura (2026-12-11):** sha finale d033c65.
 
 ---
 
