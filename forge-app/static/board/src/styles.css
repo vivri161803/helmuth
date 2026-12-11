@@ -236,3 +236,90 @@ textarea {
   color: var(--hm-ink);
   font-weight: 500;
 }
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/PressStart2P-latin.woff2') format('woff2');
+}
+
+.hm-pixel {
+  width: 100%;
+  max-width: 420px;
+  color: var(--hm-ink);
+  font-family: 'Press Start 2P', var(--hm-mono);
+}
+
+.hm-pixel-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 9px;
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.hm-pixel-count {
+  color: var(--hm-accent);
+  white-space: nowrap;
+}
+
+.hm-pixel-track {
+  position: relative;
+  padding-top: 22px;
+}
+
+.hm-pixel-pawn {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.hm-pixel-blocks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: var(--hm-surface);
+  box-shadow:
+    0 -2px 0 0 var(--hm-ink),
+    0 2px 0 0 var(--hm-ink),
+    -2px 0 0 0 var(--hm-ink),
+    2px 0 0 0 var(--hm-ink);
+}
+
+.hm-pixel-block {
+  display: block;
+  height: 12px;
+  background: var(--hm-line);
+}
+
+@keyframes hm-pixel-fill {
+  from {
+    background: var(--hm-line);
+  }
+  to {
+    background: var(--hm-accent);
+  }
+}
+
+@keyframes hm-pixel-wait {
+  0% {
+    background: var(--hm-accent);
+  }
+  9% {
+    background: var(--hm-line);
+  }
+}
+
+@keyframes hm-pixel-hop {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}

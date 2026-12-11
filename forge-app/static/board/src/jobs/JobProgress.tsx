@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getJob, type JobSummary } from '../api/client';
+import { PixelProgress } from '../loading/PixelProgress';
 
 const POLL_MILLISECONDS = 2000;
 
@@ -23,7 +24,7 @@ export function JobProgress({ job, label, onFinished }: Props) {
             onFinished();
             return;
           }
-          setProgress(current.progress);
+          setProgress(typeof current.progress === 'number' ? current.progress : null);
           timer = setTimeout(poll, POLL_MILLISECONDS);
         })
         .catch(() => {
@@ -38,16 +39,8 @@ export function JobProgress({ job, label, onFinished }: Props) {
   }, [job.id, onFinished]);
 
   return (
-    <div className="job-progress">
-      <p>{label}</p>
-      {progress === null ? (
-        <progress max={100} aria-label={label} />
-      ) : (
-        <>
-          <progress max={100} value={progress} aria-label={label} />
-          <span> {progress}%</span>
-        </>
-      )}
+    <div className="job-progress" style={{ margin: '8px 0' }}>
+      <PixelProgress label={label} percent={progress} />
     </div>
   );
 }

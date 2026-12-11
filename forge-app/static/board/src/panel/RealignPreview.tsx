@@ -8,6 +8,7 @@ import {
   type RealignPreviewResponse,
 } from '../api/client';
 import { UI_COLORS } from '../board/sprites/palette';
+import { PixelProgress } from '../loading/PixelProgress';
 
 type BoardAction = Exclude<RealignKind, 'update_spec'>;
 
@@ -211,7 +212,7 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
       ) : null}
 
       {mode === 'open_ticket' && busy && !ticket ? (
-        <p style={{ margin: 0, fontSize: 12 }}>Preparing the ticket…</p>
+        <PixelProgress label="Preparing the ticket…" />
       ) : null}
 
       {mode === 'open_ticket' && ticket ? (

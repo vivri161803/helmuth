@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { view } from "@forge/bridge";
 import {
   ApiError,
   getBoard,
+  getHealth,
   moveDecision,
   type BoardResponse,
   type Decision,
@@ -14,6 +15,7 @@ import { PawnPanel } from "./panel/PawnPanel";
 import { PendingBanner } from "./pending/PendingBanner";
 import { BaselineReview } from "./review/BaselineReview";
 import { JobProgress } from "./jobs/JobProgress";
+import { PixelProgress } from "./loading/PixelProgress";
 import { SetupWizard } from "./setup/SetupWizard";
 import { stateAt } from "./state/projection";
 import { Timeline } from "./timeline/Timeline";
@@ -41,19 +43,81 @@ function decisionInLocation(location: string | undefined): string | null {
   }
 }
 
-async function loadPage(): Promise<{
+type LoadingPhase = 1 | 2 | 3;
+
+const PHASE_LABELS: Record<LoadingPhase, string> = {
+  1: "Connecting to Jira",
+  2: "Reaching the backend",
+  3: "Reading the board",
+};
+
+const SLOW_BACKEND_LABEL = "Still waking the backend…";
+const SLOW_BACKEND_MS = 2000;
+
+async function wakeBackend(): Promise<void> {
+  try {
+    await getHealth();
+  } catch {
+    return;
+  }
+}
+
+type BoardResult = { ok: true; board: BoardResponse } | { ok: false; error: unknown };
+
+async function loadPage(onPhase: ((phase: LoadingPhase) => void) | null): Promise<{
   projectKey: string;
   board: BoardResponse;
   linkedDecisionId: string | null;
 }> {
+  onPhase?.(1);
   const context = (await view.getContext()) as ProjectContext;
   const projectKey = context.extension?.project?.key;
   if (!projectKey) throw new Error("Open Helmuth from a Jira project.");
+  const pending: Promise<BoardResult> = getBoard(projectKey).then(
+    (board) => ({ ok: true, board }),
+    (error: unknown) => ({ ok: false, error }),
+  );
+  if (onPhase) {
+    onPhase(2);
+    await wakeBackend();
+    onPhase(3);
+  }
+  const result = await pending;
+  if (!result.ok) throw result.error;
   return {
     projectKey,
-    board: await getBoard(projectKey),
+    board: result.board,
     linkedDecisionId: decisionInLocation(context.extension?.location),
   };
+}
+
+function PageLoading({ phase }: { phase: LoadingPhase }) {
+  const [slowSince, setSlowSince] = useState<LoadingPhase | null>(null);
+
+  useEffect(() => {
+    if (phase !== 2) return;
+    const timer = window.setTimeout(() => setSlowSince(2), SLOW_BACKEND_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  const label =
+    phase === 2 && slowSince === 2 ? SLOW_BACKEND_LABEL : PHASE_LABELS[phase];
+
+  return (
+    <main
+      className="page-loading"
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 28,
+        boxSizing: "border-box",
+      }}
+    >
+      <PixelProgress label={label} phase={{ current: phase, total: 3 }} />
+    </main>
+  );
 }
 
 function describeError(error: unknown): string {
@@ -471,9 +535,13 @@ function ActiveBoardView({
 
 export function App() {
   const [state, setState] = useState<PageState>({ kind: "loading" });
+  const [phase, setPhase] = useState<LoadingPhase>(1);
+  const firstLoad = useRef(true);
 
   const refresh = useCallback(() => {
-    loadPage()
+    const reportPhase = firstLoad.current ? setPhase : null;
+    firstLoad.current = false;
+    loadPage(reportPhase)
       .then((loaded) => setState({ kind: "ready", ...loaded }))
       .catch((error: unknown) =>
         setState({ kind: "error", message: describeError(error) }),
@@ -490,7 +558,7 @@ export function App() {
     );
   }, []);
 
-  if (state.kind === "loading") return <p>Loading Helmuth…</p>;
+  if (state.kind === "loading") return <PageLoading phase={phase} />;
   if (state.kind === "error") return <p role="alert">{state.message}</p>;
 
   const { board, projectKey, linkedDecisionId } = state;

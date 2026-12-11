@@ -11,6 +11,7 @@ import {
   type Tile,
 } from '../api/client';
 import { resolveTileColor, UI_COLORS } from '../board/sprites/palette';
+import { PixelProgress } from '../loading/PixelProgress';
 import { RealignPreview } from './RealignPreview';
 
 type PawnPanelProps = {
@@ -575,7 +576,7 @@ export function PawnPanel({
         <div className="hm-eyebrow">History</div>
         <div style={{ marginTop: 8 }}>
           {history.kind === 'loading' ? (
-            <p style={{ margin: 0, fontSize: 12, color: UI_COLORS.muted }}>Loading…</p>
+            <PixelProgress label="Reading the history" />
           ) : null}
           {history.kind === 'error' ? (
             <p role="alert" style={{ margin: 0, fontSize: 12, color: UI_COLORS.terracotta }}>
