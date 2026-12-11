@@ -598,7 +598,7 @@ Registro:
 - Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
 
 
-## T22 · Board con l'aspetto del prototipo   [in-corso]
+## T22 · Board con l'aspetto del prototipo   [fatto]
 Tipo: fetta verticale
 Fonte: Board e UX (Forma, Posizioni, Colore, tabella degli stati, Timeline, Pannello laterale, Stile, Pannello della pedina); prototipo `docs/designs/helmuth-prototipo.html` (riferimento visivo, testi da tradurre in inglese); Decisioni (D9, D19, D20)
 Dipende da: T14
@@ -624,6 +624,10 @@ Registro:
 - esecutore: claude — commit 6796f50
 - Scelte locali: esagoni con il lato in alto come nel prototipo (stesse coordinate `q`, `r`); l'etichetta dello stato `challenged` diventa «Under discussion» anche nel pannello; «suggested» sta accanto al pulsante, così il nome del pulsante resta «Accept» / «Open ticket»; `css: true` in `vite.config.ts` perché i test leggano i CSS; il wizard e la revisione della baseline prendono lo stile dalle classi che avevano già.
 - Verificato: frontend 106 test verdi, `tsc`, `eslint`, `check:api`, build (caratteri in `dist/assets`, nessun URL esterno); backend 300 verdi, `ruff`, `mypy`. Anteprima con dati di prova in Chrome headless: testata, legenda, nido d'ape, panchina, timeline e pannello come nel prototipo.
+- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun giro di fix. Nessun file toccato dai revisori.
+- MINORI: (1) con `spec_title` nullo la testata mostra «Specification»; (2) con più pagine Confluence nella spec, `spec_title` prende la prima per `created_at, id`, ma le righe nascono nella stessa transazione, quindi la scelta tra più pagine non segue l'ordine indicato dall'utente; (3) riga vuota doppia in `styles.css`; (4) da controllare in A6: terracotta anche sull'etichetta «Today in the work» e sulle barre passate della timeline, come nel prototipo.
+- Da fare a mano: A6, confronto con il prototipo sul sito con screenshot.
+- **Chiusura (2026-12-11):** sha finale 6796f50. A1–A5 coperti dai test; A6 manuale.
 
 
 ## T23 · Barre di caricamento 8 bit che dicono cosa succede   [todo]
