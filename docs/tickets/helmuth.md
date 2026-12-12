@@ -831,6 +831,8 @@ Registro:
 - test congelati: 5892d53 — backend/tests/integration/test_t28_spesa.py, backend/tests/unit/test_t28_config.py. Prima prova: 15 rossi (polling ogni secondo, tetti 3/50, `/health/budget` 404, `fly.prod.toml` assente), 4 verdi di guardia (A3 ×2, sito sotto il tetto, ripartenza dopo mezzanotte).
 - esecutore: claude; feat 9f0042f. Scelte: `queue.enqueue` avvisa il worker (callback registrata da `Worker.start`, `call_soon_threadsafe`); il worker si sveglia anche quando un job finisce o quando `recover_orphans` rimette in coda un job (serviva al test di T7-A4 che simula un riavvio con il worker già acceso), e in mancanza controlla il database ogni 300 s (`FALLBACK_POLL_SECONDS`); `GET /health/budget` senza autenticazione risponde `ok`/`warning` (warning da metà del tetto globale in su) senza importi; `backend/fly.prod.toml` nuovo (`helmuth-prod`). Design doc aggiornato per D22 (D10, D18, file 16 e 31, worker, DI8, DI19, DI20). `.env` locale portato a 0,5/2; segreti Fly di `helmuth-dev` aggiornati dall'utente.
 - Suite verde: backend 462, frontend 248.
+- review: correttezza OK (1 MINORE: `/health/budget` passa a `warning` già a esattamente metà tetto, `>=`, come dice il design); conformità DA SISTEMARE (1 IMPORTANTE: il design doc riportava D22 solo in parte, e il controllo di uptime ogni 5 minuti avrebbe tenuto sempre accesi Fly e Neon).
+- fix: decisione dell'utente (D25): un controllo di uptime ogni 120 minuti su `/health/budget`; design doc aggiornato (NFR disponibilità, D26, Neon sul piano gratuito, fase 11, DI25). Solo documentazione, codice invariato.
 
 ## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
 Tipo: fetta verticale
@@ -1076,3 +1078,10 @@ La realtà: il test A5 (3b48f5c) crea la issue «Adopt CockroachDB», ma il mode
 Proposta: nel test A5 aggiungere una riga che insegna al finto la decisione «CockroachDB is the primary database» (`page_stack.models.extractions.append(...)`), con il relativo import. Provata su una copia del test: passa. Cosa verifica il test non cambia.
 Impatto: solo il file congelato `backend/tests/integration/realign/test_update_spec.py`; T13.
 Decisione dell'utente del 2026-12-12: accettata, opzione (a). Con la riga aggiunta i 30 test di `tests/integration/realign` passano.
+
+### D25 · T28 · Controllo di uptime ogni 120 minuti invece che ogni 5   [accettata]
+Il design dice: un servizio esterno di uptime controlla `GET /health` e `GET /health/budget` ogni 5 minuti e manda una mail all'autore (Non-Functional Requirements, disponibilità; D26; fase 11; DI25); Neon di produzione sul piano Launch.
+La realtà: ogni controllo risveglia la macchina Fly e, con `/health/budget`, anche il database. Ogni 5 minuti né Fly né Neon si sospenderebbero mai, contro D22 e T28 (segnalato dal revisore di conformità di T28).
+Proposta: un solo controllo di parola chiave su `GET /health/budget` ogni 120 minuti, che copre sia il backend giù sia la spesa sopra metà tetto; Neon di produzione sul piano gratuito con autosospensione. Limite: l'avviso può arrivare fino a due ore dopo.
+Impatto: design (NFR disponibilità, D26, Neon nel file 16, fase 11, DI25); T21 (configurazione di UptimeRobot).
+Decisione dell'utente del 2026-12-12: accettata, un controllo ogni 120 minuti per restare sicuramente nel piano gratuito. Design doc aggiornato nel giro di fix di T28.
