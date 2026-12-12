@@ -443,7 +443,7 @@ Registro:
 - Rilievi MINORE della verifica: nel ripiego, se il FIT non porta il sito, il link salvato è quello REST di Jira; se fallisce anche il ripiego la chiave si perde (doppio guasto del database).
 - chiuso: sha finale fb4711b. A1–A5 soddisfatti.
 
-## T13 · Riallineare: «Aggiorna la spec»   [attesa-umano]
+## T13 · Riallineare: «Aggiorna la spec»   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Decisioni (D21, D23, D25); Piano, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
 Dipende da: T12
@@ -467,6 +467,10 @@ Registro:
 - D24 accettata dall'utente; riga aggiunta al test A5. `tests/integration/realign`: 30 verdi.
 - review: correttezza OK con 2 IMPORTANTE; conformità DA SISTEMARE con 1 IMPORTANTE. IMPORTANTE: (1) con Confluence in sola lettura il pannello mostra comunque «Update the spec» e il blocco arriva solo dopo il clic (A3; entrambi i revisori); (2) un paragrafo con link, grassetti o macro li perde nella nuova versione, e l'anteprima non lo dice (correttezza; MINORE per la conformità). MINORE: per `new` si usa il primo candidato con fonte Confluence, non il primo candidato in assoluto (tabella del file 34 ambigua rispetto alla riga 1203); `refresh_embeddings` non esiste nel codice (precede T13).
 - fix (`fix(T13): review`): `board.spec_writable` nella risposta di `GET /api/board` (da `CONFLUENCE_WRITE_ENABLED`), passato al pannello, che con Confluence in sola lettura non mostra «Update the spec»; l'anteprima porta `drops_formatting` quando il paragrafo da sostituire contiene markup, e il pannello avvisa «This paragraph has links or formatting that the new text will not keep.». Test nuovi: `backend/tests/unit/test_t13_storage_blocks.py`, `forge-app/static/board/src/panel/RealignSpecWritable.test.tsx`. Suite verde: backend 466, frontend 250.
+- verifica: correttezza OK (rilievi risolti); conformità OK (rilievo risolto).
+- Design doc aggiornato con le scelte di T13: `board.spec_writable`, `drops_formatting` nell'anteprima, `external_version` intero.
+- Rilievi MINORE (non corretti): per `new` si usa il primo candidato con fonte Confluence, non il primo in assoluto; `refresh_embeddings` non esiste nel codice (precede T13; con `update_spec` lo `statement` non cambia).
+- chiuso: sha finale 7d04944. A1–A5 soddisfatti.
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
