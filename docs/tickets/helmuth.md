@@ -857,6 +857,8 @@ Accettazione:
 Fuori scope: limiti pagati dall'utente o chiave propria (BYOK); importi della spesa globale; storico della spesa.
 Registro:
 - base: 1865fd8
+- caratterizzazione: 336391e — backend/tests/integration/test_t29_characterization.py, forge-app/static/board/src/pending/T29Characterization.test.tsx.
+- test congelati: a5062f2 — backend/tests/integration/test_t29_trasparenza_costi.py, forge-app/static/board/src/pending/T29Trasparenza.test.tsx. Prima prova: backend 10 rossi (manca `budget` nella risposta della board), frontend 10 rossi (manca la voce sui costi; il messaggio del tetto non dice quale limite, quando riparte e che il lavoro resta).
 
 ---
 
