@@ -460,6 +460,7 @@ Fuori scope: aggiornamento di file del repository.
 Registro:
 - base: 265c26e
 - Antigravity non serve: T13 ha `Esecutore: claude`. Suite di partenza verde (backend 425, frontend 244).
+- test congelati: 3b48f5c — backend/tests/integration/realign/{conftest,test_update_spec}.py, forge-app/static/board/src/panel/RealignUpdateSpec.test.tsx. Prima prova: backend 10 rossi (409 `action_unavailable` su `update_spec`), 4 verdi di guardia su A3; frontend 3 rossi (manca «Update spec»), 1 verde (A3 con file del repository).
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
