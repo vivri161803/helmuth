@@ -155,3 +155,24 @@ def test_T20_A1_senza_chiave_della_query_persistita_non_chiama_il_teamwork_graph
 
     assert asyncio.run(twg.issue_pages(GRAPH, ISSUES)) == []
     assert seen == []
+
+
+def test_T20_A4_al_primo_timeout_il_teamwork_graph_smette_di_chiamare(monkeypatch):
+    def answer(body: dict[str, Any]) -> httpx.Response:
+        raise httpx.ReadTimeout("slow")
+
+    seen = _serve(monkeypatch, answer)
+    many = {f"HELM-{n}": str(10000 + n) for n in range(1, 20)}
+
+    with pytest.raises(twg.TeamworkGraphUnavailable):
+        asyncio.run(twg.pr_issues(GRAPH, many))
+    assert len(seen) == 1
+
+
+def test_T20_A4_dopo_tre_errori_di_fila_il_teamwork_graph_smette_di_chiamare(monkeypatch):
+    seen = _serve(monkeypatch, lambda body: httpx.Response(502, json={}))
+    many = {f"HELM-{n}": str(10000 + n) for n in range(1, 20)}
+
+    with pytest.raises(twg.TeamworkGraphUnavailable):
+        asyncio.run(twg.pr_issues(GRAPH, many))
+    assert len(seen) == 3

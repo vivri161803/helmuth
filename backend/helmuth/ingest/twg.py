@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -10,9 +11,11 @@ from helmuth.config import get_settings
 from helmuth.ingest.atlassian import ATLASSIAN_API
 
 TWG_URL = f"{ATLASSIAN_API}/graphql/twg"
+logger = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 20.0
 PAGE_SIZE = 50
 MAX_ISSUES = 100
+MAX_FAILURES_IN_A_ROW = 3
 
 Edge = tuple[str, str, str, datetime]
 
@@ -154,21 +157,28 @@ async def _issue_code_edges(graph: Graph, issues: Mapping[str, str], query: str)
     now = datetime.now(UTC)
     edges: list[Edge] = []
     asked = list(issues.items())[:MAX_ISSUES]
-    failures: list[Exception] = []
+    if len(issues) > MAX_ISSUES:
+        logger.warning("Teamwork Graph asked for %s of %s issues", MAX_ISSUES, len(issues))
+    failures = 0
+    in_a_row = 0
     for key, issue_id in asked:
         try:
             data = await _query(graph, query, {"id": graph.issue_ari(issue_id), "first": PAGE_SIZE})
+        except httpx.TimeoutException as error:
+            raise TeamworkGraphUnavailable("the Teamwork Graph timed out") from error
         except (TeamworkGraphUnavailable, httpx.HTTPError, ValueError) as error:
-            failures.append(error)
+            failures += 1
+            in_a_row += 1
+            if in_a_row >= MAX_FAILURES_IN_A_ROW or failures == len(asked):
+                raise TeamworkGraphUnavailable(str(error)) from error
             continue
+        in_a_row = 0
         for url in _strings(data):
             found = _code_ref(graph, url)
             if found:
                 edge = (f"jira:issue:{key}", found[0], found[1], now)
                 if edge not in edges:
                     edges.append(edge)
-    if asked and len(failures) == len(asked):
-        raise TeamworkGraphUnavailable(str(failures[-1]))
     return edges
 
 
