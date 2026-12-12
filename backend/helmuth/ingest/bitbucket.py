@@ -242,6 +242,14 @@ class RepositoryActivity:
         async with _client() as client:
             return await _pages(client, f"{self.base}/pullrequests", self.token, params)
 
+    async def uuid(self) -> str | None:
+        async with _client() as client:
+            response = await _get(client, self.base, self.token)
+        if response.status_code != 200:
+            return None
+        value = (response.json() or {}).get("uuid")
+        return str(value) if value else None
+
     async def pull_request_comments(self, pr_id: str) -> list[dict[str, Any]]:
         async with _client() as client:
             return await _pages(

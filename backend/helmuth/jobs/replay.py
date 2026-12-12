@@ -663,6 +663,21 @@ async def _report_personal_data(run: JobRun) -> None:
         logger.warning("personal data reporting failed: %s", type(error).__name__)
 
 
+async def _repository_uuid(board: dict[str, Any]) -> str | None:
+    if not board["repo_token_encrypted"] or not board["repo_workspace"] or not board["repo_slug"]:
+        return None
+    try:
+        activity = bitbucket.RepositoryActivity(
+            board["repo_workspace"],
+            board["repo_slug"],
+            decrypt_token(board["repo_token_encrypted"]),
+        )
+        return await activity.uuid()
+    except Exception as error:
+        logger.warning("Repository identifier not read: %s", type(error).__name__)
+        return None
+
+
 async def _graph_links(
     run: JobRun, board: dict[str, Any], cloud_id: str, issue_ids: dict[str, str]
 ) -> Downloaded:
@@ -670,7 +685,13 @@ async def _graph_links(
     token = run.tokens.get("user") or run.tokens.get("system")
     if not token or board["is_demo"]:
         return found
-    graph = twg.Graph(token, cloud_id, board["repo_workspace"], board["repo_slug"])
+    graph = twg.Graph(
+        token,
+        cloud_id,
+        board["repo_workspace"],
+        board["repo_slug"],
+        repository_uuid=await _repository_uuid(board),
+    )
     repository_url = (
         f"https://bitbucket.org/{board['repo_workspace']}/{board['repo_slug']}"
         if board["repo_workspace"] and board["repo_slug"]

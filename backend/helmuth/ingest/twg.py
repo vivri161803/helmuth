@@ -77,7 +77,7 @@ query helmuth_persisted($queryKey: String!, $queryParams: CypherRequestParams, $
 
 REPO_PULL_REQUESTS_CYPHER = (
     "MATCH (repo:ExternalRepository)-[:external_repository_has_external_pull_request]->(pr) "
-    "WHERE repo.url = $repositoryUrl RETURN repo, pr"
+    "RETURN repo, pr"
 )
 ISSUE_PAGES_CYPHER = (
     "MATCH (issue:JiraWorkItem)-[:content_entity_links_entity]->(page:ConfluencePage) "
@@ -100,6 +100,7 @@ class Graph:
     workspace: str | None = None
     slug: str | None = None
     timeout: float = TIMEOUT_SECONDS
+    repository_uuid: str | None = None
 
     @property
     def context_ari(self) -> str:
@@ -110,6 +111,8 @@ class Graph:
 
     def in_repository(self, workspace: str, slug: str) -> bool:
         if not self.workspace or not self.slug:
+            return True
+        if self.repository_uuid and slug.lower() == self.repository_uuid.lower():
             return True
         return (workspace.lower(), slug.lower()) == (self.workspace.lower(), self.slug.lower())
 
@@ -209,7 +212,7 @@ async def repo_pull_requests(graph: Graph, repository_url: str) -> list[Edge]:
     data = await _persisted(
         graph,
         get_settings().twg_repo_pull_requests_query,
-        {"repositoryUrl": repository_url},
+        {},
     )
     now = datetime.now(UTC)
     repo_ref = f"bitbucket:repo:{graph.workspace}/{graph.slug}"
@@ -290,23 +293,3 @@ PERSISTED_QUERIES = {
     "twg_issue_pages_query": ("helmuth_issue_pages", ISSUE_PAGES_CYPHER),
     "twg_issue_people_query": ("helmuth_issue_people", ISSUE_PEOPLE_CYPHER),
 }
-
-
-async def register_persisted_queries(
-    site_url: str, authorization: str, app_id: str
-) -> dict[str, str]:
-    url = f"{site_url.rstrip('/')}/gateway/api/twg/cypher-queries"
-    keys: dict[str, str] = {}
-    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-        for setting, (name, cypher) in PERSISTED_QUERIES.items():
-            response = await client.post(
-                url,
-                headers={"authorization": authorization, "accept": "application/json"},
-                json={"appId": app_id, "name": name, "cypher": cypher},
-            )
-            if response.status_code >= 400:
-                raise TeamworkGraphUnavailable(
-                    f"{name}: {response.status_code} {response.text[:300]}"
-                )
-            keys[setting] = str((response.json() or {}).get("queryKey") or "")
-    return keys

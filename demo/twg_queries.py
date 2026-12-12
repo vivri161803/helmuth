@@ -1,26 +1,16 @@
-import asyncio
-import base64
-import os
+from helmuth.ingest.twg import PERSISTED_QUERIES
 
-from helmuth.ingest.twg import register_persisted_queries
-
-REQUIRED = ("SEED_SITE_URL", "SEED_EMAIL", "SEED_ATLASSIAN_TOKEN", "FORGE_APP_ID")
+QUERY_BUILDER = "https://teamwork-graph.atlassian.com/query-builder"
 
 
 def main() -> None:
-    missing = [name for name in REQUIRED if not os.environ.get(name)]
-    if missing:
-        raise SystemExit("twg_queries.py needs these environment variables: " + ", ".join(missing))
-    credentials = f"{os.environ['SEED_EMAIL']}:{os.environ['SEED_ATLASSIAN_TOKEN']}"
-    authorization = "Basic " + base64.b64encode(credentials.encode()).decode()
-    keys = asyncio.run(
-        register_persisted_queries(
-            os.environ["SEED_SITE_URL"], authorization, os.environ["FORGE_APP_ID"]
-        )
-    )
-    print("Add these lines to the backend environment (Fly secrets or .env):")
-    for setting, key in keys.items():
-        print(f"{setting.upper()}={key}")
+    print(f"Save these queries in the Teamwork Graph query builder ({QUERY_BUILDER}),")
+    print("choosing the Helmuth app, then set the keys it returns in the backend environment.")
+    for setting, (name, cypher) in PERSISTED_QUERIES.items():
+        print()
+        print(f"name: {name}")
+        print(f"cypher: {cypher}")
+        print(f"setting: {setting.upper()}=<query key>")
 
 
 if __name__ == "__main__":

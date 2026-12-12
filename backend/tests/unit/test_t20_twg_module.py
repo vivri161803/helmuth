@@ -176,3 +176,23 @@ def test_T20_A4_dopo_tre_errori_di_fila_il_teamwork_graph_smette_di_chiamare(mon
     with pytest.raises(twg.TeamworkGraphUnavailable):
         asyncio.run(twg.pr_issues(GRAPH, many))
     assert len(seen) == 3
+
+
+def test_T20_A4_riconosce_le_pr_con_gli_identificativi_interni_di_bitbucket(monkeypatch):
+    repo = "{d750eab8-c7ec-4457-aff6-f104a15e6d51}"
+    workspace = "{b968ca2c-bf7d-4ced-abd8-9420d15d53d1}"
+    graph = twg.Graph("user-token", CLOUD, "gr161803", "ledgerly", repository_uuid=repo)
+    _serve(
+        monkeypatch,
+        lambda body: httpx.Response(
+            200,
+            json=_urls(
+                f"https://bitbucket.org/{workspace}/{repo}/pull-requests/2",
+                f"https://bitbucket.org/{workspace}/{{0000}}/pull-requests/5",
+            ),
+        ),
+    )
+
+    edges = asyncio.run(twg.pr_issues(graph, {"LEDG-5": "10005"}))
+
+    assert [(a, b) for a, b, _, _ in edges] == [("jira:issue:LEDG-5", "bitbucket:pr:2")]
