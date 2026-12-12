@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,22 @@ from helmuth.db.tables import jobs
 SINGLE_RUN_TYPES = {"replay", "build_baseline", "load_demo"}
 
 _job_tokens: dict[UUID, dict[str, str]] = {}
+_enqueue_listeners: list[Callable[[], None]] = []
+
+
+def on_enqueue(listener: Callable[[], None]) -> Callable[[], None]:
+    _enqueue_listeners.append(listener)
+
+    def remove() -> None:
+        if listener in _enqueue_listeners:
+            _enqueue_listeners.remove(listener)
+
+    return remove
+
+
+def announce() -> None:
+    for listener in list(_enqueue_listeners):
+        listener()
 
 
 def tokens_for(job_id: UUID) -> dict[str, str]:
@@ -66,10 +83,11 @@ async def enqueue(
             ).scalar_one()
             if tokens:
                 _job_tokens[job_id] = dict(tokens)
-            return job_id
     except IntegrityError:
         async with connect(engine) as conn:
             existing = await _active_job(conn, tenant_id, job_type)
         if existing is None:
             raise
         return existing
+    announce()
+    return job_id

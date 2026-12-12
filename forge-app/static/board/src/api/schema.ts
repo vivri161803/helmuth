@@ -396,6 +396,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health Budget */
+        get: operations["health_budget_health_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rovo/check_against_spec": {
         parameters: {
             query?: never;
@@ -568,6 +585,14 @@ export interface components {
             status: "draft" | "active";
             /** Time Zero */
             time_zero: string | null;
+        };
+        /** BudgetHealthResponse */
+        BudgetHealthResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warning";
         };
         /** CheckAgainstSpecRequest */
         CheckAgainstSpecRequest: {
@@ -2113,6 +2138,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_budget_health_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetHealthResponse"];
                 };
             };
         };

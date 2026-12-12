@@ -72,6 +72,22 @@ async def check(conn: AsyncConnection, tenant_id: UUID) -> None:
         raise BudgetExceeded()
 
 
+async def global_spend_today(conn: AsyncConnection) -> Decimal:
+    total = (
+        await conn.execute(
+            select(func.coalesce(func.sum(spend_global.c.usd), 0)).where(
+                spend_global.c.day == _today()
+            )
+        )
+    ).scalar_one()
+    return Decimal(total)
+
+
+async def global_warning(conn: AsyncConnection) -> bool:
+    half = Decimal(str(get_settings().global_daily_budget_usd)) / 2
+    return await global_spend_today(conn) >= half
+
+
 async def check_current() -> None:
     active = current_scope()
     async with connect(active.engine) as conn:

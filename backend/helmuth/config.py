@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     grouping_window_days: int = 14
     worker_concurrency: int = 4
     model_concurrency: int = 8
-    tenant_daily_budget_usd: float = 3.0
-    global_daily_budget_usd: float = 50.0
+    tenant_daily_budget_usd: float = 0.5
+    global_daily_budget_usd: float = 2.0
     purge_inactive_enabled: bool = False
     confluence_write_enabled: bool = True
 

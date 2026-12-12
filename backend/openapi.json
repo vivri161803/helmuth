@@ -326,6 +326,23 @@
         "title": "BoardSummary",
         "type": "object"
       },
+      "BudgetHealthResponse": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "warning"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "BudgetHealthResponse",
+        "type": "object"
+      },
       "CheckAgainstSpecRequest": {
         "properties": {
           "context": {
@@ -4333,6 +4350,24 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/health/budget": {
+      "get": {
+        "operationId": "health_budget_health_budget_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Budget"
       }
     },
     "/rovo/check_against_spec": {

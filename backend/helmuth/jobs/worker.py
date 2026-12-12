@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -19,7 +21,7 @@ from helmuth.models.llm import ModelUnavailable
 
 logger = logging.getLogger(__name__)
 
-POLL_SECONDS = 1.0
+FALLBACK_POLL_SECONDS = 300.0
 STALE_AFTER = timedelta(minutes=5)
 
 
@@ -35,6 +37,7 @@ async def recover_orphans(
         )
     if in_progress:
         running = and_(running, jobs.c.id.not_in(in_progress))
+    requeued = False
     async with connect(engine) as conn:
         orphans = (
             await conn.execute(
@@ -59,6 +62,9 @@ async def recover_orphans(
                 await conn.execute(
                     update(jobs).where(jobs.c.id == orphan.id).values(status="queued")
                 )
+                requeued = True
+    if requeued:
+        queue.announce()
 
 
 async def _claim(engine: AsyncEngine) -> dict[str, Any] | None:
@@ -146,13 +152,24 @@ class Worker:
         self.running: dict[asyncio.Task[None], UUID] = {}
         self.loop_task: asyncio.Task[None] | None = None
         self.purge_task: asyncio.Task[None] | None = None
+        self.wake = asyncio.Event()
+        self.stop_listening: Callable[[], None] | None = None
 
     async def start(self) -> None:
+        loop = asyncio.get_running_loop()
+
+        def wake_up() -> None:
+            loop.call_soon_threadsafe(self.wake.set)
+
+        self.stop_listening = queue.on_enqueue(wake_up)
         await recover_orphans(self.engine)
         self.loop_task = asyncio.create_task(self._loop())
         self.purge_task = asyncio.create_task(purge_daily(self.engine))
 
     async def stop(self) -> None:
+        if self.stop_listening is not None:
+            self.stop_listening()
+            self.stop_listening = None
         background = [task for task in (self.loop_task, self.purge_task) if task]
         tasks = [*self.running, *background]
         for task in tasks:
@@ -162,6 +179,7 @@ class Worker:
     async def _loop(self) -> None:
         concurrency = get_settings().worker_concurrency
         while True:
+            self.wake.clear()
             try:
                 await recover_orphans(
                     self.engine,
@@ -177,7 +195,9 @@ class Worker:
                     task.add_done_callback(self._forget)
             except Exception as failure:
                 logger.error("worker loop error: %s", type(failure).__name__)
-            await asyncio.sleep(POLL_SECONDS)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self.wake.wait(), FALLBACK_POLL_SECONDS)
 
     def _forget(self, task: asyncio.Task[None]) -> None:
         self.running.pop(task, None)
+        self.wake.set()
