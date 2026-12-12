@@ -811,7 +811,7 @@ Registro:
 - **Chiusura (2026-12-11):** sha finale d033c65.
 - Correzione dopo il deploy (2026-12-11, segnalata dall'utente sul sito): la ricerca Confluence rispondeva 502 perché l'API di ricerca CQL (`/wiki/rest/api/search`) richiede il permesso `search:confluence`, assente dal manifest; ora usa l'elenco delle pagine dell'API v2 (`read:page:confluence`, già concesso), ordinato per modifica e filtrato per titolo nel backend (fino a 4 pagine da 250). La ricerca nel repository rispondeva 502 sulla board demo, che non ha un repository vero (i commit vengono dallo scenario): ora la demo usa un repository virtuale con i percorsi dei file dello scenario (`demo/repository.py`). Il backend registra nel log la causa di ogni 502 della ricerca, senza token. Test nuovi: `tests/unit/test_demo_repository.py`.
 
-## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [in-corso]
+## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D10, D18); Non-Functional Requirements (costi e latenza, disponibilità); Piano, file 16 (`fly.toml`), file 31 (`.env.example`), `jobs/worker.py`, `budget.py`; deviazione D22
 Dipende da: T2, T19
@@ -833,6 +833,9 @@ Registro:
 - Suite verde: backend 462, frontend 248.
 - review: correttezza OK (1 MINORE: `/health/budget` passa a `warning` già a esattamente metà tetto, `>=`, come dice il design); conformità DA SISTEMARE (1 IMPORTANTE: il design doc riportava D22 solo in parte, e il controllo di uptime ogni 5 minuti avrebbe tenuto sempre accesi Fly e Neon).
 - fix: decisione dell'utente (D25): un controllo di uptime ogni 120 minuti su `/health/budget`; design doc aggiornato (NFR disponibilità, D26, Neon sul piano gratuito, fase 11, DI25). Solo documentazione, codice invariato.
+- verifica: correttezza OK; conformità OK (rilievo risolto).
+- Rilievi MINORE (non corretti): `/health/budget` in `warning` già a esattamente metà tetto (`>=`, come il design); la riga di `GET /health` nella tabella degli endpoint (design, ~riga 833) dice ancora «usato … dal servizio di uptime esterno»: in T21 non va aggiunto un controllo su `/health` (D25).
+- chiuso: sha finale 6ae6cb6. A1–A5 soddisfatti.
 
 ## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
 Tipo: fetta verticale
