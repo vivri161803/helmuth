@@ -53,6 +53,15 @@ def _update_decision(
     return state.model_copy(update={"decisions": {**state.decisions, decision_id: updated}})
 
 
+def _reset_acceptance(
+    state: BoardState, fact: TransitionProposed | EvidenceAdded, changes: dict[str, object]
+) -> dict[str, object]:
+    existing = state.decisions.get(fact.decision_id)
+    if existing is not None and existing.state != fact.to_state:
+        return {**changes, "accepted_at": None}
+    return changes
+
+
 def apply(state: BoardState, fact: Fact) -> BoardState:
     if isinstance(fact, BoardCreated):
         return state.model_copy(
@@ -117,17 +126,14 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
         }
         if fact.reassign:
             proposed["needs_reassign"] = False
-        return _update_decision(state, fact.decision_id, proposed)
+        return _update_decision(state, fact.decision_id, _reset_acceptance(state, fact, proposed))
     if isinstance(fact, EvidenceAdded):
-        return _update_decision(
-            state,
-            fact.decision_id,
-            {
-                "state": fact.to_state,
-                "pending_state": fact.to_state,
-                "pending_tile_id": fact.new_tile_id,
-            },
-        )
+        added: dict[str, object] = {
+            "state": fact.to_state,
+            "pending_state": fact.to_state,
+            "pending_tile_id": fact.new_tile_id,
+        }
+        return _update_decision(state, fact.decision_id, _reset_acceptance(state, fact, added))
     if isinstance(fact, EvidenceAttached):
         return state
     if isinstance(fact, TransitionReviewed):

@@ -219,6 +219,8 @@ class RewriteJudge:
                         )
                     return schema.model_validate(data)
             return result
+        if "same" in fields:
+            return schema.model_validate({"same": True})
         if "decisions" in fields or "area" in fields:
             return await self.models.call(schema, prompt)
         self.calls.append(prompt)
