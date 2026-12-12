@@ -43,7 +43,8 @@ def test_t19_a1_il_token_del_repository_non_resta_nel_backend(client, pg, header
 def test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito(
     client, pg, headers_a, populated
 ):
-    assert all(count > 0 for name, count in populated.before_b.items() if name in CORE_TABLES[:5])
+    seeded = ("boards", "tiles", "events")
+    assert all(populated.before_b[name] > 0 for name in seeded)
 
     response = client.post("/forge/uninstalled", json={}, headers=headers_a)
 
