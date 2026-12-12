@@ -5,7 +5,15 @@ import httpx
 import pytest
 
 from ..replay import conftest as replay_conftest
-from ..replay.conftest import JIRA_PREFIX, FakeJira
+from ..replay.conftest import JIRA_PREFIX, POSTGRES_QUOTE, TIME_ZERO, FakeJira, ReplayModels
+from ..sources.conftest import (
+    CONFLUENCE_PAGES,
+    FakeConfluence,
+    LinkedJira,
+    _wrap,
+    build_stack,
+    iso,
+)
 
 fake_specs = replay_conftest.fake_specs
 system_headers = replay_conftest.system_headers
@@ -103,3 +111,164 @@ def jira(fake_bitbucket: Any) -> WritableJira:
 @pytest.fixture
 def user_headers(headers_a: dict[str, str]) -> dict[str, str]:
     return {**headers_a, "x-forge-oauth-user": USER_TOKEN}
+
+
+PAGE = "7001"
+PAGE_TITLE = "Data layer decisions"
+INTRO_BLOCK = "<p>Intro paragraph that stays.</p>"
+DECISION_BLOCK = f"<p>{POSTGRES_QUOTE} for all customer records, see the schema folder.</p>"
+TAIL_BLOCK = "<ul><li>Unrelated item stays.</li></ul>"
+PAGE_BODY = f"<h1>Data</h1>{INTRO_BLOCK}{DECISION_BLOCK}{TAIL_BLOCK}"
+EDITED_INTRO = "<p>Intro paragraph edited by a colleague.</p>"
+EDITED_BODY = f"<h1>Data</h1>{EDITED_INTRO}{DECISION_BLOCK}{TAIL_BLOCK}"
+NEW_TEXT = "MongoDB is the primary database for all customer records."
+SECOND_TEXT = "CockroachDB is the primary database for all customer records."
+COCKROACH_STATEMENT = "CockroachDB is the primary database"
+
+
+class WritableConfluence(FakeConfluence):
+    def __init__(self) -> None:
+        super().__init__()
+        self.writes: list[dict[str, Any]] = []
+        self.rejected: list[httpx.Request] = []
+        self.deny_write = False
+
+    def route(self, request: httpx.Request) -> httpx.Response | None:
+        path = request.url.path
+        if request.url.host != "api.atlassian.com" or not path.startswith(CONFLUENCE_PAGES):
+            return None
+        rest = path[len(CONFLUENCE_PAGES) :].strip("/").split("/")
+        page_id, tail = rest[0], rest[1:]
+        if page_id not in self.pages or tail:
+            return super().route(request)
+        auth = request.headers.get("authorization")
+        if request.method == "PUT":
+            return self._write(request, page_id, auth)
+        if auth == f"Bearer {USER_TOKEN}":
+            return self._read(request, page_id)
+        return super().route(request)
+
+    def _read(self, request: httpx.Request, page_id: str) -> httpx.Response:
+        self.requests.append(request)
+        versions = self.pages[page_id]
+        number = int(request.url.params.get("version") or len(versions))
+        found = [v for v in versions if v.number == number]
+        if not found:
+            return httpx.Response(404, json={"message": "no version"}, request=request)
+        payload = {
+            "id": page_id,
+            "status": "current",
+            "title": self.titles.get(page_id, ""),
+            "version": {"number": number, "createdAt": iso(found[0].created_at)},
+            "body": {"storage": {"representation": "storage", "value": found[0].body}},
+        }
+        return httpx.Response(200, json=payload, request=request)
+
+    def _write(self, request: httpx.Request, page_id: str, auth: str | None) -> httpx.Response:
+        self.requests.append(request)
+        if auth != f"Bearer {USER_TOKEN}":
+            self.rejected.append(request)
+            return httpx.Response(403, json={"message": "forbidden"}, request=request)
+        if self.deny_write:
+            return httpx.Response(403, json={"message": "no edit permission"}, request=request)
+        body = json.loads(request.content)
+        expected = len(self.pages[page_id]) + 1
+        if body["version"]["number"] != expected:
+            return httpx.Response(409, json={"message": "version conflict"}, request=request)
+        self.add_version(page_id, body["body"]["value"])
+        self.writes.append(
+            {
+                "authorization": auth,
+                "page_id": page_id,
+                "title": body.get("title"),
+                "body": body["body"]["value"],
+                "version": expected,
+            }
+        )
+        payload = {"id": page_id, "version": {"number": expected}}
+        return httpx.Response(200, json=payload, request=request)
+
+    def latest(self, page_id: str = PAGE) -> str:
+        return self.pages[page_id][-1].body
+
+
+class PageJira(LinkedJira, WritableJira):
+    pass
+
+
+class RewriteJudge:
+    def __init__(self, models: ReplayModels) -> None:
+        self.models = models
+        self.text = NEW_TEXT
+        self.calls: list[str] = []
+        self.contradictions: dict[str, str] = {}
+
+    async def call(self, schema: Any, prompt: str) -> Any:
+        fields = schema.model_fields
+        if "verdicts" in fields:
+            result = await self.models.call(schema, prompt)
+            for marker, statement in self.contradictions.items():
+                if marker in prompt:
+                    data = result.model_dump()
+                    for verdict in data["verdicts"]:
+                        verdict.update(
+                            nli="contradict",
+                            adds_detail=False,
+                            proposes_alternative=True,
+                            new_statement=statement,
+                        )
+                    return schema.model_validate(data)
+            return result
+        if "decisions" in fields or "area" in fields:
+            return await self.models.call(schema, prompt)
+        self.calls.append(prompt)
+        data: dict[str, Any] = {}
+        for name, field in fields.items():
+            if field.annotation is str:
+                data[name] = self.text
+            elif field.annotation is bool:
+                data[name] = False
+            elif field.annotation in (int, float):
+                data[name] = 1
+            elif field.is_required():
+                data[name] = []
+        return schema.model_validate(data)
+
+
+@pytest.fixture
+def judge(models: ReplayModels, monkeypatch: pytest.MonkeyPatch) -> RewriteJudge:
+    fake = RewriteJudge(models)
+    monkeypatch.setattr("helmuth.models.judge.call", fake.call)
+    return fake
+
+
+@pytest.fixture
+def wiki(fake_bitbucket: Any, fake_specs: Any) -> WritableConfluence:
+    fake = WritableConfluence()
+    _wrap(fake_bitbucket, fake.route)
+    fake.add_page(PAGE, PAGE_TITLE, PAGE_BODY, TIME_ZERO)
+    return fake
+
+
+@pytest.fixture
+def page_jira(fake_bitbucket: Any) -> PageJira:
+    fake = PageJira()
+    _wrap(fake_bitbucket, fake.route)
+    return fake
+
+
+@pytest.fixture
+def page_stack(
+    client: Any,
+    headers_a: dict[str, str],
+    system_headers: dict[str, str],
+    board_body: Any,
+    judge: RewriteJudge,
+    repository: None,
+    page_jira: PageJira,
+    wiki: WritableConfluence,
+) -> Any:
+    documents = [{"kind": "confluence", "ref": PAGE}]
+    return build_stack(
+        client, headers_a, system_headers, board_body, judge.models, page_jira, documents
+    )
