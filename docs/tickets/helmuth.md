@@ -619,7 +619,7 @@ Registro:
 - MINORI (non corretti): (1) la pulizia dei siti inattivi non esclude i tenant con un job `queued` o `running`, e un job in corso fallirebbe scrivendo su righe cancellate (pulizia spenta di default, caso improbabile); (2) un account anonimizzato ha `closed_at` e non si segnala più: eventi nuovi con lo stesso id resterebbero in chiaro (Atlassian non riusa gli id); (3) `_report_personal_data` intercetta solo gli errori Atlassian: un errore del database durante l'anonimizzazione fa fallire il replay, mentre le scelte dicono che il reporting non ferma il replay.
 - **Chiusura (2026-12-12):** sha finale a37b989 (codice), review senza fix. A1, A2, A3, A4 soddisfatti. Deviazione D21 accettata, design doc invariato.
 
-## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [todo]
+## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 1; G8; Technical Plan, «Teamwork Graph nel piano»; Riferimento di dominio, «Teamwork Graph»; Decisioni (D14); Piano, `GET /api/setup/suggested-docs`, file 11 (tile e documenti), 28 (`twg.py`), 41
 Dipende da: T9
@@ -632,7 +632,9 @@ Accettazione:
 - T20-A3 — Dato il sito di sviluppo vuoto, quando si lancia `seed.py`, allora crea progetto, spazio, pagine, issue, repository e PR dello scenario con le date simulate, e un replay sulla board produce gli stessi drift della board demo.
 - T20-A4 — Dato la verifica di D14 riuscita, quando il replay costruisce i collegamenti, allora gli archi issue → PR → pagine vengono dal Teamwork Graph, oltre che dagli identificativi nei testi.
 Fuori scope: —
-Registro: —
+Registro:
+- base: 5a5c500
+- Codice esistente toccato: il campo dice «nessuno», ma il ticket cambia `jobs/replay.py` (archi del Teamwork Graph in `link_map`), `api/setup.py` e `services/setup.py` (`suggested-docs`) e `SetupWizard.tsx` (passi tile e documenti). Nessuna caratterizzazione nuova: i comportamenti da non cambiare sono già fissati da `SetupWizard.test.tsx`, `DemoSetup.test.tsx`, `test_setup_repository.py` e dai test di `tests/integration/replay`, che restano nella suite.
 
 ## T21 · Produzione, installazione dei giudici e prova completa   [todo]
 Tipo: fetta verticale
