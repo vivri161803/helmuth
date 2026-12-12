@@ -443,7 +443,7 @@ Registro:
 - Rilievi MINORE della verifica: nel ripiego, se il FIT non porta il sito, il link salvato è quello REST di Jira; se fallisce anche il ripiego la chiave si perde (doppio guasto del database).
 - chiuso: sha finale fb4711b. A1–A5 soddisfatti.
 
-## T13 · Riallineare: «Aggiorna la spec»   [in-corso]
+## T13 · Riallineare: «Aggiorna la spec»   [attesa-umano]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Decisioni (D21, D23, D25); Piano, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
 Dipende da: T12
@@ -461,6 +461,8 @@ Registro:
 - base: 265c26e
 - Antigravity non serve: T13 ha `Esecutore: claude`. Suite di partenza verde (backend 425, frontend 244).
 - test congelati: 3b48f5c — backend/tests/integration/realign/{conftest,test_update_spec}.py, forge-app/static/board/src/panel/RealignUpdateSpec.test.tsx. Prima prova: backend 10 rossi (409 `action_unavailable` su `update_spec`), 4 verdi di guardia su A3; frontend 3 rossi (manca «Update spec»), 1 verde (A3 con file del repository).
+- implementazione (esecutore: claude): `update_spec` in `services/realign.py` (anteprima con il giudice e il diff a parole; esecuzione che rilegge la pagina con il token dell'utente, 409 `stale_page_version` se la versione è cambiata, scrittura della versione successiva, `external_done` con la versione scritta, poi `baseline_updated` + `realignment_executed` nella stessa transazione); blocco `<p>`/`<li>`/`<td>` trovato con `quote_check.locate` in `ingest/storage.py`; nuovo fatto `BaselineUpdated` nella proiezione (aggiorna `spec_statement`, `quote`, versione in `source`); pannello con «Update the spec» (solo per decisioni da Confluence o `new`), diff e avviso «Model-generated text». Scelte: `external_version` diventa un intero (migrazione 0002, API e fatto), come chiedono i test; per `new` il paragrafo si aggiunge dopo il blocco del primo candidato del retrieval con fonte Confluence; `refresh_embeddings` non serve perché `statement` non cambia. Rigenerati `openapi.json` e `schema.ts` (mancavano anche due endpoint di T19).
+- Suite: frontend 248 verdi; backend 431 verdi e 6–8 test di T13 rossi a caso per D23 (dipende da quale delle due pedine uguali viene sostituita). Review non ancora fatta: si fa dopo la decisione su D23.
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
@@ -1052,3 +1054,9 @@ La realtà: con il worker che interroga il database ogni secondo, Neon non va ma
 Proposta: (1) il worker si sveglia quando l'API crea un job e controlla il database solo ogni 5 minuti come ripiego; (2) produzione Fly con 512 MB senza swap, `auto_stop_machines = "suspend"` e `min_machines_running = 0`; (3) tetti a 0,50 USD al giorno per sito e 2 USD al giorno in totale, mail a metà tetto (1 USD); (4) la pagina spiega che il servizio è gratuito e pagato dall'autore, i due limiti, il reset a mezzanotte UTC e il costo stimato di una board.
 Impatto: D10, D18, file 16, 25 e 31, Non-Functional Requirements (costi, disponibilità), `GET /api/board`; T28, T29, T21. Il rischio residuo è che un abuso esaurisca il tetto globale e fermi i modelli per tutti fino a mezzanotte UTC.
 Decisione dell'utente del 2026-12-12: accettata, con tetti di 2 USD al giorno in totale e 0,50 USD al giorno per sito, e trasparenza verso l'utente. Il design doc (D10, D18) si aggiorna in T28.
+
+### D23 · T13 · Il giudice finto dei test di T13 non riconosce due decisioni uguali   [aperta]
+Il design dice: alla baseline, due decisioni con lo stesso testo in documenti diversi diventano una sola pedina, con le citazioni unite (dedupe, file 9 e 30); «Aggiorna la spec» è disponibile solo per una decisione che viene da una pagina Confluence (DI12).
+La realtà: nei test congelati di T13 (3b48f5c) la board ha la pagina Confluence e, in automatico, anche il README del repository finto, e tutti e due contengono la frase su PostgreSQL. Il giudice finto `RewriteJudge` (`backend/tests/integration/realign/conftest.py`) risponde «non sono la stessa decisione» anche a due frasi identiche, perché riempie ogni campo sì/no con «no». Nascono così due pedine uguali, una dal README e una da Confluence, e a caso è quella del README a essere sostituita: in quel caso «Aggiorna la spec» risponde giustamente «non disponibile» e 6 test su 14 falliscono. Quando tocca alla pedina di Confluence, i test passano tutti.
+Proposta: una riga nel giudice finto: alla domanda «sono la stessa decisione?» rispondere sì, come farebbe un giudice vero con due frasi identiche. Cosa verificano i test non cambia.
+Impatto: solo il file congelato `backend/tests/integration/realign/conftest.py`; T13.

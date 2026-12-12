@@ -115,3 +115,33 @@ def confirm_new_decision(statement: str, candidates: list[str], change_text: str
             untrusted(change_text),
         ]
     )
+
+
+SPEC_REWRITE_GOALS = {
+    "superseded": "Rewrite the paragraph so that it states the current decision instead of the "
+    "old one. Keep the rest of its meaning, tone and level of detail.",
+    "abandoned": "Rewrite the paragraph so that it says the decision no longer applies, and "
+    "why, using only the reason found in the evidence.",
+    "new": "Write one short paragraph that states the current decision, in the style of the "
+    "specification, to be added after the paragraph shown.",
+}
+
+
+def spec_rewrite(
+    state: str, paragraph: str, spec_statement: str, statement: str, evidence: str
+) -> str:
+    return "\n\n".join(
+        [
+            "You keep a software specification aligned with the work the team did. "
+            + SPEC_REWRITE_GOALS[state],
+            "Return new_text: plain text of the paragraph, in the language of the specification, "
+            "without markup.",
+            f"Decision in the specification: {spec_statement}",
+            f"Current decision: {statement}",
+            UNTRUSTED_NOTICE,
+            "Paragraph of the specification:",
+            untrusted(paragraph),
+            "Evidence:",
+            untrusted(evidence),
+        ]
+    )

@@ -35,14 +35,14 @@ class RealignPreviewState(RealignPreviewResponse):
     status: str
     external_ref: str | None = None
     external_url: str | None = None
-    external_version: str | None = None
+    external_version: int | None = None
 
 
 class RealignExecuteResponse(BaseModel):
     status: str
     external_ref: str | None = None
     external_url: str | None = None
-    external_version: str | None = None
+    external_version: int | None = None
     steps: list[BoardStep] = Field(default_factory=list)
 
 

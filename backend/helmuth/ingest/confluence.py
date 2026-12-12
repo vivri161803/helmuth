@@ -82,6 +82,22 @@ class ConfluenceClient:
     async def update_page(self, page_id: str, title: str, storage: str) -> None:
         current = await self._call("GET", f"/pages/{page_id}")
         version = int(((current or {}).get("version") or {}).get("number") or 0) + 1
+        await self.write_version(page_id, title, storage, version)
+
+    async def read_page(self, page_id: str) -> ConfluencePage:
+        body = await self._call("GET", f"/pages/{page_id}", params={"body-format": "storage"})
+        body = body or {}
+        version = body.get("version") or {}
+        storage = (body.get("body") or {}).get("storage") or {}
+        return ConfluencePage(
+            id=str(body.get("id") or page_id),
+            title=body.get("title") or "",
+            version=int(version.get("number") or 0),
+            version_date=_parse_date(version.get("createdAt")),
+            storage_html=storage.get("value") or "",
+        )
+
+    async def write_version(self, page_id: str, title: str, storage: str, version: int) -> None:
         await self._call(
             "PUT",
             f"/pages/{page_id}",

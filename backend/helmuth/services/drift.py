@@ -155,6 +155,8 @@ def _summarize_fact(event_type: str, payload: dict[str, Any], tile_titles: dict[
         return "Transition confirmed."
     if event_type == "first_contact":
         return "First contact with code recorded."
+    if event_type == "baseline_updated":
+        return "The specification text of the decision was updated."
     if event_type == "realignment_previewed":
         return f"Previewed the action {_realign_label(payload)}."
     if event_type == "realignment_executed":

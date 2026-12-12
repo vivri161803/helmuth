@@ -12,6 +12,7 @@ from helmuth.db.tables import boards, decisions, events, tiles
 from helmuth.domain import projection
 from helmuth.domain.models import (
     BaselineConfirmed,
+    BaselineUpdated,
     BoardState,
     BoardStep,
     Decision,
@@ -173,6 +174,7 @@ def _event_decision_id(fact: Fact) -> UUID | None:
         | EvidenceAttached
         | TransitionReviewed
         | FirstContact
+        | BaselineUpdated
         | RealignmentPreviewed
         | RealignmentExecuted
         | RealignmentStale,

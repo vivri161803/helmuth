@@ -194,6 +194,15 @@ class FirstContact(BaseModel):
 RealignKind = Literal["update_spec", "open_ticket", "accept"]
 
 
+class BaselineUpdated(BaseModel):
+    type: Literal["baseline_updated"] = "baseline_updated"
+    decision_id: UUID
+    statement: str
+    new_quote: str
+    document_ref: str
+    version: int
+
+
 class RealignmentPreviewed(BaseModel):
     type: Literal["realignment_previewed"] = "realignment_previewed"
     preview_id: UUID
@@ -214,7 +223,7 @@ class RealignmentExecuted(BaseModel):
     reason: str | None = None
     external_ref: str | None = None
     external_url: str | None = None
-    external_version: str | None = None
+    external_version: int | None = None
 
 
 class RealignmentStale(BaseModel):
@@ -240,6 +249,7 @@ Fact = Annotated[
     | EvidenceAttached
     | TransitionReviewed
     | FirstContact
+    | BaselineUpdated
     | RealignmentPreviewed
     | RealignmentExecuted
     | RealignmentStale,

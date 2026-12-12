@@ -4,6 +4,7 @@ from uuid import UUID
 from helmuth.domain import layout
 from helmuth.domain.models import (
     BaselineConfirmed,
+    BaselineUpdated,
     BoardCreated,
     BoardState,
     BoardStep,
@@ -162,6 +163,8 @@ def apply(state: BoardState, fact: Fact) -> BoardState:
         return _update_decision(state, fact.decision_id, review_changes)
     if isinstance(fact, FirstContact):
         return _update_decision(state, fact.decision_id, {"first_contact_at": fact.date})
+    if isinstance(fact, BaselineUpdated):
+        return _apply_baseline_updated(state, fact)
     if isinstance(fact, RealignmentExecuted):
         return _apply_realignment(state, fact)
     if isinstance(fact, RealignmentPreviewed | RealignmentStale):
@@ -188,6 +191,23 @@ def _apply_tile_deleted(state: BoardState, fact: TileDeleted) -> BoardState:
         if changes:
             decisions[decision_id] = decision.model_copy(update=changes)
     return state.model_copy(update={"tiles": tiles, "decisions": decisions})
+
+
+def _apply_baseline_updated(state: BoardState, fact: BaselineUpdated) -> BoardState:
+    existing = state.decisions.get(fact.decision_id)
+    if existing is None:
+        raise ValueError(f"unknown decision: {fact.decision_id}")
+    source = {
+        **(existing.source or {}),
+        "kind": "confluence",
+        "ref": fact.document_ref,
+        "version": fact.version,
+    }
+    return _update_decision(
+        state,
+        fact.decision_id,
+        {"spec_statement": fact.statement, "quote": fact.new_quote, "source": source},
+    )
 
 
 def _apply_realignment(state: BoardState, fact: RealignmentExecuted) -> BoardState:

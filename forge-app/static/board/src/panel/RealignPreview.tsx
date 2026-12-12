@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   ApiError,
   executeRealignment,
@@ -10,11 +10,18 @@ import {
 import { UI_COLORS } from '../board/sprites/palette';
 import { PixelProgress } from '../loading/PixelProgress';
 
-type BoardAction = Exclude<RealignKind, 'update_spec'>;
-
 type RealignPreviewProps = {
   decision: Decision;
   onExecuted?: () => Promise<void> | void;
+};
+
+type DiffLine = { op: 'equal' | 'delete' | 'insert'; text: string };
+
+type SpecBody = {
+  page_title?: string;
+  page_version?: number;
+  diff?: DiffLine[];
+  model_generated?: boolean;
 };
 
 type TicketBody = {
@@ -40,25 +47,35 @@ const SUGGESTED_BY_STATE: Partial<Record<Decision['state'], RealignKind>> = {
   challenged: 'open_ticket',
 };
 
-const ACTION_LABELS: Record<BoardAction, string> = {
+const ACTION_LABELS: Record<RealignKind, string> = {
+  update_spec: 'Update the spec',
   open_ticket: 'Open ticket',
   accept: 'Accept',
 };
 
-const ACTION_DESCRIPTIONS: Record<BoardAction, string> = {
+const ACTION_DESCRIPTIONS: Record<RealignKind, string> = {
+  update_spec: 'The spec page gets the new paragraph. You review the change first.',
   open_ticket: 'The work goes back toward the spec.',
   accept: 'The work becomes the reference. The spec is not changed.',
 };
 
-function isBoardAction(kind: RealignKind): kind is BoardAction {
-  return kind === 'open_ticket' || kind === 'accept';
+const DIFF_STYLES: Record<DiffLine['op'], CSSProperties> = {
+  equal: {},
+  delete: { textDecoration: 'line-through', color: UI_COLORS.terracottaText },
+  insert: { textDecoration: 'underline', fontWeight: 600 },
+};
+
+function canUpdateSpec(decision: Decision): boolean {
+  return decision.state === 'new' || decision.source?.kind === 'confluence';
 }
 
-export function realignActions(decision: Decision): BoardAction[] {
+export function realignActions(decision: Decision): RealignKind[] {
   const reviewed = !decision.open_transition_id && Boolean(decision.last_transition_id);
   const inDrift = decision.state !== 'confirmed' && !decision.accepted_at;
   if (!reviewed || !inDrift) return [];
-  return ACTIONS_BY_STATE[decision.state].filter(isBoardAction);
+  return ACTIONS_BY_STATE[decision.state].filter(
+    (kind) => kind !== 'update_spec' || canUpdateSpec(decision),
+  );
 }
 
 function failureMessage(error: unknown): string {
@@ -68,7 +85,7 @@ function failureMessage(error: unknown): string {
 }
 
 export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
-  const [mode, setMode] = useState<BoardAction | null>(null);
+  const [mode, setMode] = useState<RealignKind | null>(null);
   const [reason, setReason] = useState('');
   const [ticket, setTicket] = useState<RealignPreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,15 +103,15 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
     setFailure(null);
   };
 
-  const startTicket = async () => {
-    setMode('open_ticket');
+  const startPreview = async (kind: 'open_ticket' | 'update_spec') => {
+    setMode(kind);
     setTicket(null);
     setFailure(null);
     setBusy(true);
     try {
       setTicket(
         await previewRealignment({
-          kind: 'open_ticket',
+          kind,
           decision_id: decision.id,
           transition_id: transitionId,
         }),
@@ -115,7 +132,7 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
   const confirm = async () => {
     if (busy || !mode) return;
     if (mode === 'accept' && reason.trim() === '') return;
-    if (mode === 'open_ticket' && !ticket) return;
+    if (mode !== 'accept' && !ticket) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -133,15 +150,17 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
       reset();
       await onExecuted?.();
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.error === 'stale_page_version') setTicket(null);
       setFailure(failureMessage(error));
     } finally {
       setBusy(false);
     }
   };
 
+  const specBody = (ticket?.body ?? {}) as SpecBody;
   const ticketBody = (ticket?.body ?? {}) as TicketBody;
   const canConfirm =
-    !busy && (mode === 'accept' ? reason.trim() !== '' : mode === 'open_ticket' && !!ticket);
+    !busy && (mode === 'accept' ? reason.trim() !== '' : mode !== null && !!ticket);
 
   return (
     <section
@@ -178,7 +197,7 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
                   disabled={busy}
                   aria-pressed={mode === kind}
                   aria-describedby={descriptionId}
-                  onClick={() => (kind === 'accept' ? startAccept() : void startTicket())}
+                  onClick={() => (kind === 'accept' ? startAccept() : void startPreview(kind))}
                   style={{ fontWeight: 600 }}
                 >
                   {ACTION_LABELS[kind]}
@@ -213,6 +232,40 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
 
       {mode === 'open_ticket' && busy && !ticket ? (
         <PixelProgress label="Preparing the ticket…" />
+      ) : null}
+
+      {mode === 'update_spec' && busy && !ticket ? (
+        <PixelProgress label="Preparing the new paragraph…" />
+      ) : null}
+
+      {mode === 'update_spec' && ticket ? (
+        <div
+          style={{
+            border: '1px solid #dcd6cb',
+            borderRadius: 8,
+            padding: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            fontSize: 12,
+          }}
+        >
+          <div style={{ color: UI_COLORS.muted }}>
+            Change to {specBody.page_title} (version {specBody.page_version})
+          </div>
+          {specBody.model_generated ? (
+            <div style={{ color: UI_COLORS.terracottaText }}>
+              Model-generated text: check it before you confirm.
+            </div>
+          ) : null}
+          <p style={{ margin: 0, fontSize: 13, color: '#3e3b36' }}>
+            {(specBody.diff ?? []).map((line, index) => (
+              <span key={index} style={DIFF_STYLES[line.op]}>
+                {line.text}{' '}
+              </span>
+            ))}
+          </p>
+        </div>
       ) : null}
 
       {mode === 'open_ticket' && ticket ? (

@@ -293,7 +293,7 @@ realign_previews = Table(
     Column("status", Text, nullable=False, server_default=text("'pending'")),
     Column("external_ref", Text),
     Column("external_url", Text),
-    Column("external_version", Text),
+    Column("external_version", Integer),
 )
 
 mcp_tokens = Table(

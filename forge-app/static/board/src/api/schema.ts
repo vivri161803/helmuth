@@ -66,7 +66,8 @@ export interface paths {
         get: operations["get_board_api_board_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove Board */
+        delete: operations["remove_board_api_board_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -355,6 +356,23 @@ export interface paths {
         put?: never;
         /** Review */
         post: operations["review_api_transitions__transition_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forge/uninstalled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uninstalled */
+        post: operations["uninstalled_forge_uninstalled_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -966,7 +984,7 @@ export interface components {
             /** External Url */
             external_url?: string | null;
             /** External Version */
-            external_version?: string | null;
+            external_version?: number | null;
             /** Status */
             status: string;
             /** Steps */
@@ -1040,7 +1058,7 @@ export interface components {
             /** External Url */
             external_url?: string | null;
             /** External Version */
-            external_version?: string | null;
+            external_version?: number | null;
             /**
              * Kind
              * @enum {string}
@@ -1383,6 +1401,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BoardResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_board_api_board_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1996,6 +2045,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TransitionReviewResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uninstalled_forge_uninstalled_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
