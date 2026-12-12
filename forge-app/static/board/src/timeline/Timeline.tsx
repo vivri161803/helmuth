@@ -102,12 +102,6 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
     onStepChange(targetStep);
   };
 
-  const dayLabel = (day: string) => {
-    const parsed = new Date(`${day}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime())) return day;
-    return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  };
-
   return (
     <section
       aria-label="Timeline"
@@ -218,30 +212,6 @@ export function Timeline({ steps, stepIndex, onStepChange }: TimelineProps) {
             onChange={handleSliderChange}
             style={{ display: 'block', width: '100%', margin: '6px 0 0', accentColor: UI_COLORS.anthracite }}
           />
-          <div
-            className="hm-mono"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
-              marginTop: 4,
-            }}
-          >
-            {days.map((bucket) => (
-              <span
-                key={bucket.day}
-                aria-hidden="true"
-                style={{
-                  textAlign: 'center',
-                  fontSize: 11,
-                  color: bucket.day === activeDay ? UI_COLORS.anthracite : UI_COLORS.muted,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                }}
-              >
-                {dayLabel(bucket.day)}
-              </span>
-            ))}
-          </div>
         </div>
       </div>
       <div

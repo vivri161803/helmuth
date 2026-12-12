@@ -281,6 +281,18 @@ function ActiveBoardView({
   const [reassignJob, setReassignJob] = useState<JobSummary | null>(null);
   const [createdTile, setCreatedTile] = useState<Tile | null>(null);
   const closeCreatedTile = useCallback(() => setCreatedTile(null), []);
+  const detailsRef = useRef<HTMLElement>(null);
+  const detailsKey = tilePanel
+    ? tilePanel.mode === "new"
+      ? `new-${tilePanel.q}-${tilePanel.r}`
+      : `tile-${tilePanel.tileId}`
+    : selectedDecisionId
+      ? `pawn-${selectedDecisionId}`
+      : null;
+  useEffect(() => {
+    if (!detailsKey) return;
+    detailsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [detailsKey]);
   const [cursor, setCursor] = useState<TimelineCursor>(() => ({
     board,
     step: null,
@@ -562,16 +574,15 @@ function ActiveBoardView({
         <div
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
+            flexDirection: 'column',
             gap: 20,
-            alignItems: 'flex-start',
             marginTop: 16,
           }}
         >
           <section
             className="hm-card"
             aria-label="Board"
-            style={{ flex: '999 1 720px', minWidth: 0, padding: '20px 22px' }}
+            style={{ minWidth: 0, padding: '20px 22px' }}
           >
             <BoardSummaryHeader
               decisions={decisions}
@@ -597,7 +608,7 @@ function ActiveBoardView({
               <Timeline steps={steps} stepIndex={stepIndex} onStepChange={handleStepChange} />
             ) : null}
           </section>
-          <aside style={{ flex: '1 1 360px', minWidth: 0, maxWidth: 440 }}>
+          <aside ref={detailsRef} style={{ minWidth: 0, scrollMarginBottom: 16 }}>
             {shownTilePanel?.mode === "new" ? (
               <TileEditor
                 key={`new-${shownTilePanel.q}-${shownTilePanel.r}`}

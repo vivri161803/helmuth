@@ -403,3 +403,122 @@ textarea {
     animation: none;
   }
 }
+
+.costs-info {
+  position: relative;
+  display: inline-block;
+}
+
+.pending-banner .costs-info {
+  margin-left: auto;
+}
+
+.pending-banner button.costs-trigger,
+.setup button.costs-trigger,
+.costs-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--hm-line);
+  border-radius: 999px;
+  background: var(--hm-surface);
+  color: var(--hm-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.costs-trigger:hover,
+.costs-trigger[aria-expanded='true'] {
+  border-color: var(--hm-line-strong);
+  color: var(--hm-ink);
+}
+
+.costs-trigger:focus-visible {
+  outline: 2px solid var(--hm-ink);
+  outline-offset: 2px;
+}
+
+.costs-trigger-amount {
+  font-size: 11px;
+  color: var(--hm-ink);
+}
+
+.costs-meter {
+  display: inline-block;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hm-line);
+  overflow: hidden;
+}
+
+.costs-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--hm-accent);
+}
+
+.costs-meter-wide {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.costs-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--hm-surface);
+  border: 1px solid var(--hm-line-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(31, 30, 28, 0.12);
+  color: var(--hm-ink);
+  font-size: 12px;
+  text-align: left;
+}
+
+.setup .costs-popover {
+  left: 0;
+  right: auto;
+}
+
+.costs-lead {
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+
+.costs-today {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hm-line);
+}
+
+.costs-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+}
+
+.costs-facts dt {
+  color: var(--hm-muted);
+}
+
+.costs-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.costs-note {
+  margin: 12px 0 0;
+  color: var(--hm-muted);
+}

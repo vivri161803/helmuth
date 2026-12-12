@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, type BudgetSummary } from '../api/client';
 
 const BOARD_LOAD_COST_USD = '0.11';
@@ -48,28 +48,68 @@ export function budgetErrorMessage(
 
 export function CostsInfo({ budget }: { budget: BudgetSummary | null | undefined }) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   if (!budget) return null;
+  const used = budget.tenant_limit_usd > 0 ? budget.tenant_spent_usd / budget.tenant_limit_usd : 0;
+  const percent = Math.min(100, Math.max(0, Math.round(used * 100)));
+
   return (
-    <div className="costs-info">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        Costs and limits
+    <div className="costs-info" ref={rootRef}>
+      <button
+        type="button"
+        className="costs-trigger"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>Costs</span>
+        <span className="costs-meter" aria-hidden="true">
+          <span style={{ width: `${percent}%` }} />
+        </span>
+        <span className="hm-mono costs-trigger-amount">
+          {usd(budget.tenant_spent_usd)}/{usd(budget.tenant_limit_usd)} USD
+        </span>
       </button>
       {open ? (
-        <div role="note" style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <p style={{ margin: 0 }}>
+        <div role="dialog" aria-label="Costs and limits" className="costs-popover">
+          <div className="hm-eyebrow">Costs and limits</div>
+          <p className="costs-lead">
             Helmuth is free to use: the author pays for the models and the servers.
           </p>
-          <p style={{ margin: 0 }}>
-            Each site can spend up to {usd(budget.tenant_limit_usd)} USD a day on model calls, and all
-            sites together up to {usd(budget.global_limit_usd)} USD a day. The limits reset at
-            midnight UTC.
-          </p>
-          <p style={{ margin: 0 }}>
-            Loading a full board costs about {BOARD_LOAD_COST_USD} USD.
-          </p>
-          <p style={{ margin: 0 }}>
-            This site: {usd(budget.tenant_spent_usd)} of {usd(budget.tenant_limit_usd)} USD used today.
-          </p>
+          <div className="costs-today">
+            <span className="costs-meter costs-meter-wide" aria-hidden="true">
+              <span style={{ width: `${percent}%` }} />
+            </span>
+            <span>
+              This site: {usd(budget.tenant_spent_usd)} of {usd(budget.tenant_limit_usd)} USD used today.
+            </span>
+          </div>
+          <dl className="costs-facts">
+            <dt>Per site</dt>{' '}
+            <dd className="hm-mono">{usd(budget.tenant_limit_usd)} USD a day</dd>{' '}
+            <dt>All sites</dt>{' '}
+            <dd className="hm-mono">{usd(budget.global_limit_usd)} USD a day</dd>{' '}
+            <dt>Full board load</dt>{' '}
+            <dd className="hm-mono">about {BOARD_LOAD_COST_USD} USD</dd>
+          </dl>
+          <p className="costs-note">The limits cover model calls and reset at midnight UTC.</p>
         </div>
       ) : null}
     </div>

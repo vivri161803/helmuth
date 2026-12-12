@@ -310,8 +310,6 @@ export function PawnPanel({
       role="dialog"
       aria-label="Decision details"
       style={{
-        width: '100%',
-        maxWidth: 440,
         margin: 4,
         background: UI_COLORS.tileSurface,
         border: `3px solid ${UI_COLORS.tileSurface}`,
