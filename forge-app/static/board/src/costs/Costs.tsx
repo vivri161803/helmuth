@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BudgetSummary } from '../api/client';
+import { ApiError, type BudgetSummary } from '../api/client';
 
 const BOARD_LOAD_COST_USD = '0.11';
 
@@ -15,17 +15,35 @@ function localTime(iso: string): string {
   });
 }
 
-export function budgetLimitMessage(budget: BudgetSummary | null | undefined): string {
+type Limit = BudgetSummary['exhausted'];
+
+export function budgetLimitMessage(
+  budget: BudgetSummary | null | undefined,
+  limit: Limit = budget?.exhausted ?? null,
+): string {
   const which =
-    budget?.exhausted === 'tenant'
+    limit === 'tenant'
       ? 'This site has used its daily model spending limit.'
-      : budget?.exhausted === 'global'
+      : limit === 'global'
         ? 'All sites together have used the daily model spending limit.'
         : 'The daily model spending limit has been reached.';
   const when = budget
     ? `Model calls start again at midnight UTC (${localTime(budget.resets_at)} your time).`
     : 'Model calls start again at midnight UTC.';
   return `${which} ${when} The work already done is not lost.`;
+}
+
+function limitFromError(error: ApiError): Limit {
+  const detail = error.detail as { limit?: unknown } | null | undefined;
+  return detail?.limit === 'tenant' || detail?.limit === 'global' ? detail.limit : null;
+}
+
+export function budgetErrorMessage(
+  error: unknown,
+  budget: BudgetSummary | null | undefined,
+): string | null {
+  if (!(error instanceof ApiError) || error.error !== 'budget_exceeded') return null;
+  return budgetLimitMessage(budget, limitFromError(error) ?? budget?.exhausted ?? null);
 }
 
 export function CostsInfo({ budget }: { budget: BudgetSummary | null | undefined }) {

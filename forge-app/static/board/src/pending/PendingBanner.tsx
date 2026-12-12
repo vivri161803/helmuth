@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ApiError, startRefresh, type BoardResponse, type JobSummary } from '../api/client';
 import { JobProgress } from '../jobs/JobProgress';
-import { budgetLimitMessage, CostsInfo } from '../costs/Costs';
+import { budgetErrorMessage, budgetLimitMessage, CostsInfo } from '../costs/Costs';
 
 const REFRESH_FAILURES: Record<string, string> = {
   restart_during_download: 'The last refresh stopped while downloading: press Refresh again.',
@@ -55,7 +55,10 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
       const { job_id } = await startRefresh();
       setStarted({ id: job_id, type: 'replay', status: 'queued', error: null });
     } catch (failed) {
-      setError(failed instanceof ApiError ? failed.message : 'Helmuth could not start the refresh.');
+      setError(
+        budgetErrorMessage(failed, board.budget) ??
+          (failed instanceof ApiError ? failed.message : 'Helmuth could not start the refresh.'),
+      );
     }
   }
 

@@ -41,7 +41,12 @@ async def _handle_validation_error(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def _handle_budget_exceeded(_: Request, exc: Exception) -> JSONResponse:
-    body = error_body("budget_exceeded", "The daily model spending limit has been reached")
+    assert isinstance(exc, BudgetExceeded)
+    body = error_body(
+        "budget_exceeded",
+        "The daily model spending limit has been reached",
+        {"limit": exc.limit} if exc.limit else None,
+    )
     return JSONResponse(status_code=429, content=body)
 
 

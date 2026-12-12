@@ -13,11 +13,10 @@ import {
 } from '../api/client';
 import { HexBoard } from '../board/HexBoard';
 import { JobProgress } from '../jobs/JobProgress';
-import { budgetLimitMessage } from '../costs/Costs';
+import { budgetErrorMessage, budgetLimitMessage } from '../costs/Costs';
 
 const JOB_ERRORS: Record<string, string> = {
   model_unavailable: 'the model provider is unavailable',
-  budget_exceeded: 'the daily model spending limit has been reached',
   token_expired: 'the Atlassian token expired, press the button again',
   restart_during_download: 'the backend restarted while downloading, press the button again',
   invalid_repo_token: 'the repository token can no longer read the repository',
@@ -51,7 +50,9 @@ function describeFailure(job: JobSummary, budget: BudgetSummary | null | undefin
   return `Extraction failed: ${reason} (${code}).`;
 }
 
-function describeError(error: unknown): string {
+function describeError(error: unknown, budget: BudgetSummary | null | undefined): string {
+  const limited = budgetErrorMessage(error, budget);
+  if (limited) return limited;
   if (error instanceof ApiError) return error.message;
   return 'Helmuth could not reach its backend. Try again.';
 }
@@ -197,7 +198,7 @@ export function BaselineReview({ board, onReload }: Props) {
         setConfirming(false);
       })
       .catch((failure: unknown) => {
-        if (active) setError(describeError(failure));
+        if (active) setError(describeError(failure, null));
       });
     return () => {
       active = false;
@@ -212,7 +213,7 @@ export function BaselineReview({ board, onReload }: Props) {
       await startExtraction();
       onReload();
     } catch (failure) {
-      setError(describeError(failure));
+      setError(describeError(failure, board.budget));
     } finally {
       setBusy(false);
     }
@@ -259,7 +260,7 @@ export function BaselineReview({ board, onReload }: Props) {
       onReload();
     } catch (failure) {
       setConfirming(false);
-      setError(describeError(failure));
+      setError(describeError(failure, board.budget));
     } finally {
       setBusy(false);
     }

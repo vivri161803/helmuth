@@ -11,7 +11,7 @@ import {
   type JobSummary,
   type RepositoryVerifyResponse,
 } from '../api/client';
-import { budgetLimitMessage, CostsInfo } from '../costs/Costs';
+import { budgetErrorMessage, budgetLimitMessage, CostsInfo } from '../costs/Costs';
 import { DEFAULT_TILES } from './defaultTiles';
 
 type Props = {
@@ -49,7 +49,9 @@ function DemoFailure({ job, budget }: { job: JobSummary; budget?: BudgetSummary 
   );
 }
 
-function describeError(error: unknown): string {
+function describeError(error: unknown, budget?: BudgetSummary | null): string {
+  const limited = budgetErrorMessage(error, budget);
+  if (limited) return limited;
   if (error instanceof ApiError) {
     if (error.error === 'invalid_repo_token') {
       return 'The token is not valid for this repository: it cannot read it.';
@@ -87,7 +89,7 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
       setSpaces(found);
       setSpaceKey(found[0]?.key ?? '');
     } catch (failure) {
-      setError(describeError(failure));
+      setError(describeError(failure, budget));
     }
   }
 
@@ -99,7 +101,7 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
       await startDemo({ jira_project_key: projectKey, confluence_space_key: spaceKey });
       onBoardCreated();
     } catch (failure) {
-      setError(describeError(failure));
+      setError(describeError(failure, budget));
     } finally {
       setBusy(false);
     }
@@ -113,7 +115,7 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
     try {
       setVerified(await verifyRepository({ repository_url: repositoryUrl, token }));
     } catch (failure) {
-      setError(describeError(failure));
+      setError(describeError(failure, budget));
     } finally {
       setBusy(false);
     }
@@ -134,7 +136,7 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
       await startExtraction().catch(() => undefined);
       onBoardCreated();
     } catch (failure) {
-      setError(describeError(failure));
+      setError(describeError(failure, budget));
     } finally {
       setBusy(false);
     }

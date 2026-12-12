@@ -17,8 +17,13 @@ from helmuth.db.tables import spend, spend_global
 
 
 class BudgetExceeded(Exception):
-    def __init__(self, message: str = "Daily model spending limit reached") -> None:
+    def __init__(
+        self,
+        message: str = "Daily model spending limit reached",
+        limit: Literal["tenant", "global"] | None = None,
+    ) -> None:
         super().__init__(message)
+        self.limit = limit
 
 
 @dataclass(frozen=True)
@@ -51,26 +56,9 @@ def current_scope() -> BudgetScope:
 
 
 async def check(conn: AsyncConnection, tenant_id: UUID) -> None:
-    settings = get_settings()
-    today = _today()
-    tenant_usd = (
-        await conn.execute(
-            select(func.coalesce(func.sum(spend.c.usd), 0)).where(
-                spend.c.tenant_id == tenant_id, spend.c.day == today
-            )
-        )
-    ).scalar_one()
-    global_usd = (
-        await conn.execute(
-            select(func.coalesce(func.sum(spend_global.c.usd), 0)).where(
-                spend_global.c.day == today
-            )
-        )
-    ).scalar_one()
-    if Decimal(tenant_usd) >= Decimal(str(settings.tenant_daily_budget_usd)):
-        raise BudgetExceeded()
-    if Decimal(global_usd) >= Decimal(str(settings.global_daily_budget_usd)):
-        raise BudgetExceeded()
+    exhausted = (await status(conn, tenant_id)).exhausted
+    if exhausted is not None:
+        raise BudgetExceeded(limit=exhausted)
 
 
 @dataclass(frozen=True)
