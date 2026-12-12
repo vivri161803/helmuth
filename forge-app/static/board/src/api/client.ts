@@ -162,6 +162,10 @@ export function startDemo(body: DemoRequest): Promise<DemoResponse> {
   return request<DemoResponse>('POST', '/api/setup/demo', body);
 }
 
+export function deleteBoard(): Promise<void> {
+  return request<void>('DELETE', '/api/board');
+}
+
 export function startRefresh(): Promise<RefreshResponse> {
   return request<RefreshResponse>('POST', '/api/refresh');
 }

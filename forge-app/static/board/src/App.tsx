@@ -15,6 +15,7 @@ import {
   type TileSpec,
 } from "./api/client";
 import { BoardGuide } from "./board/BoardGuide";
+import { DeleteBoard } from "./board/DeleteBoard";
 import { HexBoard } from "./board/HexBoard";
 import { isInDrift, LegendPawn } from "./board/Pawn";
 import { UI_COLORS } from "./board/sprites/palette";
@@ -649,6 +650,9 @@ function ActiveBoardView({
             )}
           </aside>
         </div>
+        <section aria-label="Board settings" style={{ marginTop: 32 }}>
+          <DeleteBoard onDeleted={onReload} disabled={isReadOnly} />
+        </section>
       </div>
     </main>
   );

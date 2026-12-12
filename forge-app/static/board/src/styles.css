@@ -522,3 +522,15 @@ textarea {
   margin: 12px 0 0;
   color: var(--hm-muted);
 }
+
+.delete-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+  padding: 12px 14px;
+  border: 1px solid var(--hm-accent);
+  border-radius: 10px;
+  background: var(--hm-surface);
+  font-size: 13px;
+}

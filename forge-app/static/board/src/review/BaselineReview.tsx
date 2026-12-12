@@ -14,6 +14,7 @@ import {
 import { HexBoard } from '../board/HexBoard';
 import { JobProgress } from '../jobs/JobProgress';
 import { budgetErrorMessage, budgetLimitMessage } from '../costs/Costs';
+import { DeleteBoard } from '../board/DeleteBoard';
 
 const JOB_ERRORS: Record<string, string> = {
   model_unavailable: 'the model provider is unavailable',
@@ -317,6 +318,9 @@ export function BaselineReview({ board, onReload }: Props) {
       )}
       {error && <p role="alert">{error}</p>}
       {!running && <DraftList items={items} handlers={handlers} />}
+      <section aria-label="Board settings" style={{ marginTop: 32 }}>
+        <DeleteBoard onDeleted={onReload} disabled={running || busy} />
+      </section>
     </main>
   );
 }
