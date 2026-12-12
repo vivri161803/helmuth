@@ -825,6 +825,8 @@ Accettazione:
 Fuori scope: il deploy di produzione e la prova della ripresa dopo la sospensione sul sito (T21); il passaggio a piani a pagamento di Neon o Fly; i messaggi nella pagina (T29).
 Registro:
 - base: a5e23b8
+- caratterizzazione: f7623d3 — backend/tests/integration/test_t28_characterization.py (recupero dei job fermi, riuso del job attivo, tetti letti dalla configurazione, spesa di ieri).
+- test congelati: 5892d53 — backend/tests/integration/test_t28_spesa.py, backend/tests/unit/test_t28_config.py. Prima prova: 15 rossi (polling ogni secondo, tetti 3/50, `/health/budget` 404, `fly.prod.toml` assente), 4 verdi di guardia (A3 ×2, sito sotto il tetto, ripartenza dopo mezzanotte).
 
 ## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
 Tipo: fetta verticale
