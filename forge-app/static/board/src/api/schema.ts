@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/suggested-docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggested Docs */
+        get: operations["suggested_docs_api_setup_suggested_docs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/search": {
         parameters: {
             query?: never;
@@ -1224,6 +1241,20 @@ export interface components {
             /** Ref */
             ref: string;
         };
+        /** SuggestedDocsResponse */
+        SuggestedDocsResponse: {
+            /** Pages */
+            pages: components["schemas"]["SuggestedPage"][];
+        };
+        /** SuggestedPage */
+        SuggestedPage: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** Tile */
         Tile: {
             /** Biome */
@@ -1871,6 +1902,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggested_docs_api_setup_suggested_docs_get: {
+        parameters: {
+            query?: {
+                jira_project_key?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedDocsResponse"];
                 };
             };
             /** @description Validation Error */

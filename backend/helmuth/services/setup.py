@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -10,10 +11,13 @@ from helmuth.crypto import encrypt_token
 from helmuth.db.engine import connect
 from helmuth.db.tables import boards, spec_documents, tenants
 from helmuth.domain.models import BoardCreated, Fact, RepositoryRef, Tile, TileCreated, TileSpec
+from helmuth.ingest import twg
 from helmuth.ingest.atlassian import (
     AtlassianError,
     AtlassianTokenRejected,
     cloud_id_from_api_base_url,
+    jira_base_url,
+    request_json,
 )
 from helmuth.ingest.bitbucket import (
     BitbucketUnavailable,
@@ -22,10 +26,12 @@ from helmuth.ingest.bitbucket import (
     RepositoryAccessDenied,
     fetch_repository,
 )
-from helmuth.ingest.confluence import ConfluenceClient
+from helmuth.ingest.confluence import ConfluenceClient, get_page
 from helmuth.jobs import queue
 from helmuth.models import budget
 from helmuth.tenancy import RequestContext, find_board
+
+logger = logging.getLogger(__name__)
 
 
 def _board_exists() -> ApiError:
@@ -149,3 +155,60 @@ async def start_demo(ctx: RequestContext, jira_project_key: str, confluence_spac
     return await queue.enqueue(
         ctx.engine, ctx.tenant_id, None, "load_demo", params=params, tokens={"system": token}
     )
+
+
+SUGGESTED_EPICS = 50
+SUGGESTED_PAGES = 20
+
+
+async def _project_epics(cloud_id: str, token: str, jira_project_key: str) -> dict[str, str]:
+    escaped = jira_project_key.replace("\\", "\\\\").replace('"', '\\"')
+    body = {
+        "jql": f'project = "{escaped}" AND issuetype = Epic ORDER BY updated DESC',
+        "maxResults": SUGGESTED_EPICS,
+        "fields": ["summary"],
+    }
+    result = await request_json(
+        "POST", f"{jira_base_url(cloud_id)}/rest/api/3/search/jql", token, body=body
+    )
+    return {
+        str(issue["key"]): str(issue["id"])
+        for issue in (result or {}).get("issues") or []
+        if issue.get("key") and issue.get("id")
+    }
+
+
+async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> list[dict[str, str]]:
+    graph_token = ctx.invocation.user_token or ctx.invocation.system_token
+    read_token = ctx.invocation.system_token or ctx.invocation.user_token
+    if not graph_token or not read_token or not jira_project_key:
+        return []
+    cloud_id = cloud_id_from_api_base_url(ctx.invocation.api_base_url)
+    site_url = (ctx.invocation.site_url or "").rstrip("/")
+    try:
+        epics = await _project_epics(cloud_id, read_token, jira_project_key)
+        edges = await twg.issue_pages(twg.Graph(graph_token, cloud_id), epics) if epics else []
+    except Exception as error:
+        logger.warning("Suggested documents skipped: %s", type(error).__name__)
+        return []
+    page_ids = list(
+        dict.fromkeys(
+            to_ref.rsplit(":", 1)[-1]
+            for _, to_ref, relation, _ in edges
+            if relation == "issue_page"
+        )
+    )
+    pages: list[dict[str, str]] = []
+    for page_id in page_ids[:SUGGESTED_PAGES]:
+        try:
+            page = await get_page(cloud_id, page_id, read_token)
+        except (AtlassianError, AtlassianTokenRejected):
+            continue
+        pages.append(
+            {
+                "id": page.id,
+                "title": page.title or page.id,
+                "url": f"{site_url}/wiki/pages/viewpage.action?pageId={page.id}",
+            }
+        )
+    return pages

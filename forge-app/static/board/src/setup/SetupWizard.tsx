@@ -3,6 +3,7 @@ import {
   ApiError,
   createBoard,
   getConfluenceSpaces,
+  getSuggestedDocs,
   startDemo,
   startExtraction,
   verifyRepository,
@@ -10,9 +11,13 @@ import {
   type ConfluenceSpace,
   type JobSummary,
   type RepositoryVerifyResponse,
+  type TileSpec,
 } from '../api/client';
 import { budgetErrorMessage, budgetLimitMessage, CostsInfo } from '../costs/Costs';
 import { DEFAULT_TILES } from './defaultTiles';
+import { DocumentStep, specDocuments, TileStep, type DocumentChoices } from './WizardSteps';
+
+const NO_DOCUMENTS: DocumentChoices = { suggested: [], chosen: [], pages: [], paths: [] };
 
 type Props = {
   projectKey: string;
@@ -62,7 +67,13 @@ function describeError(error: unknown, budget?: BudgetSummary | null): string {
 }
 
 export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Props) {
-  const [step, setStep] = useState<'choose' | 'repository' | 'demo'>('choose');
+  const [step, setStep] = useState<'choose' | 'repository' | 'demo' | 'tiles' | 'documents'>(
+    'choose',
+  );
+  const [tiles, setTiles] = useState<TileSpec[]>(() => [...DEFAULT_TILES]);
+  const [documents, setDocuments] = useState<DocumentChoices>(NO_DOCUMENTS);
+  const [loadingDocuments, setLoadingDocuments] = useState(false);
+  const [documentsLoaded, setDocumentsLoaded] = useState(false);
   const [spaces, setSpaces] = useState<ConfluenceSpace[]>([]);
   const [spaceKey, setSpaceKey] = useState('');
   const [repositoryUrl, setRepositoryUrl] = useState('');
@@ -121,7 +132,27 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
     }
   }
 
-  async function create() {
+  async function openDocuments() {
+    setStep('documents');
+    setError(null);
+    if (documentsLoaded) return;
+    setLoadingDocuments(true);
+    try {
+      const suggested = await getSuggestedDocs(projectKey);
+      setDocuments((current) => ({
+        ...current,
+        suggested,
+        chosen: suggested.map((page) => page.id),
+      }));
+    } catch {
+      setDocuments((current) => ({ ...current, suggested: [], chosen: [] }));
+    } finally {
+      setDocumentsLoaded(true);
+      setLoadingDocuments(false);
+    }
+  }
+
+  async function create(chosenTiles: TileSpec[], choices: DocumentChoices) {
     setBusy(true);
     setError(null);
     try {
@@ -129,8 +160,8 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
         jira_project_key: projectKey,
         repository_url: repositoryUrl,
         token,
-        tiles: [...DEFAULT_TILES],
-        spec_documents: [],
+        tiles: chosenTiles,
+        spec_documents: specDocuments(choices),
       });
       setToken('');
       await startExtraction().catch(() => undefined);
@@ -212,16 +243,44 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
         </form>
       )}
       {error && <p role="alert">{error}</p>}
-      {verified && (
+      {verified && step === 'repository' && (
         <div>
           <p>
             Repository {verified.workspace}/{verified.slug} ({verified.name}) is readable. The board
-            starts with 7 proposed tiles.
+            starts with 7 proposed tiles: you can change them and choose the specification documents
+            in the next steps.
           </p>
-          <button type="button" onClick={create} disabled={busy}>
-            Create board
-          </button>
+          <div className="setup-choices">
+            <button type="button" onClick={() => setStep('tiles')} disabled={busy}>
+              Next: choose tiles and documents
+            </button>
+            <button
+              type="button"
+              onClick={() => create([...DEFAULT_TILES], NO_DOCUMENTS)}
+              disabled={busy}
+            >
+              Create board with the proposed tiles
+            </button>
+          </div>
         </div>
+      )}
+      {verified && step === 'tiles' && (
+        <TileStep
+          tiles={tiles}
+          onChange={setTiles}
+          onBack={() => setStep('repository')}
+          onNext={openDocuments}
+        />
+      )}
+      {verified && step === 'documents' && (
+        <DocumentStep
+          loading={loadingDocuments}
+          choices={documents}
+          busy={busy}
+          onChange={setDocuments}
+          onBack={() => setStep('tiles')}
+          onCreate={() => create(tiles, documents)}
+        />
       )}
     </section>
   );

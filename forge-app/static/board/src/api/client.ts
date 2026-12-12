@@ -34,6 +34,7 @@ export type SourceItem = Schemas['SourceItem'];
 export type SourceSearchResponse = Schemas['SourceSearchResponse'];
 export type SourceKind = SourceItem['group'] | 'link';
 export type ConfluenceSpace = Schemas['ConfluenceSpace'];
+export type SuggestedPage = Schemas['SuggestedPage'];
 export type DemoRequest = Schemas['DemoRequest'];
 export type DemoResponse = Schemas['DemoResponse'];
 export type RefreshResponse = Schemas['RefreshResponse'];
@@ -148,6 +149,13 @@ export function getConfluenceSpaces(): Promise<ConfluenceSpace[]> {
   return request<{ spaces: ConfluenceSpace[] }>('GET', '/api/setup/confluence-spaces').then(
     (body) => body.spaces,
   );
+}
+
+export function getSuggestedDocs(jiraProjectKey: string): Promise<SuggestedPage[]> {
+  return request<{ pages: SuggestedPage[] }>(
+    'GET',
+    `/api/setup/suggested-docs?jira_project_key=${encodeURIComponent(jiraProjectKey)}`,
+  ).then((body) => body.pages ?? []);
 }
 
 export function startDemo(body: DemoRequest): Promise<DemoResponse> {

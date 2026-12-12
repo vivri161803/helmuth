@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -36,7 +37,7 @@ from helmuth.domain.models import (
     TransitionProposed,
     TransitionReviewed,
 )
-from helmuth.ingest import bitbucket, confluence, diff_summary, payload_links, storage
+from helmuth.ingest import bitbucket, confluence, diff_summary, payload_links, storage, twg
 from helmuth.ingest.adf import adf_to_text
 from helmuth.ingest.atlassian import (
     AtlassianError,
@@ -266,6 +267,7 @@ class Downloaded:
     edges: list[tuple[str, str, str, datetime]] = field(default_factory=list)
     accounts: set[str] = field(default_factory=set)
     cursors: dict[str, datetime] = field(default_factory=dict)
+    issue_ids: dict[str, str] = field(default_factory=dict)
 
 
 def _raw_row(
@@ -303,6 +305,8 @@ async def _download_jira(
     latest = cursor
     for index, issue in enumerate(issues, start=1):
         found = await download.issue_rows(issue)
+        if issue.get("id"):
+            out.issue_ids[str(issue["key"])] = str(issue["id"])
         out.rows.extend(found.rows)
         out.accounts |= found.accounts
         if found.updated and found.updated > latest:
@@ -588,7 +592,9 @@ async def _download_confluence(
                 raise
 
 
-async def _save_downloaded(run: JobRun, board: dict[str, Any], out: Downloaded) -> None:
+async def _save_downloaded(
+    run: JobRun, board: dict[str, Any], out: Downloaded, source: str = "payload"
+) -> None:
     now = datetime.now(UTC)
     async with connect(run.engine) as conn:
         if out.rows:
@@ -600,7 +606,7 @@ async def _save_downloaded(run: JobRun, board: dict[str, Any], out: Downloaded) 
                 from_ref=from_ref,
                 to_ref=to_ref,
                 relation=relation,
-                source="payload",
+                source=source,
                 observed_at=observed,
             )
             await conn.execute(
@@ -657,6 +663,36 @@ async def _report_personal_data(run: JobRun) -> None:
         logger.warning("personal data reporting failed: %s", type(error).__name__)
 
 
+async def _graph_links(
+    run: JobRun, board: dict[str, Any], cloud_id: str, issue_ids: dict[str, str]
+) -> Downloaded:
+    found = Downloaded()
+    token = run.tokens.get("user") or run.tokens.get("system")
+    if not token or board["is_demo"]:
+        return found
+    graph = twg.Graph(token, cloud_id, board["repo_workspace"], board["repo_slug"])
+    repository_url = (
+        f"https://bitbucket.org/{board['repo_workspace']}/{board['repo_slug']}"
+        if board["repo_workspace"] and board["repo_slug"]
+        else ""
+    )
+    calls: list[Callable[[], Awaitable[list[twg.Edge]]]] = [
+        lambda: twg.repo_pull_requests(graph, repository_url),
+        lambda: twg.pr_issues(graph, issue_ids),
+        lambda: twg.issue_dev_links(graph, issue_ids),
+        lambda: twg.issue_pages(graph, issue_ids),
+        lambda: twg.issue_people(graph, issue_ids),
+    ]
+    for call in calls:
+        try:
+            edges = await call()
+        except Exception as error:
+            logger.warning("Teamwork Graph links skipped: %s", type(error).__name__)
+            continue
+        found.edges.extend(edge for edge in edges if edge not in found.edges)
+    return found
+
+
 async def _download(run: JobRun, board: dict[str, Any]) -> None:
     await run.report(phase="download", progress=0)
     token = run.tokens.get("system")
@@ -682,6 +718,9 @@ async def _download(run: JobRun, board: dict[str, Any]) -> None:
             await _download_bitbucket(run, board, repo_token, out)
         await run.report(progress=BITBUCKET_PROGRESS)
         await _save_downloaded(run, board, out)
+        await _save_downloaded(
+            run, board, await _graph_links(run, board, cloud_id, out.issue_ids), source="twg"
+        )
         pages = Downloaded()
         await _download_confluence(run, board, cloud_id, token, tenant.site_url, pages)
         await _save_downloaded(run, board, pages)

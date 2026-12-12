@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     global_daily_budget_usd: float = 2.0
     purge_inactive_enabled: bool = False
     confluence_write_enabled: bool = True
+    twg_repo_pull_requests_query: str = ""
+    twg_issue_pages_query: str = ""
+    twg_issue_people_query: str = ""
 
 
 def get_settings() -> Settings:

@@ -99,3 +99,21 @@ async def confluence_spaces(ctx: Context) -> ConfluenceSpacesResponse:
 async def load_demo(body: DemoRequest, ctx: Context) -> DemoResponse:
     job_id = await setup_service.start_demo(ctx, body.jira_project_key, body.confluence_space_key)
     return DemoResponse(job_id=job_id)
+
+
+class SuggestedPage(BaseModel):
+    id: str
+    title: str
+    url: str
+
+
+class SuggestedDocsResponse(BaseModel):
+    pages: list[SuggestedPage]
+
+
+@router.get("/suggested-docs", response_model=SuggestedDocsResponse)
+async def suggested_docs(
+    ctx: Context, jira_project_key: str | None = None
+) -> SuggestedDocsResponse:
+    pages = await setup_service.suggested_docs(ctx, jira_project_key)
+    return SuggestedDocsResponse(pages=[SuggestedPage(**page) for page in pages])
