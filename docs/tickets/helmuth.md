@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 dal commit 7537274)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11)
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11); T28 e T29: no
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
@@ -443,7 +443,7 @@ Registro:
 - Rilievi MINORE della verifica: nel ripiego, se il FIT non porta il sito, il link salvato è quello REST di Jira; se fallisce anche il ripiego la chiave si perde (doppio guasto del database).
 - chiuso: sha finale fb4711b. A1–A5 soddisfatti.
 
-## T13 · Riallineare: «Aggiorna la spec»   [todo]
+## T13 · Riallineare: «Aggiorna la spec»   [in-corso]
 Tipo: fetta verticale
 Fonte: CUJ 4; G6; Decisioni (D21, D23, D25); Piano, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
 Dipende da: T12
@@ -457,7 +457,9 @@ Accettazione:
 - T13-A4 — Dato una scrittura riuscita su Confluence seguita da un errore del backend, quando l'utente riprova, allora l'app completa la registrazione senza scrivere di nuovo la pagina.
 - T13-A5 — Dato una decisione già aggiornata una volta, quando cambia di nuovo e l'utente aggiorna la spec, allora l'app ritrova il paragrafo scritto la volta prima.
 Fuori scope: aggiornamento di file del repository.
-Registro: —
+Registro:
+- base: 265c26e
+- Antigravity non serve: T13 ha `Esecutore: claude`. Suite di partenza verde (backend 425, frontend 244).
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
@@ -624,7 +626,7 @@ Registro: —
 ## T21 · Produzione, installazione dei giudici e prova completa   [todo]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
-Dipende da: T6, T12, T13, T14, T15
+Dipende da: T6, T12, T13, T14, T15, T28, T29
 Codice esistente toccato: nessuno
 Esecutore: claude
 Obiettivo: Backend e app sono in produzione, con un link di installazione che funziona su un sito pulito, un README con tutti i passi e un servizio esterno che manda una mail all'autore se il backend cade o la spesa del giorno supera metà del tetto. La prova completa del Verification Plan passa partendo dal link.
@@ -803,6 +805,37 @@ Registro:
 - **Chiusura (2026-12-11):** sha finale d033c65.
 - Correzione dopo il deploy (2026-12-11, segnalata dall'utente sul sito): la ricerca Confluence rispondeva 502 perché l'API di ricerca CQL (`/wiki/rest/api/search`) richiede il permesso `search:confluence`, assente dal manifest; ora usa l'elenco delle pagine dell'API v2 (`read:page:confluence`, già concesso), ordinato per modifica e filtrato per titolo nel backend (fino a 4 pagine da 250). La ricerca nel repository rispondeva 502 sulla board demo, che non ha un repository vero (i commit vengono dallo scenario): ora la demo usa un repository virtuale con i percorsi dei file dello scenario (`demo/repository.py`). Il backend registra nel log la causa di ogni 502 della ricerca, senza token. Test nuovi: `tests/unit/test_demo_repository.py`.
 
+## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D10, D18); Non-Functional Requirements (costi e latenza, disponibilità); Piano, file 16 (`fly.toml`), file 31 (`.env.example`), `jobs/worker.py`, `budget.py`; deviazione D22
+Dipende da: T2, T19
+Codice esistente toccato: `backend/helmuth/jobs/worker.py`, `backend/helmuth/jobs/queue.py`, `backend/helmuth/main.py`, `backend/.env.example`, configurazione Fly di produzione (nuova, `backend/fly.prod.toml`)
+Esecutore: claude
+Obiettivo: Quando nessuno usa Helmuth, né il backend né il database consumano risorse a pagamento, e la spesa dei modelli ha tetti più bassi: 0,50 USD al giorno per sito e 2 USD al giorno in totale. Chi usa l'app non nota differenze, a parte una prima risposta un po' più lenta dopo una pausa.
+Accettazione:
+- T28-A1 — Dato il backend acceso senza job in coda e senza richieste, quando passano 10 minuti, allora il worker interroga il database al massimo una volta ogni 5 minuti, così Neon può andare in pausa.
+- T28-A2 — Dato il worker in attesa, quando una richiesta dell'utente crea un job (demo, baseline, «Aggiorna», tile), allora il job parte entro 2 secondi, senza aspettare il controllo periodico.
+- T28-A3 — Dato un job rimasto a metà perché il backend si è fermato, quando il backend riparte, allora il job viene ripreso o chiuso con errore come oggi, senza aspettare una nuova richiesta.
+- T28-A4 — Dato la configurazione predefinita, quando un sito ha speso 0,50 USD nel giorno (UTC), oppure tutti i siti insieme 2 USD, allora il job successivo si ferma con `budget_exceeded`; dopo la mezzanotte UTC lo stesso sito riparte. `GET /health/budget` passa a `warning` sopra 1 USD di spesa globale.
+- T28-A5 — Dato la configurazione Fly di produzione, quando si legge, allora la macchina ha 512 MB senza swap, si sospende quando non riceve richieste (`auto_stop_machines = "suspend"`, `min_machines_running = 0`) e si risveglia alla prima richiesta.
+Fuori scope: il deploy di produzione e la prova della ripresa dopo la sospensione sul sito (T21); il passaggio a piani a pagamento di Neon o Fly; i messaggi nella pagina (T29).
+Registro: —
+
+## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
+Tipo: fetta verticale
+Fonte: Decisioni (D18); deviazione D22; «Board e UX»; Piano, `GET /api/board`
+Dipende da: T28, T22
+Codice esistente toccato: `backend/helmuth/api/board.py`, `backend/helmuth/models/budget.py`, `forge-app/static/board/src/api/`, `forge-app/static/board/src/pending/PendingBanner.tsx`, `forge-app/static/board/src/setup/SetupWizard.tsx`, `forge-app/static/board/src/review/BaselineReview.tsx`
+Esecutore: claude
+Obiettivo: Chi usa Helmuth sa, prima e durante l'uso, che il servizio è gratuito perché l'autore paga i modelli e l'infrastruttura, quali limiti di spesa ci sono, quando ripartono e quanto costa circa caricare una board. Quando un limite è raggiunto, il messaggio dice quale e quando si potrà riprendere.
+Accettazione:
+- T29-A1 — Dato un utente nel wizard iniziale o sulla board, quando apre la voce sui costi (in inglese, come il resto dell'interfaccia), allora legge che Helmuth è gratuito e che modelli e server sono pagati dall'autore, che ogni sito ha un limite di 0,50 USD al giorno e tutti i siti insieme 2 USD al giorno, che i limiti ripartono a mezzanotte UTC, e che caricare per intero una board costa circa 0,11 USD.
+- T29-A2 — Dato un sito che ha già usato i modelli oggi, quando l'utente apre la voce sui costi, allora vede la spesa di oggi del proprio sito rispetto al suo limite (es. «0.12 of 0.50 USD used today»); non vede la spesa degli altri siti.
+- T29-A3 — Dato un limite raggiunto, quando la board, il wizard o la revisione della baseline mostrano il messaggio, allora il messaggio dice se è finito il limite del sito o quello di tutti i siti, a che ora riparte (mezzanotte UTC, con l'ora locale dell'utente) e che il lavoro già fatto non si perde.
+- T29-A4 — Dato valori dei limiti cambiati nella configurazione del backend, quando l'utente apre la voce sui costi, allora vede i valori nuovi senza un nuovo deploy dell'app Forge.
+Fuori scope: limiti pagati dall'utente o chiave propria (BYOK); importi della spesa globale; storico della spesa.
+Registro: —
+
 ---
 
 ## Copertura
@@ -834,7 +867,8 @@ Registro:
 | Decisioni, D15 | Verifica del token del repository | T0, T9 |
 | Decisioni, D16 | Solo giudice, retrieval top-K | T7 |
 | Decisioni, D17 | Progetto demo caricato dall'app, date simulate | T5, T6 |
-| Decisioni, D18 | Tetto di spesa per sito e globale, mail a metà tetto | T2, T21 |
+| Decisioni, D10 | Container di produzione che si sospende quando non serve (D22) | T28, T21 |
+| Decisioni, D18 | Tetto di spesa per sito (0,50 USD) e globale (2 USD), mail a metà tetto, trasparenza verso l'utente (D22) | T2, T28, T29, T21 |
 | Decisioni, D19 | Regole di dominio (sostituita, rovine, Accetta, tile cancellate) | T4, T12, T16 |
 | Decisioni, D20 | Tempo zero; eventi precedenti scartati | T3, T7 |
 | Decisioni, D21 | Modifiche umane alla spec escluse; «aggiorna la spec» aggiorna il testo | T9, T13 |
@@ -854,7 +888,7 @@ Registro:
 | CUJ 8 | Creare, cancellare o spostare una tile, o spostare una pedina | T4, T16, T26 |
 | CUJ 9 | Contraddizione nella issue | T18 |
 | Non-Functional Requirements, sicurezza e privacy | FIT, filtro per tenant, token cifrati e hash, testi normalizzati, prompt injection, disinstallazione, dati personali | T0, T1, T2, T9, T17, T19 |
-| Non-Functional Requirements, costi e latenza | Replay sotto 10 minuti e 2 USD, misurati | T11 |
+| Non-Functional Requirements, costi e latenza | Replay sotto 10 minuti e 2 USD, misurati; database e backend fermi quando non servono | T11, T28 |
 | Non-Functional Requirements, disponibilità e rilascio | Uptime esterno, ambienti development e production, migrazioni | T0, T21 |
 | Riferimento di dominio, Classificazione della relazione | Etichette risultanti, regola dell'impegno, aggregazione | T7, T9 |
 | Riferimento di dominio, Board e UX | Biomi, set di pedine, palette, stati delle pedine | T4 |
@@ -1010,3 +1044,10 @@ La realtà: `test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito` 
 Proposta: nel controllo iniziale, togliere `raw_events` e `decisions` dall'elenco (restano `boards`, `tiles`, `events`). Il controllo vero del test, cioè che i dati del secondo sito restino identici dopo la disinstallazione, non cambia.
 Impatto: solo il test congelato `backend/tests/integration/privacy/test_uninstall.py`; T19.
 Decisione dell'utente del 2026-12-12: accettata (prima solo `raw_events`, poi anche `decisions`, dopo aver visto che anche quella tabella è vuota). Il design doc non cambia.
+
+### D22 · Gratuito per chi usa l'app, spesa dell'autore contenuta   [accettata]
+Il design dice: container di produzione sempre acceso (`min_machines_running = 1`, D10); tetti di spesa di 3 USD al giorno per sito e 50 USD in totale (D18); il worker cerca job nel database ogni secondo (file 25, `POLL_SECONDS = 1.0`).
+La realtà: con il worker che interroga il database ogni secondo, Neon non va mai in pausa: 0,25 CU per 730 ore fanno circa 182 CU-ore al mese, contro le 100 del piano Free (per progetto, condivise con il branch di sviluppo). Il database di produzione si fermerebbe dopo circa 17 giorni, oppure costerebbe circa 19 USD al mese sul piano Launch. Spesa misurata dei modelli: circa 0,11 USD per caricamento completo di una board demo (tabella `spend`, 2026-12-10). Una macchina Fly da 512 MB sempre accesa costa circa 3,7 USD al mese.
+Proposta: (1) il worker si sveglia quando l'API crea un job e controlla il database solo ogni 5 minuti come ripiego; (2) produzione Fly con 512 MB senza swap, `auto_stop_machines = "suspend"` e `min_machines_running = 0`; (3) tetti a 0,50 USD al giorno per sito e 2 USD al giorno in totale, mail a metà tetto (1 USD); (4) la pagina spiega che il servizio è gratuito e pagato dall'autore, i due limiti, il reset a mezzanotte UTC e il costo stimato di una board.
+Impatto: D10, D18, file 16, 25 e 31, Non-Functional Requirements (costi, disponibilità), `GET /api/board`; T28, T29, T21. Il rischio residuo è che un abuso esaurisca il tetto globale e fermi i modelli per tutti fino a mezzanotte UTC.
+Decisione dell'utente del 2026-12-12: accettata, con tetti di 2 USD al giorno in totale e 0,50 USD al giorno per sito, e trasparenza verso l'utente. Il design doc (D10, D18) si aggiorna in T28.
