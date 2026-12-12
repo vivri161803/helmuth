@@ -862,6 +862,8 @@ Registro:
 - D26 accettata dall'utente (fuso orario del test fissato passando da `globalThis`).
 - esecutore: claude; feat 0673124. Scelte: `GET /api/board` porta sempre `budget` (`tenant_limit_usd`, `global_limit_usd`, `tenant_spent_usd` del solo sito, `exhausted`: `tenant`/`global`/null, `resets_at` = prossima mezzanotte UTC), anche senza board, così il wizard lo usa; nessun importo della spesa globale. Frontend: `costs/Costs.tsx` con il pulsante «Costs and limits» (nel wizard e nel banner della board) e `budgetLimitMessage` usato da banner, wizard (demo fermata) e revisione della baseline; il costo di 0,11 USD per board è fisso nel testo. Il vecchio messaggio «Daily model spending limit reached.» è sostituito.
 - Suite verde: backend 478, frontend 264; build dell'app ok.
+- review: correttezza OK (1 MINORE: `check()` duplicava il calcolo della spesa di `status()`); conformità DA SISTEMARE (2 IMPORTANTE: design doc non aggiornato con `budget` e la voce sui costi; con il tetto già raggiunto, le richieste respinte con 429 da «Load the demo», «Retry extraction» e «Refresh» mostravano solo il messaggio generico).
+- fix 25d8f8e: `BudgetExceeded` porta il limite finito e il 429 lo espone in `detail.limit`; `budgetErrorMessage` usa il messaggio completo nel wizard, nella revisione della baseline e nel banner; `check()` usa `status()` (risolve anche il MINORE di correttezza); tolta la voce `budget_exceeded` ormai inutile da `JOB_ERRORS`; design doc aggiornato (`budget` in `GET /api/board`, `detail.limit` del 429, «Costi e limiti» in «Board e UX»). Test nuovi: `backend/tests/integration/test_t29_budget_error.py`, `forge-app/static/board/src/costs/BudgetError.test.tsx`. Suite verde: backend 480, frontend 266.
 
 ---
 
