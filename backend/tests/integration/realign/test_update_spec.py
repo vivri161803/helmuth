@@ -3,6 +3,7 @@ from typing import Any
 
 from helmuth import eventstore
 
+from ..baseline.conftest import decision_payload
 from ..replay.conftest import MONGO_REPLACEMENT, POSTGRES_QUOTE
 from .conftest import (
     COCKROACH_STATEMENT,
@@ -329,6 +330,9 @@ def test_T13_A5_dopo_un_secondo_cambiamento_l_app_ritrova_il_paragrafo_scritto_l
     assert NEW_TEXT in wiki.latest()
     judge.text = SECOND_TEXT
     judge.contradictions["CockroachDB"] = COCKROACH_STATEMENT
+    page_stack.models.extractions.append(
+        ("CockroachDB", [decision_payload(COCKROACH_STATEMENT, "CockroachDB")])
+    )
     page_stack.models.known_statements = [MONGO_REPLACEMENT]
     page_jira.add_issue(
         "HELM-4",

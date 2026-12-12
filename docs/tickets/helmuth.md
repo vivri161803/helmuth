@@ -464,6 +464,7 @@ Registro:
 - implementazione (esecutore: claude): `update_spec` in `services/realign.py` (anteprima con il giudice e il diff a parole; esecuzione che rilegge la pagina con il token dell'utente, 409 `stale_page_version` se la versione è cambiata, scrittura della versione successiva, `external_done` con la versione scritta, poi `baseline_updated` + `realignment_executed` nella stessa transazione); blocco `<p>`/`<li>`/`<td>` trovato con `quote_check.locate` in `ingest/storage.py`; nuovo fatto `BaselineUpdated` nella proiezione (aggiorna `spec_statement`, `quote`, versione in `source`); pannello con «Update the spec» (solo per decisioni da Confluence o `new`), diff e avviso «Model-generated text». Scelte: `external_version` diventa un intero (migrazione 0002, API e fatto), come chiedono i test; per `new` il paragrafo si aggiunge dopo il blocco del primo candidato del retrieval con fonte Confluence; `refresh_embeddings` non serve perché `statement` non cambia. Rigenerati `openapi.json` e `schema.ts` (mancavano anche due endpoint di T19).
 - Suite: frontend 248 verdi; backend 431 verdi e 6–8 test di T13 rossi a caso per D23 (dipende da quale delle due pedine uguali viene sostituita). Review non ancora fatta: si fa dopo la decisione su D23.
 - D23 accettata dall'utente; giudice finto corretto. Correzione del codice trovata con A5: `TransitionProposed` ed `EvidenceAdded` azzerano `accepted_at` quando cambiano lo stato della decisione (prima lo azzerava solo la revisione, che però trovava lo stato già cambiato dalla proposta), così una decisione accettata o aggiornata torna in drift al cambiamento successivo. A5 aspetta D24.
+- D24 accettata dall'utente; riga aggiunta al test A5. `tests/integration/realign`: 30 verdi.
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
@@ -1066,8 +1067,9 @@ Proposta: una riga nel giudice finto: alla domanda «sono la stessa decisione?»
 Impatto: solo il file congelato `backend/tests/integration/realign/conftest.py`; T13.
 Decisione dell'utente del 2026-12-12: accettata, opzione (a). Con la correzione 13 test di T13 su 14 passano in modo stabile; resta A5 (D24).
 
-### D24 · T13 · Il test A5 usa una issue da cui il finto non estrae nessuna decisione   [aperta]
+### D24 · T13 · Il test A5 usa una issue da cui il finto non estrae nessuna decisione   [accettata]
 Il design dice: il replay estrae le decisioni dal testo del cambiamento e le confronta con quelle della board (file 29–31); T13-A5 vuole che, dopo un secondo cambiamento, «Aggiorna la spec» ritrovi il paragrafo scritto la volta prima.
 La realtà: il test A5 (3b48f5c) crea la issue «Adopt CockroachDB», ma il modello finto estrae decisioni solo da testi che contengono «PostgreSQL as the primary database» o «MongoDB». Dalla issue non esce nessuna decisione, non nasce nessuna transizione e il test si ferma prima di arrivare a «Aggiorna la spec». Facendo la prova, è emerso anche un difetto vero del codice, già corretto: dopo «Accetta» o «Aggiorna la spec», se la decisione cambia di nuovo, restava segnata come accettata e non tornava in drift.
 Proposta: nel test A5 aggiungere una riga che insegna al finto la decisione «CockroachDB is the primary database» (`page_stack.models.extractions.append(...)`), con il relativo import. Provata su una copia del test: passa. Cosa verifica il test non cambia.
 Impatto: solo il file congelato `backend/tests/integration/realign/test_update_spec.py`; T13.
+Decisione dell'utente del 2026-12-12: accettata, opzione (a). Con la riga aggiunta i 30 test di `tests/integration/realign` passano.
