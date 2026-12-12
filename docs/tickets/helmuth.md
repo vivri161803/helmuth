@@ -838,7 +838,7 @@ Registro:
 - Rilievi MINORE (non corretti): `/health/budget` in `warning` già a esattamente metà tetto (`>=`, come il design); la riga di `GET /health` nella tabella degli endpoint (design, ~riga 833) dice ancora «usato … dal servizio di uptime esterno»: in T21 non va aggiunto un controllo su `/health` (D25).
 - chiuso: sha finale 6ae6cb6. A1–A5 soddisfatti.
 
-## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
+## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D18); deviazione D22; «Board e UX»; Piano, `GET /api/board`
 Dipende da: T28, T22
@@ -851,7 +851,8 @@ Accettazione:
 - T29-A3 — Dato un limite raggiunto, quando la board, il wizard o la revisione della baseline mostrano il messaggio, allora il messaggio dice se è finito il limite del sito o quello di tutti i siti, a che ora riparte (mezzanotte UTC, con l'ora locale dell'utente) e che il lavoro già fatto non si perde.
 - T29-A4 — Dato valori dei limiti cambiati nella configurazione del backend, quando l'utente apre la voce sui costi, allora vede i valori nuovi senza un nuovo deploy dell'app Forge.
 Fuori scope: limiti pagati dall'utente o chiave propria (BYOK); importi della spesa globale; storico della spesa.
-Registro: —
+Registro:
+- base: 1865fd8
 
 ---
 
