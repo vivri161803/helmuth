@@ -505,6 +505,7 @@ export interface components {
             board?: components["schemas"]["BoardSummary"] | null;
             /** Board Project Key */
             board_project_key: string | null;
+            budget?: components["schemas"]["BudgetSummary"] | null;
             /** Decisions */
             decisions?: components["schemas"]["Decision"][] | null;
             job: components["schemas"]["JobSummary"] | null;
@@ -598,6 +599,22 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "warning";
+        };
+        /** BudgetSummary */
+        BudgetSummary: {
+            /** Exhausted */
+            exhausted: ("tenant" | "global") | null;
+            /** Global Limit Usd */
+            global_limit_usd: number;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Tenant Limit Usd */
+            tenant_limit_usd: number;
+            /** Tenant Spent Usd */
+            tenant_spent_usd: number;
         };
         /** CheckAgainstSpecRequest */
         CheckAgainstSpecRequest: {

@@ -2,8 +2,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -70,6 +71,44 @@ async def check(conn: AsyncConnection, tenant_id: UUID) -> None:
         raise BudgetExceeded()
     if Decimal(global_usd) >= Decimal(str(settings.global_daily_budget_usd)):
         raise BudgetExceeded()
+
+
+@dataclass(frozen=True)
+class BudgetStatus:
+    tenant_limit_usd: Decimal
+    global_limit_usd: Decimal
+    tenant_spent_usd: Decimal
+    exhausted: Literal["tenant", "global"] | None
+    resets_at: datetime
+
+
+def next_reset(now: datetime | None = None) -> datetime:
+    current = now or datetime.now(UTC)
+    return datetime.combine(current.date() + timedelta(days=1), time(), tzinfo=UTC)
+
+
+async def tenant_spend_today(conn: AsyncConnection, tenant_id: UUID) -> Decimal:
+    total = (
+        await conn.execute(
+            select(func.coalesce(func.sum(spend.c.usd), 0)).where(
+                spend.c.tenant_id == tenant_id, spend.c.day == _today()
+            )
+        )
+    ).scalar_one()
+    return Decimal(total)
+
+
+async def status(conn: AsyncConnection, tenant_id: UUID) -> BudgetStatus:
+    settings = get_settings()
+    tenant_limit = Decimal(str(settings.tenant_daily_budget_usd))
+    global_limit = Decimal(str(settings.global_daily_budget_usd))
+    tenant_spent = await tenant_spend_today(conn, tenant_id)
+    exhausted: Literal["tenant", "global"] | None = None
+    if tenant_spent >= tenant_limit:
+        exhausted = "tenant"
+    elif await global_spend_today(conn) >= global_limit:
+        exhausted = "global"
+    return BudgetStatus(tenant_limit, global_limit, tenant_spent, exhausted, next_reset())
 
 
 async def global_spend_today(conn: AsyncConnection) -> Decimal:

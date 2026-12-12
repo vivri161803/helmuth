@@ -38,6 +38,14 @@ class BoardSummary(BaseModel):
     spec_writable: bool = True
 
 
+class BudgetSummary(BaseModel):
+    tenant_limit_usd: float
+    global_limit_usd: float
+    tenant_spent_usd: float
+    exhausted: Literal["tenant", "global"] | None
+    resets_at: datetime
+
+
 class BoardResponse(BaseModel):
     status: Literal["none", "other_project", "draft", "active"]
     board_project_key: str | None
@@ -47,6 +55,7 @@ class BoardResponse(BaseModel):
     decisions: list[Decision] | None = None
     pending_count: int | None = None
     steps: list[BoardStep] | None = None
+    budget: BudgetSummary | None = None
 
 
 @router.get("/board", response_model=BoardResponse)

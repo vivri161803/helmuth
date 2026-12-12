@@ -6,19 +6,30 @@ import {
   startDemo,
   startExtraction,
   verifyRepository,
+  type BudgetSummary,
   type ConfluenceSpace,
   type JobSummary,
   type RepositoryVerifyResponse,
 } from '../api/client';
+import { budgetLimitMessage, CostsInfo } from '../costs/Costs';
 import { DEFAULT_TILES } from './defaultTiles';
 
 type Props = {
   projectKey: string;
   onBoardCreated: () => void;
   lastJob?: JobSummary | null;
+  budget?: BudgetSummary | null;
 };
 
-function DemoFailure({ job }: { job: JobSummary }) {
+function DemoFailure({ job, budget }: { job: JobSummary; budget?: BudgetSummary | null }) {
+  if (job.error === 'budget_exceeded') {
+    return (
+      <p className="demo-failure">
+        The last demo load stopped at the spending limit. {budgetLimitMessage(budget)} Issues and
+        pages already created stay in Jira and Confluence.
+      </p>
+    );
+  }
   if (job.error === 'app_missing_permissions') {
     return (
       <div className="demo-failure">
@@ -48,7 +59,7 @@ function describeError(error: unknown): string {
   return 'Helmuth could not reach its backend. Try again.';
 }
 
-export function SetupWizard({ projectKey, onBoardCreated, lastJob }: Props) {
+export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Props) {
   const [step, setStep] = useState<'choose' | 'repository' | 'demo'>('choose');
   const [spaces, setSpaces] = useState<ConfluenceSpace[]>([]);
   const [spaceKey, setSpaceKey] = useState('');
@@ -132,7 +143,10 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob }: Props) {
   return (
     <section className="setup">
       <h1>Set up Helmuth</h1>
-      {lastJob?.type === 'load_demo' && lastJob.status === 'failed' && <DemoFailure job={lastJob} />}
+      {lastJob?.type === 'load_demo' && lastJob.status === 'failed' && (
+        <DemoFailure job={lastJob} budget={budget} />
+      )}
+      <CostsInfo budget={budget} />
       {step === 'choose' && (
         <div className="setup-choices">
           <button type="button" onClick={openDemo}>

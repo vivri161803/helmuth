@@ -39,6 +39,20 @@ async def _budget_exceeded(conn: AsyncConnection, tenant_id: UUID) -> bool:
 
 
 async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
+    response = await _read_board(ctx, project_key)
+    async with connect(ctx.engine) as conn:
+        spending = await budget.status(conn, ctx.tenant_id)
+    response["budget"] = {
+        "tenant_limit_usd": spending.tenant_limit_usd,
+        "global_limit_usd": spending.global_limit_usd,
+        "tenant_spent_usd": spending.tenant_spent_usd,
+        "exhausted": spending.exhausted,
+        "resets_at": spending.resets_at,
+    }
+    return response
+
+
+async def _read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
     async with connect(ctx.engine) as conn:
         job = await _latest_job(conn, ctx)
         board = await find_board(conn, ctx.tenant_id)

@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { ApiError, startRefresh, type BoardResponse, type JobSummary } from '../api/client';
 import { JobProgress } from '../jobs/JobProgress';
+import { budgetLimitMessage, CostsInfo } from '../costs/Costs';
 
 const REFRESH_FAILURES: Record<string, string> = {
   restart_during_download: 'The last refresh stopped while downloading: press Refresh again.',
   token_expired: 'The Atlassian token expired during the last refresh: press Refresh again.',
   model_unavailable:
     'The model provider did not answer during the last refresh. Press Refresh to continue from where it stopped.',
-  budget_exceeded:
-    'The daily model spending limit stopped the last refresh. It continues from where it stopped tomorrow.',
 };
 
 type Props = {
@@ -32,8 +31,12 @@ function isActive(job: JobSummary | null | undefined): boolean {
   return !!job && job.type === 'replay' && (job.status === 'queued' || job.status === 'running');
 }
 
-function failure(job: JobSummary | null | undefined): string | null {
+function failure(board: BoardResponse): string | null {
+  const job = board.job;
   if (!job || job.type !== 'replay' || job.status !== 'failed') return null;
+  if (job.error === 'budget_exceeded') {
+    return `The last refresh stopped at the spending limit. ${budgetLimitMessage(board.budget)} It continues from where it stopped.`;
+  }
   return REFRESH_FAILURES[job.error ?? ''] ?? `The last refresh failed (${job.error ?? 'unknown error'}).`;
 }
 
@@ -42,7 +45,8 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
   const [error, setError] = useState<string | null>(null);
   const running = started ?? (isActive(board.job) ? (board.job ?? null) : null);
   const lastRefresh = board.board?.last_refresh_at;
-  const stopped = running ? null : failure(board.job);
+  const stopped = running ? null : failure(board);
+  const stoppedByBudget = !running && board.job?.error === 'budget_exceeded';
 
   async function refresh() {
     if (readOnly) return;
@@ -68,7 +72,10 @@ export function PendingBanner({ board, onReload, readOnly = false }: Props) {
       <span className="hm-mono" style={{ fontSize: 12 }}>
         {lastRefresh ? `Last refresh: ${formatDate(lastRefresh)}` : 'Not refreshed yet'}
       </span>
-      {board.board?.budget_exceeded ? <span>Daily model spending limit reached.</span> : null}
+      {board.board?.budget_exceeded && !stoppedByBudget ? (
+        <span>{budgetLimitMessage(board.budget)}</span>
+      ) : null}
+      <CostsInfo budget={board.budget} />
       {running ? <JobProgress job={running} onFinished={finished} label="Refreshing the board…" /> : null}
       {stopped ? <p role="status">{stopped}</p> : null}
       {error ? <p role="alert">{error}</p> : null}

@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 
 export type HealthResponse = Schemas['HealthResponse'];
 export type BoardResponse = Schemas['BoardResponse'];
+export type BudgetSummary = Schemas['BudgetSummary'];
 export type BoardStep = Schemas['BoardStep'];
 export type Decision = Schemas['Decision'];
 export type DecisionState = Schemas['DecisionState'];

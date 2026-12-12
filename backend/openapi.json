@@ -60,6 +60,16 @@
             ],
             "title": "Board Project Key"
           },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "decisions": {
             "anyOf": [
               {
@@ -346,6 +356,51 @@
           "status"
         ],
         "title": "BudgetHealthResponse",
+        "type": "object"
+      },
+      "BudgetSummary": {
+        "properties": {
+          "exhausted": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tenant",
+                  "global"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted"
+          },
+          "global_limit_usd": {
+            "title": "Global Limit Usd",
+            "type": "number"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "tenant_limit_usd": {
+            "title": "Tenant Limit Usd",
+            "type": "number"
+          },
+          "tenant_spent_usd": {
+            "title": "Tenant Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "tenant_limit_usd",
+          "global_limit_usd",
+          "tenant_spent_usd",
+          "exhausted",
+          "resets_at"
+        ],
+        "title": "BudgetSummary",
         "type": "object"
       },
       "CheckAgainstSpecRequest": {

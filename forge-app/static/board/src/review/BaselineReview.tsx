@@ -5,6 +5,7 @@ import {
   reviewBaseline,
   startExtraction,
   type BoardResponse,
+  type BudgetSummary,
   type DraftItem,
   type JobSummary,
   type ReviewAction,
@@ -12,6 +13,7 @@ import {
 } from '../api/client';
 import { HexBoard } from '../board/HexBoard';
 import { JobProgress } from '../jobs/JobProgress';
+import { budgetLimitMessage } from '../costs/Costs';
 
 const JOB_ERRORS: Record<string, string> = {
   model_unavailable: 'the model provider is unavailable',
@@ -40,8 +42,11 @@ function isActive(job: JobSummary | null | undefined): job is JobSummary {
   return !!job && (job.status === 'queued' || job.status === 'running');
 }
 
-function describeFailure(job: JobSummary): string {
+function describeFailure(job: JobSummary, budget: BudgetSummary | null | undefined): string {
   const code = job.error ?? 'internal_error';
+  if (code === 'budget_exceeded') {
+    return `Extraction stopped at the spending limit. ${budgetLimitMessage(budget)}`;
+  }
   const reason = JOB_ERRORS[code] ?? 'an unexpected error occurred';
   return `Extraction failed: ${reason} (${code}).`;
 }
@@ -285,7 +290,7 @@ export function BaselineReview({ board, onReload }: Props) {
       <h1>Helmuth (draft board)</h1>
       <HexBoard tiles={board.tiles ?? []} />
       {running && <JobProgress job={job} onFinished={onReload} label="Extracting decisions from the specification documents…" />}
-      {failed && <p role="status">{describeFailure(job)}</p>}
+      {failed && <p role="status">{describeFailure(job, board.budget)}</p>}
       {!running && (
         <div className="review-actions">
           <button type="button" onClick={extract} disabled={busy}>

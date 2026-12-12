@@ -695,6 +695,7 @@ export function App() {
         projectKey={projectKey}
         onBoardCreated={refresh}
         lastJob={job}
+        budget={board.budget}
       />
     );
   }
