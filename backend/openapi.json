@@ -293,6 +293,11 @@
             ],
             "title": "Spec Title"
           },
+          "spec_writable": {
+            "default": true,
+            "title": "Spec Writable",
+            "type": "boolean"
+          },
           "status": {
             "enum": [
               "draft",

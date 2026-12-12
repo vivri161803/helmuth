@@ -579,6 +579,11 @@ export interface components {
             /** Spec Title */
             spec_title?: string | null;
             /**
+             * Spec Writable
+             * @default true
+             */
+            spec_writable: boolean;
+            /**
              * Status
              * @enum {string}
              */

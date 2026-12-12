@@ -369,6 +369,7 @@ async def _spec_body(ctx: RequestContext, target: Target) -> dict[str, Any]:
         "new_text": new_text,
         "diff": diff,
         "model_generated": True,
+        "drops_formatting": block.has_markup and not append,
         "mode": "append" if append else "replace",
         "anchor_quote": anchor.quote,
         "section": anchor.section,

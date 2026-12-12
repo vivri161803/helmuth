@@ -35,6 +35,7 @@ class BoardSummary(BaseModel):
     last_refresh_at: datetime | None
     budget_exceeded: bool = False
     spec_title: str | None = None
+    spec_writable: bool = True
 
 
 class BoardResponse(BaseModel):

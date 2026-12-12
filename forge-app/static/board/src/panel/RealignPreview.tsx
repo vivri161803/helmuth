@@ -12,6 +12,7 @@ import { PixelProgress } from '../loading/PixelProgress';
 
 type RealignPreviewProps = {
   decision: Decision;
+  specWritable?: boolean;
   onExecuted?: () => Promise<void> | void;
 };
 
@@ -22,6 +23,7 @@ type SpecBody = {
   page_version?: number;
   diff?: DiffLine[];
   model_generated?: boolean;
+  drops_formatting?: boolean;
 };
 
 type TicketBody = {
@@ -65,16 +67,17 @@ const DIFF_STYLES: Record<DiffLine['op'], CSSProperties> = {
   insert: { textDecoration: 'underline', fontWeight: 600 },
 };
 
-function canUpdateSpec(decision: Decision): boolean {
+function canUpdateSpec(decision: Decision, specWritable: boolean): boolean {
+  if (!specWritable) return false;
   return decision.state === 'new' || decision.source?.kind === 'confluence';
 }
 
-export function realignActions(decision: Decision): RealignKind[] {
+export function realignActions(decision: Decision, specWritable = true): RealignKind[] {
   const reviewed = !decision.open_transition_id && Boolean(decision.last_transition_id);
   const inDrift = decision.state !== 'confirmed' && !decision.accepted_at;
   if (!reviewed || !inDrift) return [];
   return ACTIONS_BY_STATE[decision.state].filter(
-    (kind) => kind !== 'update_spec' || canUpdateSpec(decision),
+    (kind) => kind !== 'update_spec' || canUpdateSpec(decision, specWritable),
   );
 }
 
@@ -84,14 +87,14 @@ function failureMessage(error: unknown): string {
   return 'The action could not be completed.';
 }
 
-export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
+export function RealignPreview({ decision, specWritable = true, onExecuted }: RealignPreviewProps) {
   const [mode, setMode] = useState<RealignKind | null>(null);
   const [reason, setReason] = useState('');
   const [ticket, setTicket] = useState<RealignPreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const actions = realignActions(decision);
+  const actions = realignActions(decision, specWritable);
   const transitionId = decision.last_transition_id;
   if (actions.length === 0 || !transitionId) return null;
   const suggested = SUGGESTED_BY_STATE[decision.state];
@@ -256,6 +259,11 @@ export function RealignPreview({ decision, onExecuted }: RealignPreviewProps) {
           {specBody.model_generated ? (
             <div style={{ color: UI_COLORS.terracottaText }}>
               Model-generated text: check it before you confirm.
+            </div>
+          ) : null}
+          {specBody.drops_formatting ? (
+            <div style={{ color: UI_COLORS.terracottaText }}>
+              This paragraph has links or formatting that the new text will not keep.
             </div>
           ) : null}
           <p style={{ margin: 0, fontSize: 13, color: '#3e3b36' }}>

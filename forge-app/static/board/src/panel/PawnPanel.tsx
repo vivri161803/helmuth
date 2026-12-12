@@ -23,6 +23,7 @@ type PawnPanelProps = {
   refreshVersion: number;
   moving?: boolean;
   readOnly?: boolean;
+  specWritable?: boolean;
   onMove: (decisionId: string, tileId: string | null) => Promise<void> | void;
   onReviewed?: () => Promise<void> | void;
   onClose: () => void;
@@ -96,6 +97,7 @@ export function PawnPanel({
   refreshVersion,
   moving = false,
   readOnly = false,
+  specWritable = true,
   onMove,
   onReviewed,
   onClose,
@@ -779,7 +781,7 @@ export function PawnPanel({
         </div>
       </div>
 
-      {!readOnly ? <RealignPreview decision={decision} onExecuted={onReviewed} /> : null}
+      {!readOnly ? <RealignPreview decision={decision} specWritable={specWritable} onExecuted={onReviewed} /> : null}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <label htmlFor="pawn-move-select" className="hm-eyebrow">

@@ -90,6 +90,7 @@ class StorageBlock:
     inner_end: int
     end: int
     text: str
+    has_markup: bool
 
 
 class _SpanParser(HTMLParser):
@@ -124,7 +125,10 @@ class _SpanParser(HTMLParser):
             name, start, inner_start, parts = self.open.pop()
             if name == tag:
                 text = " ".join("".join(parts).split())
-                self.blocks.append(StorageBlock(tag, start, inner_start, inner_end, end, text))
+                markup = "<" in self.source[inner_start:inner_end]
+                self.blocks.append(
+                    StorageBlock(tag, start, inner_start, inner_end, end, text, markup)
+                )
                 return
 
     def handle_data(self, data: str) -> None:

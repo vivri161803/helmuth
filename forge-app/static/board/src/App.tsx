@@ -628,6 +628,7 @@ function ActiveBoardView({
                 refreshVersion={historyVersion}
                 moving={moving}
                 readOnly={isReadOnly}
+                specWritable={board.board?.spec_writable ?? true}
                 onMove={handleMoveDecision}
                 onReviewed={handleReviewed}
                 onClose={() => setSelectedDecisionId(null)}

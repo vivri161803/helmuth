@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from helmuth import eventstore
+from helmuth.config import get_settings
 from helmuth.db.engine import connect
 from helmuth.db.tables import decisions, jobs, realign_previews, spec_documents, tiles
 from helmuth.domain import projection
@@ -121,6 +122,7 @@ async def read_board(ctx: RequestContext, project_key: str) -> dict[str, Any]:
             "last_refresh_at": board["last_refresh_at"],
             "budget_exceeded": budget_exceeded,
             "spec_title": spec_title,
+            "spec_writable": get_settings().confluence_write_enabled,
         },
         "tiles": [dict(row) for row in tile_rows],
     }
