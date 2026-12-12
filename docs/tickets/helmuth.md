@@ -465,6 +465,7 @@ Registro:
 - Suite: frontend 248 verdi; backend 431 verdi e 6–8 test di T13 rossi a caso per D23 (dipende da quale delle due pedine uguali viene sostituita). Review non ancora fatta: si fa dopo la decisione su D23.
 - D23 accettata dall'utente; giudice finto corretto. Correzione del codice trovata con A5: `TransitionProposed` ed `EvidenceAdded` azzerano `accepted_at` quando cambiano lo stato della decisione (prima lo azzerava solo la revisione, che però trovava lo stato già cambiato dalla proposta), così una decisione accettata o aggiornata torna in drift al cambiamento successivo. A5 aspetta D24.
 - D24 accettata dall'utente; riga aggiunta al test A5. `tests/integration/realign`: 30 verdi.
+- review: correttezza OK con 2 IMPORTANTE; conformità DA SISTEMARE con 1 IMPORTANTE. IMPORTANTE: (1) con Confluence in sola lettura il pannello mostra comunque «Update the spec» e il blocco arriva solo dopo il clic (A3; entrambi i revisori); (2) un paragrafo con link, grassetti o macro li perde nella nuova versione, e l'anteprima non lo dice (correttezza; MINORE per la conformità). MINORE: per `new` si usa il primo candidato con fonte Confluence, non il primo candidato in assoluto (tabella del file 34 ambigua rispetto alla riga 1203); `refresh_embeddings` non esiste nel codice (precede T13).
 
 ## T14 · Timeline: rivedere la storia   [fatto]
 Tipo: fetta verticale
@@ -828,6 +829,8 @@ Registro:
 - base: a5e23b8
 - caratterizzazione: f7623d3 — backend/tests/integration/test_t28_characterization.py (recupero dei job fermi, riuso del job attivo, tetti letti dalla configurazione, spesa di ieri).
 - test congelati: 5892d53 — backend/tests/integration/test_t28_spesa.py, backend/tests/unit/test_t28_config.py. Prima prova: 15 rossi (polling ogni secondo, tetti 3/50, `/health/budget` 404, `fly.prod.toml` assente), 4 verdi di guardia (A3 ×2, sito sotto il tetto, ripartenza dopo mezzanotte).
+- esecutore: claude; feat 9f0042f. Scelte: `queue.enqueue` avvisa il worker (callback registrata da `Worker.start`, `call_soon_threadsafe`); il worker si sveglia anche quando un job finisce o quando `recover_orphans` rimette in coda un job (serviva al test di T7-A4 che simula un riavvio con il worker già acceso), e in mancanza controlla il database ogni 300 s (`FALLBACK_POLL_SECONDS`); `GET /health/budget` senza autenticazione risponde `ok`/`warning` (warning da metà del tetto globale in su) senza importi; `backend/fly.prod.toml` nuovo (`helmuth-prod`). Design doc aggiornato per D22 (D10, D18, file 16 e 31, worker, DI8, DI19, DI20). `.env` locale portato a 0,5/2; segreti Fly di `helmuth-dev` aggiornati dall'utente.
+- Suite verde: backend 462, frontend 248.
 
 ## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
 Tipo: fetta verticale
