@@ -808,7 +808,7 @@ Registro:
 - **Chiusura (2026-12-11):** sha finale d033c65.
 - Correzione dopo il deploy (2026-12-11, segnalata dall'utente sul sito): la ricerca Confluence rispondeva 502 perché l'API di ricerca CQL (`/wiki/rest/api/search`) richiede il permesso `search:confluence`, assente dal manifest; ora usa l'elenco delle pagine dell'API v2 (`read:page:confluence`, già concesso), ordinato per modifica e filtrato per titolo nel backend (fino a 4 pagine da 250). La ricerca nel repository rispondeva 502 sulla board demo, che non ha un repository vero (i commit vengono dallo scenario): ora la demo usa un repository virtuale con i percorsi dei file dello scenario (`demo/repository.py`). Il backend registra nel log la causa di ogni 502 della ricerca, senza token. Test nuovi: `tests/unit/test_demo_repository.py`.
 
-## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [todo]
+## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [in-corso]
 Tipo: fetta verticale
 Fonte: Decisioni (D10, D18); Non-Functional Requirements (costi e latenza, disponibilità); Piano, file 16 (`fly.toml`), file 31 (`.env.example`), `jobs/worker.py`, `budget.py`; deviazione D22
 Dipende da: T2, T19
@@ -822,7 +822,8 @@ Accettazione:
 - T28-A4 — Dato la configurazione predefinita, quando un sito ha speso 0,50 USD nel giorno (UTC), oppure tutti i siti insieme 2 USD, allora il job successivo si ferma con `budget_exceeded`; dopo la mezzanotte UTC lo stesso sito riparte. `GET /health/budget` passa a `warning` sopra 1 USD di spesa globale.
 - T28-A5 — Dato la configurazione Fly di produzione, quando si legge, allora la macchina ha 512 MB senza swap, si sospende quando non riceve richieste (`auto_stop_machines = "suspend"`, `min_machines_running = 0`) e si risveglia alla prima richiesta.
 Fuori scope: il deploy di produzione e la prova della ripresa dopo la sospensione sul sito (T21); il passaggio a piani a pagamento di Neon o Fly; i messaggi nella pagina (T29).
-Registro: —
+Registro:
+- base: a5e23b8
 
 ## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [todo]
 Tipo: fetta verticale
