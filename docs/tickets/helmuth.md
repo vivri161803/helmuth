@@ -859,6 +859,9 @@ Registro:
 - base: 1865fd8
 - caratterizzazione: 336391e — backend/tests/integration/test_t29_characterization.py, forge-app/static/board/src/pending/T29Characterization.test.tsx.
 - test congelati: a5062f2 — backend/tests/integration/test_t29_trasparenza_costi.py, forge-app/static/board/src/pending/T29Trasparenza.test.tsx. Prima prova: backend 10 rossi (manca `budget` nella risposta della board), frontend 10 rossi (manca la voce sui costi; il messaggio del tetto non dice quale limite, quando riparte e che il lavoro resta).
+- D26 accettata dall'utente (fuso orario del test fissato passando da `globalThis`).
+- esecutore: claude; feat 0673124. Scelte: `GET /api/board` porta sempre `budget` (`tenant_limit_usd`, `global_limit_usd`, `tenant_spent_usd` del solo sito, `exhausted`: `tenant`/`global`/null, `resets_at` = prossima mezzanotte UTC), anche senza board, così il wizard lo usa; nessun importo della spesa globale. Frontend: `costs/Costs.tsx` con il pulsante «Costs and limits» (nel wizard e nel banner della board) e `budgetLimitMessage` usato da banner, wizard (demo fermata) e revisione della baseline; il costo di 0,11 USD per board è fisso nel testo. Il vecchio messaggio «Daily model spending limit reached.» è sostituito.
+- Suite verde: backend 478, frontend 264; build dell'app ok.
 
 ---
 
@@ -1096,3 +1099,10 @@ La realtà: ogni controllo risveglia la macchina Fly e, con `/health/budget`, an
 Proposta: un solo controllo di parola chiave su `GET /health/budget` ogni 120 minuti, che copre sia il backend giù sia la spesa sopra metà tetto; Neon di produzione sul piano gratuito con autosospensione. Limite: l'avviso può arrivare fino a due ore dopo.
 Impatto: design (NFR disponibilità, D26, Neon nel file 16, fase 11, DI25); T21 (configurazione di UptimeRobot).
 Decisione dell'utente del 2026-12-12: accettata, un controllo ogni 120 minuti per restare sicuramente nel piano gratuito. Design doc aggiornato nel giro di fix di T28.
+
+### D26 · T29 · Il test congelato di T29 non compila con TypeScript   [accettata]
+Il design dice: `npm run build` (che esegue `tsc --noEmit` anche sui test) deve passare (Verification Plan).
+La realtà: `forge-app/static/board/src/pending/T29Trasparenza.test.tsx` (congelato in a5062f2) fissa il fuso orario con `process.env.TZ`; i tipi del frontend non includono Node (`@types/node` non è installato), quindi la build fallisce con TS2591, anche se tutti i test passano.
+Proposta: nello stesso punto del test assegnare `TZ` passando da `globalThis`, senza dipendenze nuove. Cosa verifica il test non cambia.
+Impatto: solo il test congelato di T29.
+Decisione dell'utente del 2026-12-12: accettata, correggere la riga del test.
