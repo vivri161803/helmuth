@@ -842,7 +842,7 @@ Registro:
 - Rilievi MINORE (non corretti): `/health/budget` in `warning` già a esattamente metà tetto (`>=`, come il design); la riga di `GET /health` nella tabella degli endpoint (design, ~riga 833) dice ancora «usato … dal servizio di uptime esterno»: in T21 non va aggiunto un controllo su `/health` (D25).
 - chiuso: sha finale 6ae6cb6. A1–A5 soddisfatti.
 
-## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [in-corso]
+## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [fatto]
 Tipo: fetta verticale
 Fonte: Decisioni (D18); deviazione D22; «Board e UX»; Piano, `GET /api/board`
 Dipende da: T28, T22
@@ -864,6 +864,9 @@ Registro:
 - Suite verde: backend 478, frontend 264; build dell'app ok.
 - review: correttezza OK (1 MINORE: `check()` duplicava il calcolo della spesa di `status()`); conformità DA SISTEMARE (2 IMPORTANTE: design doc non aggiornato con `budget` e la voce sui costi; con il tetto già raggiunto, le richieste respinte con 429 da «Load the demo», «Retry extraction» e «Refresh» mostravano solo il messaggio generico).
 - fix 25d8f8e: `BudgetExceeded` porta il limite finito e il 429 lo espone in `detail.limit`; `budgetErrorMessage` usa il messaggio completo nel wizard, nella revisione della baseline e nel banner; `check()` usa `status()` (risolve anche il MINORE di correttezza); tolta la voce `budget_exceeded` ormai inutile da `JOB_ERRORS`; design doc aggiornato (`budget` in `GET /api/board`, `detail.limit` del 429, «Costi e limiti» in «Board e UX»). Test nuovi: `backend/tests/integration/test_t29_budget_error.py`, `forge-app/static/board/src/costs/BudgetError.test.tsx`. Suite verde: backend 480, frontend 266.
+- verifica: correttezza OK; conformità OK (rilievi risolti).
+- Rilievi MINORE (non corretti): se il caricamento della bozza nella revisione della baseline ricevesse un 429, il messaggio non mostrerebbe l'ora locale (il budget passato è nullo; caso raro, la lettura della bozza non spende); il 429 del banner e della revisione della baseline non ha un test proprio (stesso helper del wizard, che è testato).
+- chiuso: sha finale 25d8f8e. A1–A4 soddisfatti.
 
 ---
 
