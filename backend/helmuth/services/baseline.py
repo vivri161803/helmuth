@@ -219,5 +219,12 @@ async def review_baseline(
 
 
 async def start_replay(ctx: RequestContext, board_id: UUID) -> UUID:
-    tokens = {"system": ctx.invocation.system_token} if ctx.invocation.system_token else None
-    return await queue.enqueue(ctx.engine, ctx.tenant_id, board_id, "replay", tokens=tokens)
+    tokens = {
+        name: token
+        for name, token in (
+            ("system", ctx.invocation.system_token),
+            ("user", ctx.invocation.user_token),
+        )
+        if token
+    }
+    return await queue.enqueue(ctx.engine, ctx.tenant_id, board_id, "replay", tokens=tokens or None)

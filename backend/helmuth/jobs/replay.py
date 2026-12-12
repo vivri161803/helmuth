@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -57,6 +58,9 @@ from helmuth.pipeline import (
     retrieval,
     tile_assign,
 )
+from helmuth.services import personal_data
+
+logger = logging.getLogger(__name__)
 
 JIRA = "jira"
 BITBUCKET = "bitbucket"
@@ -643,6 +647,16 @@ async def _save_cursors(run: JobRun, board: dict[str, Any], cursors: dict[str, d
             )
 
 
+async def _report_personal_data(run: JobRun) -> None:
+    user_token = run.tokens.get("user")
+    if not user_token or not await personal_data.is_due(run.engine, run.tenant_id):
+        return
+    try:
+        await personal_data.report(run.engine, run.tenant_id, user_token)
+    except (AtlassianError, AtlassianTokenRejected) as error:
+        logger.warning("personal data reporting failed: %s", type(error).__name__)
+
+
 async def _download(run: JobRun, board: dict[str, Any]) -> None:
     await run.report(phase="download", progress=0)
     token = run.tokens.get("system")
@@ -680,6 +694,7 @@ async def _download(run: JobRun, board: dict[str, Any]) -> None:
     except bitbucket.BitbucketUnavailable as error:
         raise JobFailed("upstream_error") from error
     await _save_cursors(run, board, out.cursors)
+    await _report_personal_data(run)
     queue.forget_tokens(run.job_id)
     run.tokens.clear()
     await run.report(phase="process", progress=DOWNLOAD_DONE_PROGRESS)

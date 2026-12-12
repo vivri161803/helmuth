@@ -11,6 +11,7 @@ from helmuth.config import get_settings
 from helmuth.db.engine import connect
 from helmuth.db.tables import jobs, tenants
 from helmuth.jobs import queue
+from helmuth.jobs.purge_inactive import purge_daily
 from helmuth.jobs.registry import JOB_HANDLERS, JobFailed, JobRun
 from helmuth.models import budget
 from helmuth.models.budget import BudgetExceeded
@@ -144,13 +145,16 @@ class Worker:
         self.engine = engine
         self.running: dict[asyncio.Task[None], UUID] = {}
         self.loop_task: asyncio.Task[None] | None = None
+        self.purge_task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
         await recover_orphans(self.engine)
         self.loop_task = asyncio.create_task(self._loop())
+        self.purge_task = asyncio.create_task(purge_daily(self.engine))
 
     async def stop(self) -> None:
-        tasks = [*self.running, *([self.loop_task] if self.loop_task else [])]
+        background = [task for task in (self.loop_task, self.purge_task) if task]
+        tasks = [*self.running, *background]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

@@ -9,6 +9,7 @@ from helmuth.api import (
     decisions,
     health,
     jobs,
+    lifecycle,
     realign,
     rovo,
     setup,
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     application.include_router(realign.router)
     application.include_router(rovo.router)
     application.include_router(jobs.router)
+    application.include_router(lifecycle.router)
     return application
 
 

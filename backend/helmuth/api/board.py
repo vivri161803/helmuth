@@ -2,10 +2,11 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
 from helmuth.domain.models import BoardStep, Decision, Tile
+from helmuth.services.board_admin import delete_board
 from helmuth.services.board_read import read_board
 from helmuth.tenancy import Context
 
@@ -52,3 +53,9 @@ async def get_board(
     ctx: Context, project_key: Annotated[str, Query(alias="projectKey", min_length=1)]
 ) -> BoardResponse:
     return BoardResponse.model_validate(await read_board(ctx, project_key))
+
+
+@router.delete("/board", status_code=204)
+async def remove_board(ctx: Context) -> Response:
+    await delete_board(ctx)
+    return Response(status_code=204)
