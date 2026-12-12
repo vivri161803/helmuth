@@ -637,15 +637,15 @@ Registro: —
 ## T21 · Produzione, installazione dei giudici e prova completa   [todo]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
-Dipende da: T6, T12, T13, T14, T15, T28, T29
+Dipende da: T6, T12, T13, T14, T15, T20, T28, T29
 Codice esistente toccato: nessuno
 Esecutore: claude
 Obiettivo: Backend e app sono in produzione, con un link di installazione che funziona su un sito pulito, un README con tutti i passi e un servizio esterno che manda una mail all'autore se il backend cade o la spesa del giorno supera metà del tetto. La prova completa del Verification Plan passa partendo dal link.
 Accettazione:
 - T21-A1 — Dato un sito Atlassian pulito, quando un giudice segue il README dal link di installazione e preme «Carica progetto demo», allora entro 15 minuti ha la board popolata e, dopo aver confermato la baseline, vede i drift, senza toccare il backend né creare credenziali.
 - T21-A2 — Dato il backend di produzione fermo, oppure la spesa globale del giorno sopra metà del tetto, quando il servizio di uptime fa il controllo successivo, allora l'autore riceve una mail.
-- T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–9, issue nuova più «Aggiorna», chiamata MCP, repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce.
-Fuori scope: video (attività manuale, vedi Domande aperte).
+- T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–8, issue nuova più «Aggiorna», repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce. La chiamata MCP (T17) e la CUJ 9 (T18) sono fuori dalla prova finché T17 e T18 restano esclusi (D27).
+Fuori scope: video (attività manuale, vedi Domande aperte); server MCP (T17) e pannello della issue (T18), esclusi (D27).
 Registro:
 - Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
 
@@ -1111,3 +1111,10 @@ La realtà: `forge-app/static/board/src/pending/T29Trasparenza.test.tsx` (congel
 Proposta: nello stesso punto del test assegnare `TZ` passando da `globalThis`, senza dipendenze nuove. Cosa verifica il test non cambia.
 Impatto: solo il test congelato di T29.
 Decisione dell'utente del 2026-12-12: accettata, correggere la riga del test.
+
+### D27 · T20, T21 · T21 senza T17 e T18, T20 prima di T21   [accettata]
+Il design dice: la prova completa del Verification Plan copre le CUJ 1–9 e la chiamata MCP; T21 dipende dai ticket che la rendono possibile.
+La realtà: T17 (server MCP) e T18 (pannello della issue) sono esclusi dall'implementazione per scelta dell'utente; T20 (wizard completo e Teamwork Graph) era escluso ma serve al percorso con il repository vero.
+Proposta: togliere da T21-A3 la chiamata MCP e la CUJ 9; rimettere T20 tra i ticket da implementare e aggiungerlo alle dipendenze di T21.
+Impatto: T20 (torna da implementare), T21 (dipendenze e A3). T17 e T18 restano esclusi.
+Decisione dell'utente del 2026-12-12: accettata. Ordine: T20, poi T21.
