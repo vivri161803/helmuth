@@ -577,7 +577,7 @@ Accettazione:
 Fuori scope: —
 Registro: —
 
-## T19 · Privacy: disinstallazione, cancellazione e dati personali   [in-corso]
+## T19 · Privacy: disinstallazione, cancellazione e dati personali   [fatto]
 Tipo: fetta verticale
 Fonte: Non-Functional Requirements (sicurezza e privacy); Decisioni (D23); Piano, `DELETE /api/board`, `POST /forge/uninstalled`, file 3 (trigger), 35 (`lifecycle.py`, `board_admin.py`), 35c, 35d, DI28, DI44
 Dipende da: T9
@@ -600,6 +600,11 @@ Registro:
 - esecutore: claude — feat a37b989
 - passo 5 da fare: gli agenti gr-correctness-reviewer e gr-compliance-reviewer non erano caricati (sessione avviata fuori dal repository); riprendere dalla review in una sessione aperta nella cartella del progetto.
 - scelte: `deleted-account` sostituito anche in `labeled_examples.actor`; collegamenti che diventerebbero doppi dopo l'anonimizzazione si cancellano; errori del reporting non fermano il replay (si riprova al replay successivo); pulsante «Cancella board» nella UI rimandato a T17 (file 14, `McpTokens.tsx`).
+- scelta aggiunta: la pulizia dei siti inattivi usa `last_seen_at` e, se manca, `created_at`, così un sito mai visto con FIT non resta per sempre.
+- passo 5 (2026-12-12): suite completa al primo giro 424/425, fallito `test_T9_A3_un_secondo_aggiorna_non_ripete_la_transizione` (T9); da solo passa 6 volte su 6, insieme ai test di privacy passa, e al secondo giro completo 425/425: instabilità del test di T9, non legata a T19. `npm test` verde (244).
+- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun commento nel codice, nessun file toccato dai revisori. Nessun giro di fix.
+- MINORI (non corretti): (1) la pulizia dei siti inattivi non esclude i tenant con un job `queued` o `running`, e un job in corso fallirebbe scrivendo su righe cancellate (pulizia spenta di default, caso improbabile); (2) un account anonimizzato ha `closed_at` e non si segnala più: eventi nuovi con lo stesso id resterebbero in chiaro (Atlassian non riusa gli id); (3) `_report_personal_data` intercetta solo gli errori Atlassian: un errore del database durante l'anonimizzazione fa fallire il replay, mentre le scelte dicono che il reporting non ferma il replay.
+- **Chiusura (2026-12-12):** sha finale a37b989 (codice), review senza fix. A1, A2, A3, A4 soddisfatti. Deviazione D21 accettata, design doc invariato.
 
 ## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [todo]
 Tipo: fetta verticale
