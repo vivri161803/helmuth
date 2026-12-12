@@ -51,11 +51,20 @@ export function specDocuments(choices: DocumentChoices): SpecDocument[] {
   return documents;
 }
 
+function readableSlug(slug: string): string {
+  const spaced = slug.replace(/\+/g, ' ');
+  try {
+    return decodeURIComponent(spaced);
+  } catch {
+    return spaced;
+  }
+}
+
 function manualPage(url: string): ManualPage | null {
   const id = url.match(PAGE_ID)?.[1];
   if (!id) return null;
   const slug = url.match(PAGE_TITLE)?.[1];
-  const title = slug ? decodeURIComponent(slug.replace(/\+/g, ' ')) : null;
+  const title = slug ? readableSlug(slug) : null;
   return { id, label: title ? `${title} (page ${id})` : `Page ${id}` };
 }
 

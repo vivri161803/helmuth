@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -26,7 +27,7 @@ from helmuth.ingest.bitbucket import (
     RepositoryAccessDenied,
     fetch_repository,
 )
-from helmuth.ingest.confluence import ConfluenceClient, get_page
+from helmuth.ingest.confluence import ConfluenceClient, ConfluencePage, get_page
 from helmuth.jobs import queue
 from helmuth.models import budget
 from helmuth.tenancy import RequestContext, find_board
@@ -159,6 +160,7 @@ async def start_demo(ctx: RequestContext, jira_project_key: str, confluence_spac
 
 SUGGESTED_EPICS = 50
 SUGGESTED_PAGES = 20
+SUGGESTED_TIMEOUT_SECONDS = 8.0
 
 
 async def _project_epics(cloud_id: str, token: str, jira_project_key: str) -> dict[str, str]:
@@ -187,7 +189,13 @@ async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> l
     site_url = (ctx.invocation.site_url or "").rstrip("/")
     try:
         epics = await _project_epics(cloud_id, read_token, jira_project_key)
-        edges = await twg.issue_pages(twg.Graph(graph_token, cloud_id), epics) if epics else []
+        edges = (
+            await twg.issue_pages(
+                twg.Graph(graph_token, cloud_id, timeout=SUGGESTED_TIMEOUT_SECONDS), epics
+            )
+            if epics
+            else []
+        )
     except Exception as error:
         logger.warning("Suggested documents skipped: %s", type(error).__name__)
         return []
@@ -197,18 +205,18 @@ async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> l
             for _, to_ref, relation, _ in edges
             if relation == "issue_page"
         )
+    )[:SUGGESTED_PAGES]
+    found = await asyncio.gather(
+        *(get_page(cloud_id, page_id, read_token) for page_id in page_ids),
+        return_exceptions=True,
     )
-    pages: list[dict[str, str]] = []
-    for page_id in page_ids[:SUGGESTED_PAGES]:
-        try:
-            page = await get_page(cloud_id, page_id, read_token)
-        except (AtlassianError, AtlassianTokenRejected):
-            continue
-        pages.append(
-            {
-                "id": page.id,
-                "title": page.title or page.id,
-                "url": f"{site_url}/wiki/pages/viewpage.action?pageId={page.id}",
-            }
-        )
+    pages: list[dict[str, str]] = [
+        {
+            "id": page.id,
+            "title": page.title or page.id,
+            "url": f"{site_url}/wiki/pages/viewpage.action?pageId={page.id}",
+        }
+        for page in found
+        if isinstance(page, ConfluencePage)
+    ]
     return pages

@@ -170,3 +170,6 @@ permissions:
     - read:app-user-token
     - read:graph:issue:jira
     - read:graph:page:confluence
+    - read:graph:pull-request:external
+    - read:graph:repository:external
+    - read:graph:commit:external

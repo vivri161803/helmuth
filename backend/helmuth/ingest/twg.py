@@ -12,6 +12,7 @@ from helmuth.ingest.atlassian import ATLASSIAN_API
 TWG_URL = f"{ATLASSIAN_API}/graphql/twg"
 TIMEOUT_SECONDS = 20.0
 PAGE_SIZE = 50
+MAX_ISSUES = 100
 
 Edge = tuple[str, str, str, datetime]
 
@@ -95,6 +96,7 @@ class Graph:
     cloud_id: str
     workspace: str | None = None
     slug: str | None = None
+    timeout: float = TIMEOUT_SECONDS
 
     @property
     def context_ari(self) -> str:
@@ -115,7 +117,7 @@ async def _query(graph: Graph, query: str, variables: dict[str, Any]) -> Any:
         "accept": "application/json",
         "x-query-context": graph.context_ari,
     }
-    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+    async with httpx.AsyncClient(timeout=graph.timeout) as client:
         response = await client.post(
             TWG_URL, headers=headers, json={"query": query, "variables": variables}
         )
@@ -151,14 +153,22 @@ def _code_ref(graph: Graph, url: str) -> tuple[str, str] | None:
 async def _issue_code_edges(graph: Graph, issues: Mapping[str, str], query: str) -> list[Edge]:
     now = datetime.now(UTC)
     edges: list[Edge] = []
-    for key, issue_id in issues.items():
-        data = await _query(graph, query, {"id": graph.issue_ari(issue_id), "first": PAGE_SIZE})
+    asked = list(issues.items())[:MAX_ISSUES]
+    failures: list[Exception] = []
+    for key, issue_id in asked:
+        try:
+            data = await _query(graph, query, {"id": graph.issue_ari(issue_id), "first": PAGE_SIZE})
+        except (TeamworkGraphUnavailable, httpx.HTTPError, ValueError) as error:
+            failures.append(error)
+            continue
         for url in _strings(data):
             found = _code_ref(graph, url)
             if found:
                 edge = (f"jira:issue:{key}", found[0], found[1], now)
                 if edge not in edges:
                     edges.append(edge)
+    if asked and len(failures) == len(asked):
+        raise TeamworkGraphUnavailable(str(failures[-1]))
     return edges
 
 
@@ -263,3 +273,30 @@ async def issue_people(graph: Graph, issues: Mapping[str, str]) -> list[Edge]:
                 if edge not in edges:
                     edges.append(edge)
     return edges
+
+
+PERSISTED_QUERIES = {
+    "twg_repo_pull_requests_query": ("helmuth_repo_pull_requests", REPO_PULL_REQUESTS_CYPHER),
+    "twg_issue_pages_query": ("helmuth_issue_pages", ISSUE_PAGES_CYPHER),
+    "twg_issue_people_query": ("helmuth_issue_people", ISSUE_PEOPLE_CYPHER),
+}
+
+
+async def register_persisted_queries(
+    site_url: str, authorization: str, app_id: str
+) -> dict[str, str]:
+    url = f"{site_url.rstrip('/')}/gateway/api/twg/cypher-queries"
+    keys: dict[str, str] = {}
+    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+        for setting, (name, cypher) in PERSISTED_QUERIES.items():
+            response = await client.post(
+                url,
+                headers={"authorization": authorization, "accept": "application/json"},
+                json={"appId": app_id, "name": name, "cypher": cypher},
+            )
+            if response.status_code >= 400:
+                raise TeamworkGraphUnavailable(
+                    f"{name}: {response.status_code} {response.text[:300]}"
+                )
+            keys[setting] = str((response.json() or {}).get("queryKey") or "")
+    return keys
