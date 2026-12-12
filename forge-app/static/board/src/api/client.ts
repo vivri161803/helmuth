@@ -71,8 +71,31 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
-  const response = await invokeRemote({ path, method, body });
+async function wakeBackend(): Promise<void> {
+  try {
+    await invokeRemote({ path: '/health', method: 'GET', body: undefined });
+  } catch {
+    return;
+  }
+}
+
+async function send(method: HttpMethod, path: string, body: unknown, repeat: boolean) {
+  try {
+    return await invokeRemote({ path, method, body });
+  } catch (failure) {
+    if (!repeat) throw failure;
+    await wakeBackend();
+    return invokeRemote({ path, method, body });
+  }
+}
+
+async function request<T>(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  repeat = true,
+): Promise<T> {
+  const response = await send(method, path, body, repeat);
   if (response.status < 200 || response.status >= 300) {
     throw new ApiError(response.status, response.body as ErrorBody | undefined);
   }
@@ -108,7 +131,7 @@ export function reviewBaseline(body: BaselineReviewRequest): Promise<BaselineRev
 }
 
 export function getJob(jobId: string): Promise<JobResponse> {
-  return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`);
+  return request<JobResponse>('GET', `/api/jobs/${encodeURIComponent(jobId)}`, undefined, false);
 }
 
 export function createTile(spec: TileSpec): Promise<Tile> {
