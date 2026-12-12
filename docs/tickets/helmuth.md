@@ -595,6 +595,11 @@ Registro:
 - test congelati: 524b24c — backend/tests/integration/privacy/ (conftest.py, test_uninstall.py, test_delete_board.py, test_personal_data.py, test_purge.py): 29 rossi per la ragione giusta, 1 verde di guardia (nessun reporting se l'ultima segnalazione è recente)
 - assunzioni dei test: l'id chiuso si sostituisce in tutto il payload (non solo in campi autore noti); `DELETE /api/board` senza parametri, progetto preso dalla board; 409 con job `queued` o `running` di qualsiasi tipo
 - sospeso su richiesta dell'utente dopo i test (passo 4 da fare)
+- passo 4 (2026-12-12): implementati `POST /forge/uninstalled` (`api/lifecycle.py`), `DELETE /api/board` (`services/board_admin.py`), `services/personal_data.py` chiamato dal download del replay con il token dell'utente, `jobs/purge_inactive.py` con attività giornaliera nel worker (spenta di default, `PURGE_INACTIVE_ENABLED=false` come da D2). 29 test su 30 verdi; il trentesimo fallisce sul proprio controllo iniziale: deviazione D21. Codice non committato in attesa della decisione su D21.
+- D21 accettata: test congelati aggiornati in 8e1e53d (solo il controllo iniziale di `test_uninstall.py`); 30 su 30 verdi, suite backend e Forge verdi.
+- esecutore: claude — feat a37b989
+- passo 5 da fare: gli agenti gr-correctness-reviewer e gr-compliance-reviewer non erano caricati (sessione avviata fuori dal repository); riprendere dalla review in una sessione aperta nella cartella del progetto.
+- scelte: `deleted-account` sostituito anche in `labeled_examples.actor`; collegamenti che diventerebbero doppi dopo l'anonimizzazione si cancellano; errori del reporting non fermano il replay (si riprova al replay successivo); pulsante «Cancella board» nella UI rimandato a T17 (file 14, `McpTokens.tsx`).
 
 ## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [todo]
 Tipo: fetta verticale
@@ -993,3 +998,10 @@ La realtà: Jira non ha un elenco di label per progetto; `GET /rest/api/3/label`
 Proposta: usare le label del sito, lette a pagine da 1000 fino a 10.000.
 Impatto: Piano, riga di `GET /api/sources/search`; `services/sources.py`; T27.
 Decisione dell'utente del 2026-12-11: accettata (nel giro di fix di T27). Design doc aggiornato.
+
+### D21 · T19 · Un test congelato di T19 controlla dati che il secondo sito non ha   [accettata]
+Il design dice: la disinstallazione cancella solo i dati del sito che si disinstalla (Non-Functional Requirements, privacy; file 35, `lifecycle.py`).
+La realtà: `test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito` (524b24c) prima di chiamare il backend controlla che il secondo sito abbia righe in `boards`, `tiles`, `events`, `raw_events` e `decisions`. Il fixture crea il secondo sito solo con il wizard, senza «Aggiorna», quindi `raw_events` e `decisions` sono vuote e il test fallisce su questo controllo iniziale, anche senza il codice di T19. Gli altri 29 test passano.
+Proposta: nel controllo iniziale, togliere `raw_events` e `decisions` dall'elenco (restano `boards`, `tiles`, `events`). Il controllo vero del test, cioè che i dati del secondo sito restino identici dopo la disinstallazione, non cambia.
+Impatto: solo il test congelato `backend/tests/integration/privacy/test_uninstall.py`; T19.
+Decisione dell'utente del 2026-12-12: accettata (prima solo `raw_events`, poi anche `decisions`, dopo aver visto che anche quella tabella è vuota). Il design doc non cambia.
