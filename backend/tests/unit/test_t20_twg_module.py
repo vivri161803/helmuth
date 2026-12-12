@@ -115,38 +115,54 @@ def test_T20_A4_errori_graphql_senza_dati_sono_teamwork_graph_non_disponibile(mo
         asyncio.run(twg.pr_issues(GRAPH, {"HELM-1": "10001"}))
 
 
-def test_T20_A1_issue_pages_legge_le_righe_della_query_persistita(monkeypatch):
-    monkeypatch.setattr(twg, "get_settings", lambda: Settings(twg_issue_pages_query="key-pages"))
-    row = {
+def _remote_link_row(key: str, issue_id: str, url: str) -> dict[str, Any]:
+    return {
         "node": {
             "columns": [
                 {
                     "key": "issue",
-                    "value": {"id": f"ari:cloud:jira:{CLOUD}:issue/10002", "data": {}},
+                    "value": {
+                        "id": f"ari:cloud:jira:{CLOUD}:issue/{issue_id}",
+                        "data": {"__typename": "JiraWorkItem", "key": key},
+                    },
                 },
                 {
-                    "key": "page",
+                    "key": "link",
                     "value": {
-                        "id": "ari:page",
-                        "data": {
-                            "webUrl": "https://site.atlassian.net/wiki/spaces/ENG/pages/555/Spec"
-                        },
+                        "id": "ari:remote-link",
+                        "data": {"__typename": "JiraWorkItemRemoteLink", "webUrl": url},
                     },
                 },
             ]
         }
     }
+
+
+def test_T20_A1_issue_pages_legge_i_link_remoti_verso_confluence(monkeypatch):
+    monkeypatch.setattr(twg, "get_settings", lambda: Settings(twg_issue_pages_query="key-pages"))
+    rows = [
+        _remote_link_row(
+            "HELM-2",
+            "10002",
+            "https://site.atlassian.net/wiki/pages/viewpage.action?pageId=2654209",
+        ),
+        _remote_link_row("HELM-1", "10001", "https://www.loom.com/share/9d9ea1f5a90c"),
+    ]
     seen = _serve(
         monkeypatch,
-        lambda body: httpx.Response(200, json={"data": {"customQuery": {"edges": [row]}}}),
+        lambda body: httpx.Response(200, json={"data": {"customQuery": {"edges": rows}}}),
     )
 
     edges = asyncio.run(twg.issue_pages(GRAPH, ISSUES))
 
     assert [(a, b, c) for a, b, c, _ in edges] == [
-        ("jira:issue:HELM-2", "confluence:page:555", "issue_page")
+        ("jira:issue:HELM-2", "confluence:page:2654209", "issue_page")
     ]
-    assert json.loads(seen[0].content)["variables"]["queryKey"] == "key-pages"
+    variables = json.loads(seen[0].content)["variables"]
+    assert variables["queryKey"] == "key-pages"
+    assert variables["queryParams"] == {
+        "issueAris": [f"ari:cloud:jira:{CLOUD}:issue/10001", f"ari:cloud:jira:{CLOUD}:issue/10002"]
+    }
 
 
 def test_T20_A1_senza_chiave_della_query_persistita_non_chiama_il_teamwork_graph(monkeypatch):

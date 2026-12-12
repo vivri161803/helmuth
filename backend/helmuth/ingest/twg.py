@@ -63,6 +63,8 @@ query helmuth_persisted($queryKey: String!, $queryParams: CypherRequestParams, $
               id
               data {
                 __typename
+                ... on JiraWorkItem { key }
+                ... on JiraWorkItemRemoteLink { webUrl }
                 ... on ConfluencePage { webUrl }
                 ... on ExternalPullRequest { url }
               }
@@ -80,8 +82,8 @@ REPO_PULL_REQUESTS_CYPHER = (
     "RETURN repo, pr"
 )
 ISSUE_PAGES_CYPHER = (
-    "MATCH (issue:JiraWorkItem)-[:content_entity_links_entity]->(page:ConfluencePage) "
-    "WHERE issue.ari IN $issueAris RETURN issue, page"
+    "MATCH (issue:JiraWorkItem)-[:jira_work_item_links_jira_work_item_remote_link]->(link) "
+    "WHERE issue.ari IN $issueAris RETURN issue, link"
 )
 ISSUE_PEOPLE_CYPHER = (
     "MATCH (user:AtlassianUser)-[:atlassian_user_assigned_jira_work_item]->(issue:JiraWorkItem) "
@@ -202,6 +204,9 @@ async def _persisted(graph: Graph, query_key: str, params: dict[str, Any]) -> An
 
 
 def _issue_key_of(value: Mapping[str, Any], keys_by_id: Mapping[str, str]) -> str | None:
+    key = str((value.get("data") or {}).get("key") or "")
+    if key and key in keys_by_id.values():
+        return key
     match = ISSUE_ARI.match(str(value.get("id") or ""))
     return keys_by_id.get(match.group(1)) if match else None
 

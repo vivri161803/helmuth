@@ -163,13 +163,8 @@ SUGGESTED_PAGES = 20
 SUGGESTED_TIMEOUT_SECONDS = 8.0
 
 
-async def _project_epics(cloud_id: str, token: str, jira_project_key: str) -> dict[str, str]:
-    escaped = jira_project_key.replace("\\", "\\\\").replace('"', '\\"')
-    body = {
-        "jql": f'project = "{escaped}" AND issuetype = Epic ORDER BY updated DESC',
-        "maxResults": SUGGESTED_EPICS,
-        "fields": ["summary"],
-    }
+async def _search_issues(cloud_id: str, token: str, jql: str) -> dict[str, str]:
+    body = {"jql": jql, "maxResults": SUGGESTED_EPICS, "fields": ["summary"]}
     result = await request_json(
         "POST", f"{jira_base_url(cloud_id)}/rest/api/3/search/jql", token, body=body
     )
@@ -180,6 +175,15 @@ async def _project_epics(cloud_id: str, token: str, jira_project_key: str) -> di
     }
 
 
+async def _suggestion_issues(cloud_id: str, token: str, jira_project_key: str) -> dict[str, str]:
+    escaped = jira_project_key.replace("\\", "\\\\").replace('"', '\\"')
+    scope = f'project = "{escaped}"'
+    epics = await _search_issues(
+        cloud_id, token, f"{scope} AND issuetype = Epic ORDER BY updated DESC"
+    )
+    return epics or await _search_issues(cloud_id, token, f"{scope} ORDER BY updated DESC")
+
+
 async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> list[dict[str, str]]:
     graph_token = ctx.invocation.user_token or ctx.invocation.system_token
     read_token = ctx.invocation.system_token or ctx.invocation.user_token
@@ -188,7 +192,7 @@ async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> l
     cloud_id = cloud_id_from_api_base_url(ctx.invocation.api_base_url)
     site_url = (ctx.invocation.site_url or "").rstrip("/")
     try:
-        epics = await _project_epics(cloud_id, read_token, jira_project_key)
+        epics = await _suggestion_issues(cloud_id, read_token, jira_project_key)
         edges = (
             await twg.issue_pages(
                 twg.Graph(graph_token, cloud_id, timeout=SUGGESTED_TIMEOUT_SECONDS), epics
