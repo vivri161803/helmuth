@@ -1,7 +1,7 @@
 # Ticket — Helmuth
 
 Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 dal commit 7537274)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11); T28 e T29: no
+Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11); T28 e T29 sì (2026-12-12)
 Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
