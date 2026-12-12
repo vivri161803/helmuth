@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardResponse } from '../api/client';
 
 vi.hoisted(() => {
-  process.env.TZ = 'Europe/Rome';
+  (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ =
+    'Europe/Rome';
 });
 
 vi.mock('@forge/bridge', async () => (await import('../board/boardFixture')).bridgeMock());
