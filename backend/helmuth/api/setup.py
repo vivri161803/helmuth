@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from helmuth.domain.models import GRID_RADIUS, TileSpec, hex_distance_from_center
 from helmuth.services import setup as setup_service
+from helmuth.services import sources as sources_service
+from helmuth.services.sources import SearchKind, SourceSearchResponse
 from helmuth.tenancy import Context
 
 router = APIRouter(prefix="/api/setup")
@@ -117,3 +119,27 @@ async def suggested_docs(
 ) -> SuggestedDocsResponse:
     pages = await setup_service.suggested_docs(ctx, jira_project_key)
     return SuggestedDocsResponse(pages=[SuggestedPage(**page) for page in pages])
+
+
+class SetupSourceSearchRequest(BaseModel):
+    kind: SearchKind
+    q: str = Field(default="", max_length=500)
+    path: str = Field(default="", max_length=500)
+    jira_project_key: str = Field(min_length=1, max_length=50)
+    repository_url: str = Field(min_length=1, max_length=500)
+    token: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/sources/search", response_model=SourceSearchResponse)
+async def search_setup_sources(
+    body: SetupSourceSearchRequest, ctx: Context
+) -> SourceSearchResponse:
+    return await sources_service.search_setup_sources(
+        ctx,
+        body.kind,
+        body.q,
+        body.path,
+        body.jira_project_key,
+        body.repository_url,
+        body.token,
+    )

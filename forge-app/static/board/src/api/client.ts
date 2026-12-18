@@ -152,6 +152,26 @@ export function searchSources(
   return request<SourceSearchResponse>('GET', `/api/sources/search?${params.toString()}`);
 }
 
+export type SetupSourceSearch = {
+  jira_project_key: string;
+  repository_url: string;
+  token: string;
+};
+
+export function searchSetupSources(
+  setup: SetupSourceSearch,
+  kind: SourceKind,
+  q: string,
+  path = '',
+): Promise<SourceSearchResponse> {
+  return request<SourceSearchResponse>('POST', '/api/setup/sources/search', {
+    ...setup,
+    kind,
+    q,
+    path,
+  });
+}
+
 export function moveTile(tileId: string, q: number, r: number): Promise<BoardStep> {
   return request<BoardStep>('POST', `/api/tiles/${encodeURIComponent(tileId)}/move`, { q, r });
 }

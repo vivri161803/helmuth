@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { SuggestedPage, TileSpec } from '../api/client';
-import { TileEditor } from './TileEditor';
+import { TileEditor, type SourceSearch } from './TileEditor';
 import { SourceLink } from '../panel/SourceLink';
 import { DocumentsGuide, TilesGuide } from './WizardGuide';
 
@@ -86,9 +86,10 @@ type TileStepProps = {
   onChange: (tiles: TileSpec[]) => void;
   onBack: () => void;
   onNext: () => void;
+  search?: SourceSearch;
 };
 
-export function TileStep({ tiles, onChange, onBack, onNext }: TileStepProps) {
+export function TileStep({ tiles, onChange, onBack, onNext, search }: TileStepProps) {
   const [adding, setAdding] = useState<{ q: number; r: number } | null>(null);
   const position = freePosition(tiles);
 
@@ -127,6 +128,7 @@ export function TileStep({ tiles, onChange, onBack, onNext }: TileStepProps) {
             setAdding(null);
           }}
           onClose={() => setAdding(null)}
+          search={search}
         />
       ) : (
         <div className="draft-controls">

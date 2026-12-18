@@ -1,11 +1,11 @@
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Literal
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pydantic import BaseModel
-from sqlalchemy import RowMapping, select
+from sqlalchemy import select
 
 from helmuth.api.errors import ApiError
 from helmuth.crypto import decrypt_token
@@ -21,9 +21,12 @@ from helmuth.ingest.atlassian import (
     jira_base_url,
     request_json,
 )
+from helmuth.ingest.jira import JiraClient
 from helmuth.tenancy import RequestContext
 
 logger = logging.getLogger(__name__)
+
+BROWSE_PROJECT = "BROWSE_PROJECTS"
 
 SourceGroup = Literal[
     "confluence_pages", "jira_epics", "jira_components", "jira_labels", "repo_paths"
@@ -57,10 +60,17 @@ class SourceSearchResponse(BaseModel):
 
 
 class _Target:
-    def __init__(self, ctx: RequestContext, board: RowMapping, site_url: str | None) -> None:
+    def __init__(
+        self,
+        ctx: RequestContext,
+        board: Mapping[str, Any],
+        site_url: str | None,
+        repo_token: str | None = None,
+    ) -> None:
         self.ctx = ctx
         self.board = board
         self.site_url = site_url
+        self.repo_token = repo_token
 
     @property
     def cloud_id(self) -> str:
@@ -90,9 +100,9 @@ class _Target:
         workspace = self.board["repo_workspace"]
         slug = self.board["repo_slug"]
         encrypted = self.board["repo_token_encrypted"]
-        if not workspace or not slug or not encrypted:
+        if not workspace or not slug or not (encrypted or self.repo_token):
             raise ApiError(502, "upstream_error", "The repository is not connected")
-        return str(workspace), str(slug), decrypt_token(str(encrypted))
+        return str(workspace), str(slug), self.repo_token or decrypt_token(str(encrypted))
 
     async def jira(self, method: str, path: str, **options: Any) -> Any:
         url = f"{jira_base_url(self.cloud_id)}/rest/api/3{path}"
@@ -296,6 +306,13 @@ async def _link(target: _Target, text: str) -> list[SourceItem]:
     return []
 
 
+async def _stored_site(conn: Any, ctx: RequestContext) -> str | None:
+    site: str | None = (
+        await conn.execute(select(tenants.c.site_url).where(tenants.c.id == ctx.tenant_id))
+    ).scalar_one_or_none()
+    return ctx.invocation.site_url or site
+
+
 async def _load_target(ctx: RequestContext) -> _Target:
     async with connect(ctx.engine) as conn:
         board = (
@@ -305,10 +322,43 @@ async def _load_target(ctx: RequestContext) -> _Target:
         )
         if board is None:
             raise ApiError(404, "no_board", "There is no board yet")
-        stored_site = (
-            await conn.execute(select(tenants.c.site_url).where(tenants.c.id == ctx.tenant_id))
-        ).scalar_one_or_none()
-    return _Target(ctx, board, ctx.invocation.site_url or stored_site)
+        site = await _stored_site(conn, ctx)
+    return _Target(ctx, dict(board), site)
+
+
+async def _setup_target(
+    ctx: RequestContext, jira_project_key: str, repository_url: str, token: str
+) -> _Target:
+    user_token = ctx.invocation.user_token
+    if not user_token:
+        raise ApiError(403, "forbidden", "Open Helmuth from the project to search its sources")
+    client = JiraClient(cloud_id_from_api_base_url(ctx.invocation.api_base_url), user_token)
+    try:
+        missing = await client.missing_permissions(jira_project_key, [BROWSE_PROJECT])
+    except AtlassianTokenRejected as error:
+        raise ApiError(403, "forbidden", "Your Jira authorization expired") from error
+    except AtlassianError as error:
+        raise ApiError(502, "upstream_error", "Jira did not answer the permission check") from error
+    if missing:
+        raise ApiError(403, "forbidden", "You cannot browse this Jira project")
+    try:
+        workspace, slug = bitbucket.parse_repository_url(repository_url)
+    except bitbucket.InvalidRepositoryUrl as error:
+        raise ApiError(
+            422,
+            "validation_error",
+            "The repository URL must look like https://bitbucket.org/<workspace>/<repository>",
+        ) from error
+    async with connect(ctx.engine) as conn:
+        site = await _stored_site(conn, ctx)
+    draft = {
+        "jira_project_key": jira_project_key,
+        "repo_workspace": workspace,
+        "repo_slug": slug,
+        "repo_token_encrypted": None,
+        "is_demo": False,
+    }
+    return _Target(ctx, draft, site, repo_token=token)
 
 
 SOURCE_NAMES: dict[str, str] = {
@@ -324,7 +374,23 @@ SOURCE_NAMES: dict[str, str] = {
 async def search_sources(
     ctx: RequestContext, kind: SearchKind, q: str, path: str
 ) -> SourceSearchResponse:
-    target = await _load_target(ctx)
+    return await _search(await _load_target(ctx), kind, q, path)
+
+
+async def search_setup_sources(
+    ctx: RequestContext,
+    kind: SearchKind,
+    q: str,
+    path: str,
+    jira_project_key: str,
+    repository_url: str,
+    token: str,
+) -> SourceSearchResponse:
+    target = await _setup_target(ctx, jira_project_key, repository_url, token)
+    return await _search(target, kind, q, path)
+
+
+async def _search(target: _Target, kind: SearchKind, q: str, path: str) -> SourceSearchResponse:
     text = q.strip() if len(q.strip()) >= MIN_QUERY else ""
     searches: dict[str, Callable[[], Awaitable[list[SourceItem]]]] = {
         "confluence_pages": lambda: _confluence_pages(target, text),

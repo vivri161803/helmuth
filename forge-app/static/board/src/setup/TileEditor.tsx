@@ -3,6 +3,7 @@ import {
   searchSources,
   type SourceItem,
   type SourceKind,
+  type SourceSearchResponse,
   type Tile,
   type TileSpec,
 } from '../api/client';
@@ -199,7 +200,14 @@ type TileEditorProps = {
   onCreate?: (spec: TileSpec) => void;
   onClose: () => void;
   onDelete?: () => void;
+  search?: SourceSearch;
 };
+
+export type SourceSearch = (
+  kind: SourceKind,
+  q: string,
+  path: string,
+) => Promise<SourceSearchResponse>;
 
 export function TileEditor({
   mode,
@@ -211,6 +219,7 @@ export function TileEditor({
   onCreate,
   onClose,
   onDelete,
+  search = searchSources,
 }: TileEditorProps) {
   const ids = useId();
   const readOnly = mode === 'view';
@@ -273,7 +282,7 @@ export function TileEditor({
     const request = requestRef.current;
     const base = { group: key, mode: browsing ? 'browse' : 'search', path } as const;
     setMenu({ ...base, items: [], status: 'loading' });
-    searchSources(kind, q, path)
+    search(kind, q, path)
       .then((response) => {
         if (request !== requestRef.current) return;
         const items = response.items ?? [];

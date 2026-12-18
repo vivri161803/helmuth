@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup/sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Setup Sources */
+        post: operations["search_setup_sources_api_setup_sources_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/suggested-docs": {
         parameters: {
             query?: never;
@@ -1209,6 +1226,30 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** SetupSourceSearchRequest */
+        SetupSourceSearchRequest: {
+            /** Jira Project Key */
+            jira_project_key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "confluence_pages" | "jira_epics" | "jira_components" | "jira_labels" | "repo_paths" | "link";
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Repository Url */
+            repository_url: string;
+            /** Token */
+            token: string;
+        };
         /** SourceItem */
         SourceItem: {
             /**
@@ -1902,6 +1943,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepositoryVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_setup_sources_api_setup_sources_search_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-forge-oauth-system"?: string | null;
+                "x-forge-oauth-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupSourceSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSearchResponse"];
                 };
             };
             /** @description Validation Error */

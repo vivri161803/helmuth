@@ -2034,6 +2034,60 @@
         "title": "RovoResponse",
         "type": "object"
       },
+      "SetupSourceSearchRequest": {
+        "properties": {
+          "jira_project_key": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Jira Project Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "confluence_pages",
+              "jira_epics",
+              "jira_components",
+              "jira_labels",
+              "repo_paths",
+              "link"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Path",
+            "type": "string"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Q",
+            "type": "string"
+          },
+          "repository_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "jira_project_key",
+          "repository_url",
+          "token"
+        ],
+        "title": "SetupSourceSearchRequest",
+        "type": "object"
+      },
       "SourceItem": {
         "properties": {
           "folder": {
@@ -3799,6 +3853,94 @@
           }
         },
         "summary": "Verify Repository"
+      }
+    },
+    "/api/setup/sources/search": {
+      "post": {
+        "operationId": "search_setup_sources_api_setup_sources_search_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-System"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-forge-oauth-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forge-Oauth-User"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupSourceSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Setup Sources"
       }
     },
     "/api/setup/suggested-docs": {

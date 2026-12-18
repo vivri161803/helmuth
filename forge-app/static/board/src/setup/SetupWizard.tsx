@@ -4,6 +4,7 @@ import {
   createBoard,
   getConfluenceSpaces,
   getSuggestedDocs,
+  searchSetupSources,
   startDemo,
   startExtraction,
   verifyRepository,
@@ -272,6 +273,14 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
           onChange={setTiles}
           onBack={() => setStep('repository')}
           onNext={openDocuments}
+          search={(kind, q, path) =>
+            searchSetupSources(
+              { jira_project_key: projectKey, repository_url: repositoryUrl, token },
+              kind,
+              q,
+              path,
+            )
+          }
         />
       )}
       {verified && step === 'documents' && (
