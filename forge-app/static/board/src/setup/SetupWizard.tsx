@@ -16,6 +16,7 @@ import {
 import { budgetErrorMessage, budgetLimitMessage, CostsInfo } from '../costs/Costs';
 import { DEFAULT_TILES } from './defaultTiles';
 import { DocumentStep, specDocuments, TileStep, type DocumentChoices } from './WizardSteps';
+import { RepositoryGuide } from './WizardGuide';
 
 const NO_DOCUMENTS: DocumentChoices = { suggested: [], chosen: [], pages: [], paths: [] };
 
@@ -217,6 +218,7 @@ export function SetupWizard({ projectKey, onBoardCreated, lastJob, budget }: Pro
             Paste the repository URL and a repository access token with the permissions
             «Repositories: Read» and «Pull requests: Read».
           </p>
+          <RepositoryGuide repositoryUrl={repositoryUrl} />
           <label>
             Repository URL
             <input

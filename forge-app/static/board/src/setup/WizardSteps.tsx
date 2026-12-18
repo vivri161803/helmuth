@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { SuggestedPage, TileSpec } from '../api/client';
 import { TileEditor } from './TileEditor';
+import { DocumentsGuide, TilesGuide } from './WizardGuide';
 
 const GRID_RADIUS = 12;
 const PAGE_ID = /(?:\/pages\/|[?&]pageId=)(\d+)/;
@@ -97,6 +98,7 @@ export function TileStep({ tiles, onChange, onBack, onNext }: TileStepProps) {
         Each tile is a part of the project. Keep the proposed tiles, remove the ones you do not need
         or add your own. Sources are hints: every specification document is read anyway.
       </p>
+      <TilesGuide />
       <ul style={listStyle}>
         {tiles.map((tile) => (
           <li key={`${tile.q},${tile.r}`} style={rowStyle}>
@@ -202,6 +204,7 @@ export function DocumentStep({
         Helmuth extracts the baseline decisions from these documents. The pages below are linked to
         the epics of this project in the Teamwork Graph.
       </p>
+      <DocumentsGuide />
       {loading ? <p>Looking for linked pages…</p> : null}
       {!loading && choices.suggested.length === 0 ? (
         <p>No linked pages found. Add pages or repository files below.</p>

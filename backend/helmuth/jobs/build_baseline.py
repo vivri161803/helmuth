@@ -75,6 +75,18 @@ async def _api_base_url(conn: AsyncConnection, tenant_id: UUID) -> str:
     return value
 
 
+async def _simulated_date(cloud_id: str, ref: str, token: str, is_demo: bool) -> Any:
+    client = confluence.ConfluenceClient(cloud_id, token)
+    if is_demo:
+        return await client.get_property(ref, DEMO_DATE_PROPERTY)
+    try:
+        return await client.get_property(ref, DEMO_DATE_PROPERTY)
+    except AtlassianTokenRejected:
+        raise
+    except AtlassianError:
+        return None
+
+
 async def _download_confluence(
     cloud_id: str, ref: str, token: str | None, is_demo: bool
 ) -> Downloaded:
@@ -83,12 +95,9 @@ async def _download_confluence(
     try:
         page = await confluence.get_page(cloud_id, ref, token)
         version_date = page.version_date
-        if is_demo:
-            simulated = await confluence.ConfluenceClient(cloud_id, token).get_property(
-                ref, DEMO_DATE_PROPERTY
-            )
-            if simulated:
-                version_date = _parse_iso(str(simulated))
+        simulated = await _simulated_date(cloud_id, ref, token, is_demo)
+        if simulated:
+            version_date = _parse_iso(str(simulated))
     except AtlassianTokenRejected as error:
         raise JobFailed("token_expired") from error
     except AtlassianError as error:

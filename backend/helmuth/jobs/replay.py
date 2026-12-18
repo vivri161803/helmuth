@@ -708,7 +708,9 @@ async def _graph_links(
         try:
             edges = await call()
         except Exception as error:
-            logger.warning("Teamwork Graph links skipped: %s", type(error).__name__)
+            logger.warning(
+                "Teamwork Graph links skipped: %s %s", type(error).__name__, str(error)[:300]
+            )
             continue
         found.edges.extend(edge for edge in edges if edge not in found.edges)
     return found

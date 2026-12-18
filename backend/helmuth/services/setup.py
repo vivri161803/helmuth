@@ -201,7 +201,7 @@ async def suggested_docs(ctx: RequestContext, jira_project_key: str | None) -> l
             else []
         )
     except Exception as error:
-        logger.warning("Suggested documents skipped: %s", type(error).__name__)
+        logger.warning("Suggested documents skipped: %s %s", type(error).__name__, str(error)[:300])
         return []
     page_ids = list(
         dict.fromkeys(

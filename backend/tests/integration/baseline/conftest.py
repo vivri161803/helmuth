@@ -109,6 +109,7 @@ class FakeModels:
 class FakeSpecSources:
     confluence_calls: list[httpx.Request] = field(default_factory=list)
     repository_file_calls: list[httpx.Request] = field(default_factory=list)
+    page_properties: dict[str, Any] = field(default_factory=dict)
 
 
 @pytest.fixture
@@ -137,6 +138,14 @@ def fake_specs(fake_bitbucket: Any) -> FakeSpecSources:
             sources.confluence_calls.append(request)
             if request.headers.get("authorization") != f"Bearer {SYSTEM_TOKEN}":
                 return httpx.Response(401, json={"message": "unauthorized"}, request=request)
+            if path.rstrip("/").endswith(f"/pages/{PAGE_ID}/properties"):
+                key = request.url.params.get("key")
+                results = [
+                    {"key": name, "value": value}
+                    for name, value in sources.page_properties.items()
+                    if name == key
+                ]
+                return httpx.Response(200, json={"results": results}, request=request)
             if path.rstrip("/").endswith(f"/pages/{PAGE_ID}"):
                 return httpx.Response(
                     200,

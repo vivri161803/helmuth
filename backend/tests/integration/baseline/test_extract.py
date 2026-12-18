@@ -1,3 +1,4 @@
+import datetime as dt
 import importlib
 
 import pytest
@@ -251,3 +252,18 @@ def test_T2_A4_estrazione_ripetuta_dopo_un_successo_non_duplica_le_bozze(baselin
     assert pg.count("draft_decisions") == 3
     assert pg.count("chunks") == chunks_before
     assert len(baseline.draft()) == 3
+
+
+def test_T20_A3_la_data_simulata_della_spec_vale_anche_su_una_board_non_demo(
+    baseline, fake_specs, pg
+):
+    fake_specs.page_properties["helmuth.demo_date"] = "2025-10-16T09:00:00Z"
+    baseline.run()
+    documents = pg.rows("SELECT version_date FROM spec_documents WHERE kind = 'confluence'")
+    assert documents[0]["version_date"] == dt.datetime(2025, 10, 16, 9, tzinfo=dt.UTC)
+
+
+def test_T20_A3_senza_data_simulata_la_spec_tiene_la_data_vera(baseline, pg):
+    baseline.run()
+    documents = pg.rows("SELECT version_date FROM spec_documents WHERE kind = 'confluence'")
+    assert documents[0]["version_date"] == dt.datetime(2026, 3, 1, 10, tzinfo=dt.UTC)

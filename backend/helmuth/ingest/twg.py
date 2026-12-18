@@ -130,10 +130,14 @@ async def _query(graph: Graph, query: str, variables: dict[str, Any]) -> Any:
             TWG_URL, headers=headers, json={"query": query, "variables": variables}
         )
     if response.status_code >= 400:
-        raise TeamworkGraphUnavailable(f"{response.status_code} from the Teamwork Graph")
+        raise TeamworkGraphUnavailable(
+            f"{response.status_code} from the Teamwork Graph: {response.text[:300]}"
+        )
     body = response.json() or {}
     if body.get("errors") and not body.get("data"):
         raise TeamworkGraphUnavailable(str(body["errors"])[:300])
+    if body.get("errors"):
+        logger.warning("Teamwork Graph partial answer: %s", str(body["errors"])[:300])
     return body.get("data") or {}
 
 
@@ -196,11 +200,18 @@ def _rows(data: Any) -> Iterator[list[dict[str, Any]]]:
 async def _persisted(graph: Graph, query_key: str, params: dict[str, Any]) -> Any:
     if not query_key:
         return {}
-    return await _query(
+    data = await _query(
         graph,
         PERSISTED,
         {"queryKey": query_key, "queryParams": params, "first": PAGE_SIZE},
     )
+    if not any(True for _ in _rows(data)):
+        logger.warning(
+            "Teamwork Graph query %s returned no rows for %s ids",
+            query_key[:8],
+            sum(len(value) for value in params.values() if isinstance(value, list)),
+        )
+    return data
 
 
 def _issue_key_of(value: Mapping[str, Any], keys_by_id: Mapping[str, str]) -> str | None:
