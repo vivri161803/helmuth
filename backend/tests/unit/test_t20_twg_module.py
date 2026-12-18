@@ -35,7 +35,7 @@ def _urls(*urls: str) -> dict[str, Any]:
         "data": {
             "result": {
                 "edges": [
-                    {"node": {"id": f"n{i}", "data": {"url": url}}} for i, url in enumerate(urls)
+                    {"node": {"__typename": "ExternalPullRequest", "url": url}} for url in urls
                 ]
             }
         }
@@ -212,3 +212,10 @@ def test_T20_A4_riconosce_le_pr_con_gli_identificativi_interni_di_bitbucket(monk
     edges = asyncio.run(twg.pr_issues(graph, {"LEDG-5": "10005"}))
 
     assert [(a, b) for a, b, _, _ in edges] == [("jira:issue:LEDG-5", "bitbucket:pr:2")]
+
+
+def test_T20_A4_le_query_curate_chiedono_al_massimo_25_elementi_senza_campi_inesistenti():
+    for query in (twg.ISSUE_PULL_REQUESTS, twg.ISSUE_DEVELOPMENT):
+        assert " id " not in query.replace("(id:", "")
+        assert "data {" not in query
+    assert twg.PAGE_SIZE <= 25

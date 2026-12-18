@@ -267,3 +267,15 @@ def test_T20_A3_senza_data_simulata_la_spec_tiene_la_data_vera(baseline, pg):
     baseline.run()
     documents = pg.rows("SELECT version_date FROM spec_documents WHERE kind = 'confluence'")
     assert documents[0]["version_date"] == dt.datetime(2026, 3, 1, 10, tzinfo=dt.UTC)
+
+
+def test_T20_A3_il_file_del_repository_prende_la_data_della_sua_ultima_modifica(
+    baseline, fake_specs, pg
+):
+    fake_specs.file_history["README.md"] = {
+        "date": "2026-12-12T15:18:27+00:00",
+        "message": "Initial commit\n\ndemo_date: 2025-10-13T15:00:00Z\n",
+    }
+    baseline.run()
+    documents = pg.rows("SELECT version_date FROM spec_documents WHERE kind = 'repo_file'")
+    assert documents[0]["version_date"] == dt.datetime(2025, 10, 13, 15, tzinfo=dt.UTC)

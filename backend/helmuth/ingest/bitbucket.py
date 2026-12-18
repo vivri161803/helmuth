@@ -6,6 +6,8 @@ from urllib.parse import quote
 
 import httpx
 
+from helmuth.ingest.payload_links import split_demo_date
+
 API_BASE = "https://api.bitbucket.org/2.0"
 VERIFY_TIMEOUT_SECONDS = 5.0
 VERIFY_ATTEMPTS = 2
@@ -184,6 +186,30 @@ async def read_file(workspace: str, slug: str, commit: str, path: str, token: st
     if response.status_code != 200:
         raise BitbucketUnavailable(str(response.status_code))
     return response.content[:MAX_SPEC_FILE_BYTES].decode("utf-8", errors="replace")
+
+
+async def file_changed_at(
+    workspace: str, slug: str, commit: str, path: str, token: str
+) -> datetime | None:
+    url = f"{API_BASE}/repositories/{workspace}/{slug}/filehistory/{commit}/{path.lstrip('/')}"
+    try:
+        async with _client() as client:
+            response = await _get(
+                client,
+                url,
+                token,
+                pagelen=1,
+                fields="values.commit.date,values.commit.message",
+            )
+    except (RepositoryAccessDenied, BitbucketUnavailable):
+        return None
+    if response.status_code != 200:
+        return None
+    values = (response.json() or {}).get("values") or []
+    last = (values[0] or {}).get("commit") or {} if values else {}
+    _, stamp = split_demo_date(last.get("message"))
+    date = stamp or last.get("date")
+    return datetime.fromisoformat(str(date).replace("Z", "+00:00")) if date else None
 
 
 PR_STATES = ("OPEN", "MERGED", "DECLINED", "SUPERSEDED")

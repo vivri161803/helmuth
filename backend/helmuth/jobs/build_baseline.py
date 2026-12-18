@@ -193,10 +193,13 @@ async def _download(run: JobRun) -> None:
                 except bitbucket.RepositoryFileMissing:
                     warnings.append(f"missing repository file: {document['ref']}")
                     continue
+                changed_at = await bitbucket.file_changed_at(
+                    workspace, slug, head.commit, document["ref"], repo_token
+                )
                 downloaded = Downloaded(
                     title=document["ref"],
                     version=head.commit,
-                    version_date=head.date,
+                    version_date=changed_at or head.date,
                     chunks=chunking.chunk_markdown(text, document["ref"]),
                 )
             else:

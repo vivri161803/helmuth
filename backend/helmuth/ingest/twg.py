@@ -13,7 +13,7 @@ from helmuth.ingest.atlassian import ATLASSIAN_API
 TWG_URL = f"{ATLASSIAN_API}/graphql/twg"
 logger = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 20.0
-PAGE_SIZE = 50
+PAGE_SIZE = 25
 MAX_ISSUES = 100
 MAX_FAILURES_IN_A_ROW = 3
 
@@ -28,7 +28,7 @@ USER_ARI = re.compile(r"^ari:cloud:identity::user/(.+)$")
 ISSUE_PULL_REQUESTS = """
 query helmuth_issuePullRequests($id: ID!, $first: Int) {
   jiraWorkItemLinkedExternalPullRequests(id: $id, first: $first) {
-    edges { node { id data { __typename ... on ExternalPullRequest { url } } } }
+    edges { node { __typename ... on ExternalPullRequest { url } } }
   }
 }
 """
@@ -38,12 +38,9 @@ query helmuth_issueDevelopment($id: ID!, $first: Int) {
   jiraWorkItemDevelopmentArtifacts(id: $id, first: $first) {
     edges {
       node {
-        id
-        data {
-          __typename
-          ... on ExternalPullRequest { url }
-          ... on ExternalCommit { url }
-        }
+        __typename
+        ... on ExternalPullRequest { url }
+        ... on ExternalCommit { url }
       }
     }
   }

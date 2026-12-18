@@ -110,6 +110,7 @@ class FakeSpecSources:
     confluence_calls: list[httpx.Request] = field(default_factory=list)
     repository_file_calls: list[httpx.Request] = field(default_factory=list)
     page_properties: dict[str, Any] = field(default_factory=dict)
+    file_history: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @pytest.fixture
@@ -162,6 +163,10 @@ def fake_specs(fake_bitbucket: Any) -> FakeSpecSources:
                 )
             return httpx.Response(404, json={"message": "not found"}, request=request)
         parts = path.strip("/").split("/")
+        if host == "api.bitbucket.org" and len(parts) >= 5 and parts[4] == "filehistory":
+            commit = sources.file_history.get("/".join(parts[6:]))
+            values = [{"commit": commit}] if commit else []
+            return httpx.Response(200, json={"values": values}, request=request)
         if host == "api.bitbucket.org" and len(parts) >= 5 and parts[4] == "src":
             sources.repository_file_calls.append(request)
             auth = request.headers.get("authorization", "")
