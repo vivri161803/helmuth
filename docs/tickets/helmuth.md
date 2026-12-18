@@ -677,6 +677,10 @@ Fuori scope: video (attività manuale, vedi Domande aperte); server MCP (T17) e 
 Registro:
 - Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
 - base: a34e373
+- test congelati: e17d0e9 — backend/tests/unit/test_t21_produzione.py (16 rossi per README mancante e baseUrl fisso su helmuth-dev, 4 verdi di guardia sulla configurazione esistente)
+- Non testabili in automatico: installazione dal link su un sito pulito, board entro 15 minuti e drift (A1); mail effettiva di UptimeRobot (A2); prova completa del Verification Plan (A3); deploy effettivi e blocco dei deploy dal 22 dicembre.
+- scelta: il backend del manifest è la variabile `${...}` dichiarata in `environment.variables` con default `https://helmuth-dev.fly.dev`; il deploy di produzione la imposta a `https://helmuth-prod.fly.dev` (manifest variables della Forge CLI, verificate nella documentazione).
+- produzione (2026-12-18, approvata dall'utente): branch Neon `helmuth-prod` (dal branch `production`, che è quello di sviluppo) con database vuoto `helmuth_prod`; il piano gratuito non permette di cambiare il tempo di sospensione di Neon. App Fly `helmuth-prod` con i segreti di `helmuth-dev` tranne `DATABASE_URL` e una `TOKEN_ENCRYPTION_KEY` nuova; deploy con migrazioni, ridotta a una macchina (Fly ne crea due di default); `/health` e `/health/budget` rispondono `ok`. Forge: `npm run deploy:production` riuscito al secondo tentativo (il primo si è interrotto per un errore di rete), versione 2.0.0 nell'ambiente production.
 
 
 ## T22 · Board con l'aspetto del prototipo   [fatto]

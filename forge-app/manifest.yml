@@ -147,9 +147,14 @@ resources:
   - key: space-link
     path: static/space-link
 
+environment:
+  variables:
+    - key: HELMUTH_BACKEND_URL
+      default: https://helmuth-dev.fly.dev
+
 remotes:
   - key: helmuth-backend
-    baseUrl: https://helmuth-dev.fly.dev
+    baseUrl: ${HELMUTH_BACKEND_URL}
     operations:
       - compute
       - storage
