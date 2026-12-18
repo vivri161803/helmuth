@@ -619,7 +619,7 @@ Registro:
 - MINORI (non corretti): (1) la pulizia dei siti inattivi non esclude i tenant con un job `queued` o `running`, e un job in corso fallirebbe scrivendo su righe cancellate (pulizia spenta di default, caso improbabile); (2) un account anonimizzato ha `closed_at` e non si segnala più: eventi nuovi con lo stesso id resterebbero in chiaro (Atlassian non riusa gli id); (3) `_report_personal_data` intercetta solo gli errori Atlassian: un errore del database durante l'anonimizzazione fa fallire il replay, mentre le scelte dicono che il reporting non ferma il replay.
 - **Chiusura (2026-12-12):** sha finale a37b989 (codice), review senza fix. A1, A2, A3, A4 soddisfatti. Deviazione D21 accettata, design doc invariato.
 
-## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [attesa-umano]
+## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [fatto]
 Tipo: fetta verticale
 Fonte: CUJ 1; G8; Technical Plan, «Teamwork Graph nel piano»; Riferimento di dominio, «Teamwork Graph»; Decisioni (D14); Piano, `GET /api/setup/suggested-docs`, file 11 (tile e documenti), 28 (`twg.py`), 41
 Dipende da: T9
@@ -658,7 +658,8 @@ Registro:
 - Correzioni: un file del repository prende la data dell'ultimo commit che lo ha cambiato (`filehistory` di Bitbucket), con la riga `demo_date` del messaggio se c'è, e la data del commit di testa se la chiamata fallisce; query curate senza `id` e `data`, `PAGE_SIZE` a 25. Test nuovi in `test_extract.py` e `test_t20_twg_module.py`; suite backend 507 verde. Le query persistite restituiscono al massimo 25 righe per chiamata (nessuna paginazione con `after`): basta per lo scenario, da rivedere per progetti grandi.
 - Terza prova su gr161803/LEDG (2026-12-18): A1 ✅, il wizard propone le 4 pagine collegate dalle issue (Architecture sync, ADR-007, Release retrospective, Observability review). A4: in `link_map` 12 archi `twg` repo → PR e 25 issue → persona; gli archi issue → PR e issue → pagina trovati dal Teamwork Graph coincidono con quelli degli identificativi e restano nella riga `payload` (una riga per arco). A3 ancora senza transizioni: le 4 pagine proposte erano rimaste selezionate come spec (40 decisioni) e hanno la data vera del 12/12, che torna a essere il tempo zero. Per la prova di A3 vanno deselezionate. Bug corretto: «Open» delle pagine proposte non apriva nulla nell'iframe di Forge; ora usa `SourceLink` (`router.open`), test in `setup/DocumentStepOpen.test.tsx`.
 - Bug trovato, non corretto: nel wizard la ricerca delle fonti della tile risponde 404 (`/api/sources/search` cerca la board, che non esiste ancora); le fonti si aggiungono a mano.
-- Da fare per chiudere: cancellare la board LEDG e rifarla con la spec (pagina 2621441), confermare la baseline, «Aggiorna»; poi leggere nel log il motivo degli errori del Teamwork Graph (A1, A4) e controllare drift (A3) e archi `twg`.
+- Quarta prova su gr161803/LEDG (2026-12-18), con la sola spec: tempo zero 16/10, 36 decisioni, 13 transizioni contro le 15 della board demo HD2. Le 12 deviazioni dello scenario coincidono (stesso esito e stesso ordine); differenze dovute all'estrazione: su LEDG una decisione nuova sul 429 con Retry-After, su HD2 due frasi generiche sul perimetro sostituite e una decisione nuova sul trigger della tabella di audit.
+- **Chiusura (2026-12-18), decisione dell'utente:** A1, A2, A4 soddisfatti; A3 soddisfatto sui drift dello scenario (le differenze vengono dalla variabilità dell'estrazione, non dallo scenario). Restano aperti, non bloccanti: la ricerca delle fonti nel wizard risponde 404 (sopra); le query persistite del Teamwork Graph si fermano a 25 righe per chiamata, senza paginazione.
 
 ## T21 · Produzione, installazione dei giudici e prova completa   [todo]
 Tipo: fetta verticale
