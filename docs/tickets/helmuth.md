@@ -681,6 +681,10 @@ Registro:
 - Non testabili in automatico: installazione dal link su un sito pulito, board entro 15 minuti e drift (A1); mail effettiva di UptimeRobot (A2); prova completa del Verification Plan (A3); deploy effettivi e blocco dei deploy dal 22 dicembre.
 - scelta: il backend del manifest è la variabile `${...}` dichiarata in `environment.variables` con default `https://helmuth-dev.fly.dev`; il deploy di produzione la imposta a `https://helmuth-prod.fly.dev` (manifest variables della Forge CLI, verificate nella documentazione).
 - produzione (2026-12-18, approvata dall'utente): branch Neon `helmuth-prod` (dal branch `production`, che è quello di sviluppo) con database vuoto `helmuth_prod`; il piano gratuito non permette di cambiare il tempo di sospensione di Neon. App Fly `helmuth-prod` con i segreti di `helmuth-dev` tranne `DATABASE_URL` e una `TOKEN_ENCRYPTION_KEY` nuova; deploy con migrazioni, ridotta a una macchina (Fly ne crea due di default); `/health` e `/health/budget` rispondono `ok`. Forge: `npm run deploy:production` riuscito al secondo tentativo (il primo si è interrotto per un errore di rete), versione 2.0.0 nell'ambiente production.
+- link di installazione generato dall'utente nella developer console (Jira e Confluence) e messo nel README.
+- esecutore: claude — feat 6dc1220; suite backend 534, frontend 294 verdi; test congelati invariati.
+- review: correttezza DA SISTEMARE, conformità OK. IMPORTANTE (correttezza): il default della variabile è il backend di sviluppo, quindi un `forge deploy -e production` lanciato a mano, o uno `npm run deploy` con `HELMUTH_BACKEND_URL` rimasta esportata nella shell, punterebbe all'ambiente sbagliato.
+- giro di fix: anche lo script `deploy` fissa `HELMUTH_BACKEND_URL=https://helmuth-dev.fly.dev`; il README avverte di fare sempre il deploy con i due script.
 
 
 ## T22 · Board con l'aspetto del prototipo   [fatto]

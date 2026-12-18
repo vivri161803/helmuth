@@ -94,7 +94,7 @@ npm run deploy
 forge install
 ```
 
-`npm run deploy` builds the board and deploys to the development environment, whose remote is `https://helmuth-dev.fly.dev`. `npm run deploy:production` deploys to the production environment with the remote set to `https://helmuth-prod.fly.dev` (the manifest reads it from `HELMUTH_BACKEND_URL`).
+`npm run deploy` builds the board and deploys to the development environment, whose remote is `https://helmuth-dev.fly.dev`. `npm run deploy:production` deploys to the production environment with the remote set to `https://helmuth-prod.fly.dev` (the manifest reads it from `HELMUTH_BACKEND_URL`). Always deploy through these two scripts: a bare `forge deploy -e production` would publish an app that calls the development backend.
 
 ### Checks
 
