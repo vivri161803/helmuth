@@ -568,3 +568,7 @@ textarea {
   margin: 8px 0 0;
   color: var(--hm-muted);
 }
+
+.setup-open-link {
+  font-size: 12px;
+}

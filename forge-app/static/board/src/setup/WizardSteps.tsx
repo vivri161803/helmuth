@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { SuggestedPage, TileSpec } from '../api/client';
 import { TileEditor } from './TileEditor';
+import { SourceLink } from '../panel/SourceLink';
 import { DocumentsGuide, TilesGuide } from './WizardGuide';
 
 const GRID_RADIUS = 12;
@@ -221,9 +222,9 @@ export function DocumentStep({
                 />
                 {page.title}
               </label>
-              <a href={page.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+              <SourceLink url={page.url} className="setup-open-link">
                 Open
-              </a>
+              </SourceLink>
             </li>
           ))}
         </ul>
