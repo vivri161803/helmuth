@@ -662,7 +662,7 @@ Registro:
 - Quarta prova su gr161803/LEDG (2026-12-18), con la sola spec: tempo zero 16/10, 36 decisioni, 13 transizioni contro le 15 della board demo HD2. Le 12 deviazioni dello scenario coincidono (stesso esito e stesso ordine); differenze dovute all'estrazione: su LEDG una decisione nuova sul 429 con Retry-After, su HD2 due frasi generiche sul perimetro sostituite e una decisione nuova sul trigger della tabella di audit.
 - **Chiusura (2026-12-18), decisione dell'utente:** A1, A2, A4 soddisfatti; A3 soddisfatto sui drift dello scenario (le differenze vengono dalla variabilità dell'estrazione, non dallo scenario). Restano aperti, non bloccanti: la ricerca delle fonti nel wizard risponde 404 (sopra, poi corretto); le query persistite del Teamwork Graph si fermano a 25 righe per chiamata, senza paginazione.
 
-## T21 · Produzione, installazione dei giudici e prova completa   [todo]
+## T21 · Produzione, installazione dei giudici e prova completa   [in-corso]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
 Dipende da: T6, T12, T13, T14, T15, T20, T28, T29
@@ -676,6 +676,7 @@ Accettazione:
 Fuori scope: video (attività manuale, vedi Domande aperte); server MCP (T17) e pannello della issue (T18), esclusi (D27).
 Registro:
 - Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
+- base: a34e373
 
 
 ## T22 · Board con l'aspetto del prototipo   [fatto]
