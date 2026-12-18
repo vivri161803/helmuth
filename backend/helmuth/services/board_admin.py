@@ -16,6 +16,7 @@ from helmuth.services.baseline import start_replay
 from helmuth.tenancy import RequestContext, find_board
 
 PROJECT_ADMIN = "ADMINISTER_PROJECTS"
+JIRA_ADMIN = "ADMINISTER"
 ACTIVE_JOB_STATUSES = ("queued", "running")
 
 
@@ -36,6 +37,8 @@ async def _require_project_admin(ctx: RequestContext, project_key: str) -> None:
     client = JiraClient(cloud_id_from_api_base_url(ctx.invocation.api_base_url), token)
     try:
         missing = await client.missing_permissions(project_key, [PROJECT_ADMIN])
+        if missing:
+            missing = await client.missing_permissions(project_key, [JIRA_ADMIN])
     except AtlassianTokenRejected as error:
         raise ApiError(403, "forbidden", "Your Jira authorization expired") from error
     except AtlassianError as error:

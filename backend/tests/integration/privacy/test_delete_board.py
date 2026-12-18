@@ -84,6 +84,19 @@ def test_t19_a2_utente_senza_permesso_riceve_403_forbidden_e_i_dati_restano(
     assert tenant_rows(pg, populated.tenant_a) == populated.before_a
 
 
+def test_t20_un_amministratore_di_jira_senza_permesso_sul_progetto_cancella_la_board(
+    populated, jira, pg, user_headers
+):
+    jira.admin = False
+    jira.jira_admin = True
+
+    response = _delete(populated, user_headers)
+
+    assert 200 <= response.status_code < 300
+    asked = [dict(q.url.params)["permissions"] for q in jira.permission_queries]
+    assert asked[-2:] == ["ADMINISTER_PROJECTS", "ADMINISTER"]
+
+
 def test_t19_a2_senza_board_risponde_404_no_board(client, user_headers, jira):
     response = client.delete("/api/board", headers=user_headers)
 

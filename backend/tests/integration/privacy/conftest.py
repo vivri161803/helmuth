@@ -31,6 +31,7 @@ class PrivacyJira(WritableJira):
     def __init__(self) -> None:
         super().__init__()
         self.admin = True
+        self.jira_admin = False
         self.permission_queries: list[httpx.Request] = []
 
     def _as_user(self, request: httpx.Request) -> httpx.Response:
@@ -38,7 +39,10 @@ class PrivacyJira(WritableJira):
         if request.method == "GET" and rest == "/mypermissions":
             self.permission_queries.append(request)
             wanted = [n for n in request.url.params.get("permissions", "").split(",") if n]
-            granted = {name: {"havePermission": self.admin} for name in wanted}
+            granted = {
+                name: {"havePermission": self.admin or (name == "ADMINISTER" and self.jira_admin)}
+                for name in wanted
+            }
             return httpx.Response(200, json={"permissions": granted}, request=request)
         return super()._as_user(request)
 
