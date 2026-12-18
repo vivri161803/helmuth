@@ -662,7 +662,7 @@ Registro:
 - Quarta prova su gr161803/LEDG (2026-12-18), con la sola spec: tempo zero 16/10, 36 decisioni, 13 transizioni contro le 15 della board demo HD2. Le 12 deviazioni dello scenario coincidono (stesso esito e stesso ordine); differenze dovute all'estrazione: su LEDG una decisione nuova sul 429 con Retry-After, su HD2 due frasi generiche sul perimetro sostituite e una decisione nuova sul trigger della tabella di audit.
 - **Chiusura (2026-12-18), decisione dell'utente:** A1, A2, A4 soddisfatti; A3 soddisfatto sui drift dello scenario (le differenze vengono dalla variabilità dell'estrazione, non dallo scenario). Restano aperti, non bloccanti: la ricerca delle fonti nel wizard risponde 404 (sopra, poi corretto); le query persistite del Teamwork Graph si fermano a 25 righe per chiamata, senza paginazione.
 
-## T21 · Produzione, installazione dei giudici e prova completa   [in-corso]
+## T21 · Produzione, installazione dei giudici e prova completa   [attesa-umano]
 Tipo: fetta verticale
 Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
 Dipende da: T6, T12, T13, T14, T15, T20, T28, T29
@@ -685,6 +685,11 @@ Registro:
 - esecutore: claude — feat 6dc1220; suite backend 534, frontend 294 verdi; test congelati invariati.
 - review: correttezza DA SISTEMARE, conformità OK. IMPORTANTE (correttezza): il default della variabile è il backend di sviluppo, quindi un `forge deploy -e production` lanciato a mano, o uno `npm run deploy` con `HELMUTH_BACKEND_URL` rimasta esportata nella shell, punterebbe all'ambiente sbagliato.
 - giro di fix: anche lo script `deploy` fissa `HELMUTH_BACKEND_URL=https://helmuth-dev.fly.dev`; il README avverte di fare sempre il deploy con i due script.
+- verifica: correttezza OK (rilievo chiuso), conformità OK; nessun rilievo nuovo. Resta noto, accettato dai revisori: un `forge deploy -e production` lanciato a mano ricade ancora sul backend di sviluppo, e il README lo dice.
+- **Aperto, in attesa dell'utente (prove manuali):**
+  1. *A2:* creare il monitor UptimeRobot (Keyword su `https://helmuth-prod.fly.dev/health/budget`, keyword `"status":"ok"`, avviso se manca, ogni 120 minuti, mail dell'autore) e verificare che la mail arrivi con il backend fermo.
+  2. *A1 e A3:* su un sito Atlassian pulito, installazione dal link del README, «Load demo project» entro 15 minuti, baseline e drift, issue nuova più «Refresh», repository vero, disinstallazione con i dati del sito cancellati in `helmuth-prod`.
+  3. Dopo la prova: blocco dei deploy di produzione dal 22 dicembre (D26).
 
 
 ## T22 · Board con l'aspetto del prototipo   [fatto]
