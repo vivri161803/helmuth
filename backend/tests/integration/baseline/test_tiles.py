@@ -79,7 +79,7 @@ def _delete_and_wait(baseline, tile_id):
     return response
 
 
-def test_t16_a1_crea_la_tile_nel_punto_scelto_con_i_campi_dell_editor(baseline):
+def test_t16_a1_creates_tile_at_chosen_spot_with_editor_fields(baseline):
     board = _confirm(baseline)
     q, r = _free_point(board)
     response = _create(baseline, _spec(q, r, title="Storage", color="avorio"))
@@ -97,7 +97,7 @@ def test_t16_a1_crea_la_tile_nel_punto_scelto_con_i_campi_dell_editor(baseline):
     assert len(after) == len(board["tiles"]) + 1
 
 
-def test_t16_a1_scrive_un_solo_fatto_tile_created_e_un_passo_in_timeline(baseline, pg):
+def test_t16_a1_writes_one_tile_created_fact_and_one_timeline_step(baseline, pg):
     board = _confirm(baseline)
     q, r = _free_point(board)
     created = _create(baseline, _spec(q, r)).json()
@@ -109,7 +109,7 @@ def test_t16_a1_scrive_un_solo_fatto_tile_created_e_un_passo_in_timeline(baselin
     assert steps[-1]["type"] == "tile_created"
 
 
-def test_t16_a1_la_nuova_tile_non_sposta_le_pedine_esistenti(baseline):
+def test_t16_a1_new_tile_does_not_move_existing_pawns(baseline):
     board = _confirm(baseline)
     before = {d["id"]: (d["tile_id"], d["slot"]) for d in board["decisions"]}
     q, r = _free_point(board)
@@ -118,7 +118,7 @@ def test_t16_a1_la_nuova_tile_non_sposta_le_pedine_esistenti(baseline):
     assert after == before
 
 
-def test_t16_a1_titolo_o_descrizione_vuoti_risultano_422_e_non_scrivono(baseline, pg):
+def test_t16_a1_empty_title_or_description_give_422_and_do_not_write(baseline, pg):
     board = _confirm(baseline)
     q, r = _free_point(board)
     events = pg.count("events")
@@ -130,7 +130,7 @@ def test_t16_a1_titolo_o_descrizione_vuoti_risultano_422_e_non_scrivono(baseline
     assert len(baseline.board()["tiles"]) == len(board["tiles"])
 
 
-def test_t16_a4_posizione_occupata_risponde_409_position_taken_e_non_scrive(baseline, pg):
+def test_t16_a4_taken_position_returns_409_position_taken_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     taken = board["tiles"][0]
     events = pg.count("events")
@@ -143,7 +143,7 @@ def test_t16_a4_posizione_occupata_risponde_409_position_taken_e_non_scrive(base
     assert len(baseline.board()["tiles"]) == len(board["tiles"])
 
 
-def test_t16_a4_fuori_dal_piano_risponde_422_validation_error_e_non_scrive(baseline, pg):
+def test_t16_a4_off_the_plane_returns_422_validation_error_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     events = pg.count("events")
     for q, r in ((12, 12), (7, 6), (13, 0), (-12, -1)):
@@ -156,7 +156,7 @@ def test_t16_a4_fuori_dal_piano_risponde_422_validation_error_e_non_scrive(basel
     assert len(baseline.board()["tiles"]) == len(board["tiles"])
 
 
-def test_t16_a2_cancellare_risponde_job_id_e_scrive_tile_deleted(baseline, pg):
+def test_t16_a2_delete_returns_job_id_and_writes_tile_deleted(baseline, pg):
     board = _confirm(baseline)
     tile = _tile_id(pg, "Data model")
     response = _delete(baseline, tile)
@@ -169,7 +169,7 @@ def test_t16_a2_cancellare_risponde_job_id_e_scrive_tile_deleted(baseline, pg):
     assert len(baseline.board()["tiles"]) == len(board["tiles"]) - 1
 
 
-def test_t16_a2_le_pedine_della_tile_cancellata_passano_in_other(baseline, pg):
+def test_t16_a2_pawns_of_deleted_tile_move_to_other(baseline, pg):
     _confirm(baseline)
     tile = _tile_id(pg, "Data model")
     postgres = _decisions(baseline)[POSTGRES_STATEMENT]
@@ -180,7 +180,7 @@ def test_t16_a2_le_pedine_della_tile_cancellata_passano_in_other(baseline, pg):
     assert moved["tile_id"] is None
 
 
-def test_t16_a2_dopo_il_job_la_pedina_ha_la_tile_proposta_da_confermare(baseline, pg):
+def test_t16_a2_after_job_pawn_has_proposed_tile_to_confirm(baseline, pg):
     board = _confirm(baseline)
     q, r = _free_point(board)
     storage = _create(baseline, _spec(q, r)).json()["id"]
@@ -201,7 +201,7 @@ def test_t16_a2_dopo_il_job_la_pedina_ha_la_tile_proposta_da_confermare(baseline
     assert _decisions(baseline)[POSTGRES_STATEMENT]["tile_id"] is None
 
 
-def test_t16_a2_la_proposta_e_una_transizione_confirms_a_stato_invariato(baseline, pg):
+def test_t16_a2_proposal_is_a_confirms_transition_with_unchanged_state(baseline, pg):
     board = _confirm(baseline)
     q, r = _free_point(board)
     _create(baseline, _spec(q, r))
@@ -212,7 +212,7 @@ def test_t16_a2_la_proposta_e_una_transizione_confirms_a_stato_invariato(baselin
     assert item["from_state"] == item["to_state"] == postgres["state"]
 
 
-def test_t16_a2_senza_tile_adatta_la_pedina_resta_in_other_senza_proposta(baseline, pg):
+def test_t16_a2_without_suitable_tile_pawn_stays_in_other_without_proposal(baseline, pg):
     _confirm(baseline)
     tile = _tile_id(pg, "Architecture")
     kafka = _decisions(baseline)[KAFKA_STATEMENT]
@@ -230,7 +230,7 @@ def test_t16_a2_senza_tile_adatta_la_pedina_resta_in_other_senza_proposta(baseli
     assert row["needs_reassign"] is False
 
 
-def test_t16_a2_il_job_non_crea_tile_e_non_tocca_le_altre_pedine(baseline, pg):
+def test_t16_a2_job_creates_no_tile_and_leaves_other_pawns(baseline, pg):
     board = _confirm(baseline)
     tiles_before = len(board["tiles"])
     other = {
@@ -245,7 +245,7 @@ def test_t16_a2_il_job_non_crea_tile_e_non_tocca_le_altre_pedine(baseline, pg):
     assert {d["id"]: d["tile_id"] for d in after["decisions"] if d["id"] in other} == other
 
 
-def test_t16_a2_cancellare_una_tile_gia_cancellata_o_inesistente_risponde_404(baseline, pg):
+def test_t16_a2_deleting_already_deleted_or_missing_tile_returns_404(baseline, pg):
     _confirm(baseline)
     tile = _tile_id(pg, "Data model")
     _delete_and_wait(baseline, tile)
@@ -258,7 +258,7 @@ def test_t16_a2_cancellare_una_tile_gia_cancellata_o_inesistente_risponde_404(ba
     assert pg.count("events") == events
 
 
-def test_t16_a2_la_cancellazione_si_vede_come_passo_nella_timeline(baseline, pg):
+def test_t16_a2_deletion_shows_as_timeline_step(baseline, pg):
     board = _confirm(baseline)
     _delete(baseline, _tile_id(pg, "Data model"))
     steps = baseline.board()["steps"]
@@ -266,7 +266,7 @@ def test_t16_a2_la_cancellazione_si_vede_come_passo_nella_timeline(baseline, pg)
     assert "tile_deleted" in [s["type"] for s in steps]
 
 
-def test_t16_a2_il_job_di_riassegnazione_termina_e_non_resta_in_coda(baseline, pg):
+def test_t16_a2_reassignment_job_finishes_and_does_not_stay_queued(baseline, pg):
     _confirm(baseline)
     _delete_and_wait(baseline, _tile_id(pg, "Data model"))
     deadline = time.monotonic() + 10

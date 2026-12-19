@@ -23,7 +23,7 @@ describe('First contact', () => {
     cleanup();
   });
 
-  it('T10-A4 il pannello mostra la data del primo contatto', async () => {
+  it('T10-A4 the panel shows the first contact date', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2025-02-01T09:00:00Z' })],
     });
@@ -32,7 +32,7 @@ describe('First contact', () => {
     expect(within(panel).getByText(/first contact/i).textContent).toContain('2025-02-01');
   });
 
-  it('T10-A4 senza primo contatto il pannello non mostra la riga', async () => {
+  it('T10-A4 without first contact the panel does not show the row', async () => {
     install({ decisions: [makeDecision('d1')] });
     render(<App />);
     const panel = await openPanel('d1');

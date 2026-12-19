@@ -160,7 +160,7 @@ function fillAndCreate(dialog: HTMLElement) {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create the tile' }));
 }
 
-describe('Fonti della tile con ricerca (T27)', () => {
+describe('Tile sources with search (T27)', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -168,7 +168,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     cleanup();
   });
 
-  it('T27-A1 scrivendo due caratteri nel gruppo Confluence compare il menù e la scelta entra nel gruppo', async () => {
+  it('T27-A1 typing two characters in the Confluence group shows the menu and the choice enters the group', async () => {
     install({ answer: () => ({ status: 200, items: [PAGE] }) });
     const dialog = await openEditor();
     type(dialog, CONFLUENCE, 'pay');
@@ -177,7 +177,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'confluence_pages' && c.q === 'pay')).toBe(true);
   });
 
-  it('T27-A1 con un solo carattere non parte nessuna ricerca', async () => {
+  it('T27-A1 with a single character no search starts', async () => {
     install({ answer: () => ({ status: 200, items: [PAGE] }) });
     const dialog = await openEditor();
     type(dialog, CONFLUENCE, 'p');
@@ -186,7 +186,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(within(dialog).queryByText(PAGE.label)).toBeNull();
   });
 
-  it('T27-A1 nel gruppo Jira la ricerca usa il tipo scelto e la scelta entra nel gruppo', async () => {
+  it('T27-A1 in the Jira group the search uses the chosen kind and the choice enters the group', async () => {
     install({
       answer: ({ kind }) => ({
         status: 200,
@@ -208,7 +208,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'jira_components' && c.q === 'bill')).toBe(true);
   });
 
-  it('T27-A1 nel gruppo del repository la ricerca cerca file e cartelle e la scelta entra nel gruppo', async () => {
+  it('T27-A1 in the repository group the search looks for files and folders and the choice enters the group', async () => {
     install({ answer: () => ({ status: 200, items: [FILE] }) });
     const dialog = await openEditor();
     type(dialog, REPO, 'charge');
@@ -217,7 +217,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'repo_paths' && c.q === 'charge')).toBe(true);
   });
 
-  it('T27-A2 Browse nel gruppo Confluence mostra l elenco senza scrivere e permette di sceglierne uno', async () => {
+  it('T27-A2 Browse in the Confluence group shows the list without typing and lets you choose one', async () => {
     install({ answer: () => ({ status: 200, items: [PAGE] }) });
     const dialog = await openEditor();
     expect(browseButtons(dialog)).toHaveLength(3);
@@ -227,7 +227,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'confluence_pages' && c.q === '')).toBe(true);
   });
 
-  it('T27-A2 Browse nel gruppo Jira elenca secondo il tipo scelto', async () => {
+  it('T27-A2 Browse in the Jira group lists by the chosen kind', async () => {
     install({
       answer: ({ kind }) => ({
         status: 200,
@@ -248,7 +248,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'jira_labels' && c.q === '')).toBe(true);
   });
 
-  it('T27-A2 Browse nel gruppo del repository parte dalla radice senza cartella', async () => {
+  it('T27-A2 Browse in the repository group starts at the root without a folder', async () => {
     install({ answer: () => ({ status: 200, items: [FOLDER, FILE] }) });
     const dialog = await openEditor();
     fireEvent.click(browseButtons(dialog)[2]);
@@ -259,7 +259,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(first?.path ?? '').toBe('');
   });
 
-  it('T27-A2 Browse del repository entra in una sottocartella', async () => {
+  it('T27-A2 repository Browse enters a subfolder', async () => {
     install({
       answer: ({ kind, path }) => ({
         status: 200,
@@ -278,7 +278,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     await chip(dialog, /remove src\/payments\/charge\.py/i);
   });
 
-  it('T27-A3 un link riconosciuto aggiunge il riferimento al gruppo giusto', async () => {
+  it('T27-A3 a recognised link adds the reference to the right group', async () => {
     install({
       answer: ({ kind }) => ({ status: 200, items: kind === 'link' ? [EPIC] : [] }),
     });
@@ -294,7 +294,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(sources.confluence_pages).toEqual([]);
   });
 
-  it('T27-A3 un link a un file del repository incollato altrove va nei percorsi', async () => {
+  it('T27-A3 a link to a repository file pasted elsewhere goes to the paths', async () => {
     install({
       answer: ({ kind }) => ({ status: 200, items: kind === 'link' ? [FILE] : [] }),
     });
@@ -303,7 +303,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     await chip(dialog, /remove src\/payments\/charge\.py/i);
   });
 
-  it('T27-A3 un link non riconosciuto mostra un messaggio e non aggiunge nulla', async () => {
+  it('T27-A3 an unrecognised link shows a message and adds nothing', async () => {
     install({ answer: () => ({ status: 200, items: [] }) });
     const dialog = await openEditor();
     paste(dialog, CONFLUENCE, 'https://example.com/some/page');
@@ -312,21 +312,21 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(searchCalls().some((c) => c.kind === 'link')).toBe(true);
   });
 
-  it('T27-A4 se la ricerca risponde con errore l editor dice che non è disponibile', async () => {
+  it('T27-A4 if the search answers with an error the editor says it is not available', async () => {
     install({ answer: () => ({ status: 502 }) });
     const dialog = await openEditor();
     type(dialog, CONFLUENCE, 'pay');
     await within(dialog).findByText(/search .*(not available|unavailable)/i, undefined, WAIT);
   });
 
-  it('T27-A4 se Browse risponde con errore l editor dice che la ricerca non è disponibile', async () => {
+  it('T27-A4 if Browse answers with an error the editor says search is not available', async () => {
     install({ answer: () => ({ status: 502 }) });
     const dialog = await openEditor();
     fireEvent.click(browseButtons(dialog)[2]);
     await within(dialog).findByText(/search .*(not available|unavailable)/i, undefined, WAIT);
   });
 
-  it('T27-A4 con la ricerca non disponibile l inserimento a mano resta possibile', async () => {
+  it('T27-A4 with search unavailable manual entry is still possible', async () => {
     install({ answer: () => ({ status: 502 }) });
     const dialog = await openEditor();
     type(dialog, REPO, 'src/payments/**');
@@ -339,7 +339,7 @@ describe('Fonti della tile con ricerca (T27)', () => {
     expect(sources.repo_paths).toEqual(['src/payments/**']);
   });
 
-  it('T27-A5 i riferimenti scelti dalla ricerca finiscono nelle sources nello stesso formato', async () => {
+  it('T27-A5 references chosen from search end up in sources in the same format', async () => {
     install({
       answer: ({ kind }) => ({
         status: 200,

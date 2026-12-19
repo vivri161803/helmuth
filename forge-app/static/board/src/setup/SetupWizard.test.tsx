@@ -78,7 +78,7 @@ describe('SetupWizard', () => {
     cleanup();
   });
 
-  it('T1-A1 senza board mostra il wizard di configurazione', async () => {
+  it('T1-A1 without a board shows the setup wizard', async () => {
     installBackend({ board: { status: 'none', board_project_key: null, job: null } });
     render(<App />);
     expect(await screen.findByText(/set up helmuth|connect a repository|get started/i)).toBeTruthy();
@@ -87,7 +87,7 @@ describe('SetupWizard', () => {
     expect(JSON.stringify(invokeRemote.mock.calls[0][0])).toContain('HELM');
   });
 
-  it('T1-A2 token non valido mostra l errore e non salva nulla', async () => {
+  it('T1-A2 invalid token shows the error and saves nothing', async () => {
     installBackend({
       board: { status: 'none', board_project_key: null, job: null },
       verify: {
@@ -103,7 +103,7 @@ describe('SetupWizard', () => {
     expect(screen.queryByRole('button', { name: /create board/i })).toBeNull();
   });
 
-  it('T1-A3 board creata mostra le 7 tile nelle loro posizioni e non mostra il token', async () => {
+  it('T1-A3 created board shows the 7 tiles in their positions and does not show the token', async () => {
     const draft = {
       status: 'draft',
       board_project_key: 'HELM',
@@ -151,7 +151,7 @@ describe('SetupWizard', () => {
     expect(screen.queryByDisplayValue(TOKEN)).toBeNull();
   });
 
-  it('T1-A4 board in un altro progetto mostra solo il rimando e non il wizard', async () => {
+  it('T1-A4 board in another project shows only the pointer and not the wizard', async () => {
     installBackend({ board: { status: 'other_project', board_project_key: 'PLAT', job: null } });
     render(<App />);
     expect(await screen.findByText(/PLAT/)).toBeTruthy();
@@ -159,7 +159,7 @@ describe('SetupWizard', () => {
     expect(screen.queryByLabelText(/token/i)).toBeNull();
   });
 
-  it('T1-A4 la seconda board rifiutata con board_exists non lascia il wizard in errore silenzioso', async () => {
+  it('T1-A4 the second board rejected with board_exists does not leave the wizard in a silent error', async () => {
     installBackend({ board: { status: 'none', board_project_key: null, job: null } });
     invokeRemote.mockImplementation(async (call: Call) => {
       if (call.path.startsWith('/api/board')) {

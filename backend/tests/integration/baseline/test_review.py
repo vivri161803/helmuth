@@ -31,7 +31,7 @@ def _parse(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def test_T3_A1_board_attiva_con_solo_le_decisioni_non_scartate_nella_tile_scelta(baseline, pg):
+def test_T3_A1_active_board_with_only_non_discarded_decisions_in_chosen_tile(baseline, pg):
     baseline.run()
     drafts = _by_statement(baseline.draft())
     api_tile = _tile_id(pg, "API & contracts")
@@ -59,7 +59,7 @@ def test_T3_A1_board_attiva_con_solo_le_decisioni_non_scartate_nella_tile_scelta
     assert all(d["origin"] == "baseline" for d in decisions.values())
 
 
-def test_T3_A1_decisioni_scritte_nel_database_e_fatti_nello_event_store(baseline, pg):
+def test_T3_A1_decisions_written_to_database_and_facts_to_event_store(baseline, pg):
     baseline.run()
     drafts = _by_statement(baseline.draft())
     _review(
@@ -80,7 +80,7 @@ def test_T3_A1_decisioni_scritte_nel_database_e_fatti_nello_event_store(baseline
     )
 
 
-def test_T3_A2_bozze_non_riviste_sono_accettate_alla_conferma(baseline, pg):
+def test_T3_A2_unreviewed_drafts_are_accepted_on_confirm(baseline, pg):
     baseline.run()
     drafts = _by_statement(baseline.draft())
     response = _review(
@@ -94,7 +94,7 @@ def test_T3_A2_bozze_non_riviste_sono_accettate_alla_conferma(baseline, pg):
     assert decisions[LICENSE_STATEMENT]["tile_id"] is None
 
 
-def test_T3_A2_conferma_senza_alcuna_azione_accetta_tutte_le_bozze(baseline):
+def test_T3_A2_confirm_without_actions_accepts_all_drafts(baseline):
     baseline.run()
     response = _review(baseline, [])
     assert response.status_code == 200, response.text
@@ -105,7 +105,7 @@ def test_T3_A2_conferma_senza_alcuna_azione_accetta_tutte_le_bozze(baseline):
     }
 
 
-def test_T3_A3_revisione_su_board_attiva_rifiutata_con_invalid_state(baseline, pg):
+def test_T3_A3_review_on_active_board_rejected_with_invalid_state(baseline, pg):
     baseline.run()
     assert _review(baseline, []).status_code == 200
     before = pg.count("events")
@@ -115,7 +115,7 @@ def test_T3_A3_revisione_su_board_attiva_rifiutata_con_invalid_state(baseline, p
     assert pg.count("events") == before
 
 
-def test_T3_A4_primo_passo_della_timeline_datato_al_tempo_zero(baseline):
+def test_T3_A4_first_timeline_step_dated_at_time_zero(baseline):
     baseline.run()
     assert _review(baseline, []).status_code == 200
     board = baseline.board()

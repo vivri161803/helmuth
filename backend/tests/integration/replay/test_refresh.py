@@ -67,20 +67,20 @@ def _parse(value: str) -> dt.datetime:
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def test_T7_refresh_senza_board_risponde_404_no_board(client, headers_a, system_headers):
+def test_T7_refresh_without_board_returns_404_no_board(client, headers_a, system_headers):
     response = client.post("/api/refresh", headers=system_headers)
     assert response.status_code == 404
     assert response.json()["error"] == "no_board"
 
 
-def test_T7_refresh_con_board_in_bozza_risponde_409_invalid_state(stack, pg):
+def test_T7_refresh_with_draft_board_returns_409_invalid_state(stack, pg):
     response = stack.refresh()
     assert response.status_code == 409
     assert response.json()["error"] == "invalid_state"
     assert pg.count("jobs") == 0
 
 
-def test_T7_la_conferma_della_baseline_accoda_il_replay_dal_tempo_zero(stack, pg):
+def test_T7_baseline_confirm_queues_replay_from_time_zero(stack, pg):
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.extract_baseline()
     job_id = stack.confirm()["job_id"]
@@ -94,7 +94,7 @@ def test_T7_la_conferma_della_baseline_accoda_il_replay_dal_tempo_zero(stack, pg
     assert len(_events(pg, "transition_proposed")) == 1
 
 
-def test_T7_aggiorna_avanza_la_data_dell_ultimo_aggiornamento(stack):
+def test_T7_refresh_advances_last_refresh_date(stack):
     stack.activate()
     first = stack.board()["board"]["last_refresh_at"]
     assert first is not None
@@ -103,7 +103,7 @@ def test_T7_aggiorna_avanza_la_data_dell_ultimo_aggiornamento(stack):
     assert _parse(second) > _parse(first)
 
 
-def test_T7_A1_commento_che_propone_mongodb_rende_la_pedina_contestata_da_confermare(stack, pg):
+def test_T7_A1_comment_proposing_mongodb_makes_pawn_challenged_to_confirm(stack, pg):
     stack.activate()
     assert stack.board()["pending_count"] == 0
     before = _fact_count(pg)
@@ -122,7 +122,7 @@ def test_T7_A1_commento_che_propone_mongodb_rende_la_pedina_contestata_da_confer
     assert _fact_count(pg) > before
 
 
-def test_T7_A1_la_transizione_porta_stato_di_partenza_prova_e_verdetto(stack, pg):
+def test_T7_A1_transition_has_starting_state_evidence_and_verdict(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
 
@@ -143,7 +143,7 @@ def test_T7_A1_la_transizione_porta_stato_di_partenza_prova_e_verdetto(stack, pg
     assert evidence["proposes_alternative"] is False
 
 
-def test_T7_A1_un_cambiamento_senza_decisioni_non_produce_fatti(stack, pg):
+def test_T7_A1_change_without_decisions_produces_no_facts(stack, pg):
     stack.activate()
     before = _fact_count(pg)
     stack.jira.add_issue("HELM-1", "Fix the login button colour")
@@ -157,7 +157,7 @@ def test_T7_A1_un_cambiamento_senza_decisioni_non_produce_fatti(stack, pg):
     assert _unprocessed(pg) == 0
 
 
-def test_T7_A2_chiusura_won_t_do_aggiunge_la_prova_e_riporta_a_confermata(stack, pg):
+def test_T7_A2_wont_do_closure_adds_evidence_and_returns_to_confirmed(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -186,7 +186,7 @@ def test_T7_A2_chiusura_won_t_do_aggiunge_la_prova_e_riporta_a_confermata(stack,
     assert stack.board()["pending_count"] == 0
 
 
-def test_T7_A2_il_ritorno_automatico_non_salva_un_esempio_etichettato(stack, pg):
+def test_T7_A2_automatic_return_does_not_save_labelled_example(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -198,7 +198,7 @@ def test_T7_A2_il_ritorno_automatico_non_salva_un_esempio_etichettato(stack, pg)
     assert pg.count("labeled_examples") == 0
 
 
-def test_T7_A2_la_prova_di_chiusura_e_impegnata_e_implica_la_decisione(stack, pg):
+def test_T7_A2_closure_evidence_is_committed_and_implies_decision(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -210,7 +210,7 @@ def test_T7_A2_la_prova_di_chiusura_e_impegnata_e_implica_la_decisione(stack, pg
     assert any(item["committed"] is True and item["nli"] == "entail" for item in evidence)
 
 
-def test_T7_A2_issue_done_che_adotta_mongodb_porta_la_transizione_aperta_a_sostituita(stack, pg):
+def test_T7_A2_done_issue_adopting_mongodb_moves_open_transition_to_superseded(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -245,9 +245,7 @@ def test_T7_A2_issue_done_che_adotta_mongodb_porta_la_transizione_aperta_a_sosti
     )
 
 
-def test_T7_A2_issue_done_che_adotta_mongodb_senza_contestazione_apre_una_transizione_sostituita(
-    stack, pg
-):
+def test_T7_A2_done_issue_adopting_mongodb_without_challenge_opens_superseded_transition(stack, pg):
     stack.activate()
     stack.jira.add_issue(
         "HELM-2",
@@ -268,7 +266,7 @@ def test_T7_A2_issue_done_che_adotta_mongodb_senza_contestazione_apre_una_transi
     assert stack.postgres()["pending_state"] == "superseded"
 
 
-def test_T7_A3_secondo_aggiorna_senza_novita_non_produce_fatti_due_volte(stack, pg):
+def test_T7_A3_second_refresh_without_news_does_not_produce_facts_twice(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -287,7 +285,7 @@ def test_T7_A3_secondo_aggiorna_senza_novita_non_produce_fatti_due_volte(stack, 
     assert stack.board()["pending_count"] == 1
 
 
-def test_T7_A3_raw_events_ha_una_riga_per_evento_anche_se_la_issue_si_rilegge(stack, pg):
+def test_T7_A3_raw_events_has_one_row_per_event_even_if_issue_reread(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.run_refresh()
@@ -310,7 +308,7 @@ def test_T7_A3_raw_events_ha_una_riga_per_evento_anche_se_la_issue_si_rilegge(st
     assert all(row["n"] == 1 for row in again)
 
 
-def test_T7_A3_secondo_aggiorna_durante_un_job_in_corso_restituisce_il_job_in_corso(stack, pg):
+def test_T7_A3_second_refresh_during_running_job_returns_running_job(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     replays_before = pg.rows("SELECT count(*) AS n FROM jobs WHERE type = 'replay'")[0]["n"]
@@ -328,9 +326,7 @@ def test_T7_A3_secondo_aggiorna_durante_un_job_in_corso_restituisce_il_job_in_co
     assert len(_events(pg, "transition_proposed")) == 1
 
 
-def test_T7_A4_modello_non_disponibile_ferma_il_job_e_aggiorna_riprende_dal_primo_non_elaborato(
-    stack, pg
-):
+def test_T7_A4_model_unavailable_stops_job_and_refresh_resumes_from_first_unprocessed(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     _comment_on_new_issue(
@@ -360,7 +356,7 @@ def test_T7_A4_modello_non_disponibile_ferma_il_job_e_aggiorna_riprende_dal_prim
     assert stack.board()["pending_count"] == 1
 
 
-def test_T7_A4_modello_non_disponibile_non_marca_il_cambiamento_in_corso(stack, pg):
+def test_T7_A4_model_unavailable_does_not_mark_current_change(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.models.fail_classification_on["move to MongoDB"] = ModelUnavailable()
@@ -374,7 +370,7 @@ def test_T7_A4_modello_non_disponibile_non_marca_il_cambiamento_in_corso(stack, 
     assert stack.board()["pending_count"] == 0
 
 
-def test_T7_A4_riavvio_durante_l_elaborazione_riprende_senza_scaricare_di_nuovo(stack, pg):
+def test_T7_A4_restart_during_processing_resumes_without_downloading_again(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     stack.models.fail_classification_on["move to MongoDB"] = ModelUnavailable()
@@ -395,7 +391,7 @@ def test_T7_A4_riavvio_durante_l_elaborazione_riprende_senza_scaricare_di_nuovo(
     assert stack.postgres()["pending_state"] == "challenged"
 
 
-def test_T7_A4_riavvio_durante_il_download_fallisce_e_la_board_chiede_di_riaggiornare(stack, pg):
+def test_T7_A4_restart_during_download_fails_and_board_asks_to_refresh_again(stack, pg):
     stack.activate()
     _comment_on_new_issue(stack, "HELM-1", "Let's move to MongoDB")
     orphan = _insert_running_replay(pg, "download")
@@ -416,9 +412,7 @@ def test_T7_A4_riavvio_durante_il_download_fallisce_e_la_board_chiede_di_riaggio
     assert stack.board()["pending_count"] == 1
 
 
-def test_T7_A5_commenti_e_cambi_di_stato_precedenti_al_tempo_zero_non_producono_transizioni(
-    stack, pg
-):
+def test_T7_A5_comments_and_status_changes_before_time_zero_produce_no_transitions(stack, pg):
     stack.activate()
     before = _fact_count(pg)
     stack.jira.add_issue("HELM-1", "Migrate to MongoDB", created=BEFORE_TIME_ZERO)
@@ -440,7 +434,7 @@ def test_T7_A5_commenti_e_cambi_di_stato_precedenti_al_tempo_zero_non_producono_
     assert len(stack.models.judge_calls) == calls
 
 
-def test_T7_A5_issue_creata_da_helmuth_con_il_marcatore_non_produce_transizioni(stack, pg):
+def test_T7_A5_issue_created_by_helmuth_with_marker_produces_no_transitions(stack, pg):
     stack.activate()
     before = _fact_count(pg)
     stack.jira.add_issue(
@@ -459,7 +453,7 @@ def test_T7_A5_issue_creata_da_helmuth_con_il_marcatore_non_produce_transizioni(
     assert len(stack.models.judge_calls) == calls
 
 
-def test_T7_A5_senza_marcatore_la_stessa_issue_produce_la_transizione(stack, pg):
+def test_T7_A5_without_marker_same_issue_produces_transition(stack, pg):
     stack.activate()
     stack.jira.add_issue("HELM-1", "Migrate to MongoDB")
     stack.jira.comment("HELM-1", "Let's move to MongoDB")
@@ -469,7 +463,7 @@ def test_T7_A5_senza_marcatore_la_stessa_issue_produce_la_transizione(stack, pg)
     assert len(_events(pg, "transition_proposed")) == 1
 
 
-def test_T7_replay_legge_tutte_le_pagine_della_ricerca_jira(stack, pg):
+def test_T7_replay_reads_all_pages_of_jira_search(stack, pg):
     stack.activate()
     stack.jira.page_size = 1
     stack.jira.add_issue("HELM-1", "Fix the login button colour")

@@ -119,7 +119,7 @@ describe('BaselineReview', () => {
   });
 
   it(
-    'T2-A1 dopo la creazione avvia l estrazione, mostra l avanzamento e poi le bozze con la citazione evidenziata',
+    'T2-A1 after creation starts the extraction, shows progress and then the drafts with the quote highlighted',
     async () => {
       let created = false;
       let jobPolls = 0;
@@ -215,7 +215,7 @@ describe('BaselineReview', () => {
     30000,
   );
 
-  it('T2-A4 job fallito mostra l errore e Retry extraction richiama l estrazione', async () => {
+  it('T2-A4 failed job shows the error and Retry extraction calls the extraction again', async () => {
     let restarted = false;
     invokeRemote.mockImplementation(async (call: Call) => {
       const method = call.method ?? 'GET';
@@ -262,7 +262,7 @@ describe('BaselineReview', () => {
     );
   });
 
-  it('T2-A3 job fallito per tetto di spesa mostra il messaggio del tetto raggiunto', async () => {
+  it('T2-A3 job failed for the spending cap shows the cap-reached message', async () => {
     invokeRemote.mockImplementation(async (call: Call) => {
       const method = call.method ?? 'GET';
       if (call.path.startsWith('/api/board') && method === 'GET') {

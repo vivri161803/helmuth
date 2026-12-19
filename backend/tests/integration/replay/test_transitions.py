@@ -81,7 +81,7 @@ def _other_tile(stack: Stack) -> str:
     return next(str(t["id"]) for t in stack.board()["tiles"] if str(t["id"]) != str(current))
 
 
-def test_T8_pending_elenca_le_transizioni_provvisorie_con_prove_e_verdetto(stack):
+def test_T8_pending_lists_provisional_transitions_with_evidence_and_verdict(stack):
     item = _challenged(stack)
     decision = stack.postgres()
     assert item["transition_id"] == decision["open_transition_id"]
@@ -97,7 +97,7 @@ def test_T8_pending_elenca_le_transizioni_provvisorie_con_prove_e_verdetto(stack
     assert isinstance(item["last_seq"], int)
 
 
-def test_T8_A1_conferma_rende_definitivo_lo_stato_proposto(stack, pg):
+def test_T8_A1_confirm_makes_proposed_state_final(stack, pg):
     item = _challenged(stack)
 
     response = _confirm(stack, item)
@@ -116,7 +116,7 @@ def test_T8_A1_conferma_rende_definitivo_lo_stato_proposto(stack, pg):
     assert reviewed[0]["actor"] != "system"
 
 
-def test_T8_A1_il_contatore_diminuisce_di_uno_e_la_lista_si_svuota(stack):
+def test_T8_A1_counter_decreases_by_one_and_list_empties(stack):
     item = _challenged(stack)
     assert stack.board()["pending_count"] == 1
 
@@ -126,7 +126,7 @@ def test_T8_A1_il_contatore_diminuisce_di_uno_e_la_lista_si_svuota(stack):
     assert _pending(stack) == []
 
 
-def test_T8_A1_la_conferma_non_salva_un_esempio_etichettato(stack, pg):
+def test_T8_A1_confirm_does_not_save_labelled_example(stack, pg):
     item = _challenged(stack)
 
     assert _confirm(stack, item).status_code == 200
@@ -134,7 +134,7 @@ def test_T8_A1_la_conferma_non_salva_un_esempio_etichettato(stack, pg):
     assert pg.count("labeled_examples") == 0
 
 
-def test_T8_A2_correzione_di_stato_mostra_la_versione_dell_utente(stack, pg):
+def test_T8_A2_state_correction_shows_user_version(stack, pg):
     item = _challenged(stack)
 
     response = _correct(stack, item, state="confirmed")
@@ -153,7 +153,7 @@ def test_T8_A2_correzione_di_stato_mostra_la_versione_dell_utente(stack, pg):
     assert stack.board()["pending_count"] == 0
 
 
-def test_T8_A2_correzione_di_testo_cambia_il_testo_della_pedina(stack, pg):
+def test_T8_A2_text_correction_changes_pawn_text(stack, pg):
     item = _challenged(stack)
 
     response = _correct(
@@ -168,7 +168,7 @@ def test_T8_A2_correzione_di_testo_cambia_il_testo_della_pedina(stack, pg):
     assert payload["corrected_statement"] == "MongoDB is the primary database"
 
 
-def test_T8_A2_correzione_di_tile_sposta_la_pedina_senza_rovina(stack, pg):
+def test_T8_A2_tile_correction_moves_pawn_without_ruin(stack, pg):
     item = _challenged(stack)
     target = _other_tile(stack)
 
@@ -187,7 +187,7 @@ def test_T8_A2_correzione_di_tile_sposta_la_pedina_senza_rovina(stack, pg):
     assert any(step["type"] == "decision_moved" for step in response.json()["steps"])
 
 
-def test_T8_A2_la_correzione_salva_un_esempio_etichettato_di_tipo_relation(stack, pg):
+def test_T8_A2_correction_saves_labelled_example_of_kind_relation(stack, pg):
     item = _challenged(stack)
 
     assert _correct(stack, item, state="confirmed").status_code == 200
@@ -202,7 +202,7 @@ def test_T8_A2_la_correzione_salva_un_esempio_etichettato_di_tipo_relation(stack
     assert _examples(pg, "tile") == []
 
 
-def test_T8_A2_la_correzione_che_cambia_tile_salva_anche_un_esempio_di_tipo_tile(stack, pg):
+def test_T8_A2_correction_changing_tile_also_saves_example_of_kind_tile(stack, pg):
     item = _challenged(stack)
 
     assert _correct(stack, item, tile_id=_other_tile(stack)).status_code == 200
@@ -211,7 +211,7 @@ def test_T8_A2_la_correzione_che_cambia_tile_salva_anche_un_esempio_di_tipo_tile
     assert len(_examples(pg, "tile")) == 1
 
 
-def test_T8_A3_conferma_con_expected_seq_vecchio_risponde_409_stale_seq(stack, pg):
+def test_T8_A3_confirm_with_old_expected_seq_returns_409_stale_seq(stack, pg):
     item = _challenged(stack)
     _adopt_mongodb(stack, "HELM-2")
     assert stack.run_refresh()["status"] == "done"
@@ -236,7 +236,7 @@ def test_T8_A3_conferma_con_expected_seq_vecchio_risponde_409_stale_seq(stack, p
     assert stack.postgres()["open_transition_id"] == item["transition_id"]
 
 
-def test_T8_A3_la_correzione_con_expected_seq_vecchio_e_rifiutata_senza_esempi(stack, pg):
+def test_T8_A3_correction_with_old_expected_seq_rejected_without_examples(stack, pg):
     item = _challenged(stack)
     _adopt_mongodb(stack, "HELM-2")
     stack.run_refresh()
@@ -249,7 +249,7 @@ def test_T8_A3_la_correzione_con_expected_seq_vecchio_e_rifiutata_senza_esempi(s
     assert _events(pg, "transition_reviewed") == []
 
 
-def test_T8_A3_dopo_aver_riletto_la_transizione_la_conferma_riesce(stack, pg):
+def test_T8_A3_after_rereading_transition_confirm_succeeds(stack, pg):
     item = _challenged(stack)
     _adopt_mongodb(stack, "HELM-2")
     stack.run_refresh()
@@ -266,7 +266,7 @@ def test_T8_A3_dopo_aver_riletto_la_transizione_la_conferma_riesce(stack, pg):
     assert item["last_seq"] < fresh["last_seq"]
 
 
-def test_T8_A4_revisione_di_una_transizione_vecchia_risponde_409_invalid_state(stack, pg):
+def test_T8_A4_review_of_old_transition_returns_409_invalid_state(stack, pg):
     old = _challenged(stack)
     assert _correct(stack, old, state="confirmed").status_code == 200
     _comment(stack, "HELM-3")
@@ -285,7 +285,7 @@ def test_T8_A4_revisione_di_una_transizione_vecchia_risponde_409_invalid_state(s
     assert stack.postgres()["open_transition_id"] == newer["transition_id"]
 
 
-def test_T8_A4_la_transizione_nuova_resta_rivedibile(stack):
+def test_T8_A4_new_transition_stays_reviewable(stack):
     old = _challenged(stack)
     assert _correct(stack, old, state="confirmed").status_code == 200
     _comment(stack, "HELM-3")

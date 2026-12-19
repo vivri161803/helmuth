@@ -16,7 +16,7 @@ def _proposals(pg: Any) -> list[dict[str, Any]]:
     return pg.rows("SELECT payload FROM events WHERE type = 'transition_proposed' ORDER BY seq")
 
 
-def test_T9_un_link_remoto_verso_una_pagina_inesistente_non_blocca_aggiorna(
+def test_T9_remote_link_to_missing_page_does_not_block_refresh(
     stack, confluence, fake_bitbucket, pg
 ):
     def missing(request: httpx.Request) -> httpx.Response | None:
@@ -38,9 +38,7 @@ def test_T9_un_link_remoto_verso_una_pagina_inesistente_non_blocca_aggiorna(
     assert len(_proposals(pg)) == 1
 
 
-def test_T9_una_pr_aperta_prima_del_tempo_zero_e_mergiata_dopo_entra_nel_replay(
-    stack, activity, pg
-):
+def test_T9_pr_opened_before_time_zero_and_merged_after_enters_replay(stack, activity, pg):
     stack.activate()
     pr = activity.add_pull_request(
         7,
@@ -59,7 +57,7 @@ def test_T9_una_pr_aperta_prima_del_tempo_zero_e_mergiata_dopo_entra_nel_replay(
     assert proposals[0]["payload"]["to_state"] == "superseded"
 
 
-def test_T9_il_commit_di_merge_senza_chiave_resta_nel_cambiamento_della_pr(stack, activity, pg):
+def test_T9_merge_commit_without_key_stays_in_pr_change(stack, activity, pg):
     stack.activate()
     stack.jira.add_issue("HELM-1", "Database driver", "Which driver should we use for storage?")
     activity.add_commit(SHA, "Squashed changes", {"package.json": PACKAGE_DIFF})

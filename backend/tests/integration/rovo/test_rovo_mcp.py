@@ -69,7 +69,7 @@ def _rovo_actions() -> list[dict[str, Any]]:
     return _manifest()["modules"]["action"]
 
 
-def test_T15_A1_check_against_spec_cita_decisione_sezione_e_link(stack):
+def test_T15_A1_check_against_spec_quotes_decision_section_and_link(stack):
     stack.activate()
     postgres = stack.postgres()
 
@@ -91,7 +91,7 @@ def test_T15_A1_check_against_spec_cita_decisione_sezione_e_link(stack):
     assert "/jira/software/projects/HELM/apps/" in match["board_url"]
 
 
-def test_T15_A1_check_against_spec_testo_coerente_con_la_spec_non_segnala_contraddizioni(stack):
+def test_T15_A1_check_against_spec_text_consistent_with_spec_reports_no_contradiction(stack):
     stack.activate()
 
     response = _call(stack, "check_against_spec", text="We keep using PostgreSQL as the database")
@@ -101,7 +101,7 @@ def test_T15_A1_check_against_spec_testo_coerente_con_la_spec_non_segnala_contra
     assert "challenges" not in relations
 
 
-def test_T15_A1_check_against_spec_senza_testo_risponde_422(stack):
+def test_T15_A1_check_against_spec_without_text_returns_422(stack):
     stack.activate()
 
     response = stack.client.post(
@@ -115,7 +115,7 @@ def test_T15_A1_check_against_spec_senza_testo_risponde_422(stack):
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_T15_A1_senza_fit_valido_risponde_401(stack, action):
+def test_T15_A1_without_valid_fit_returns_401(stack, action):
     stack.activate()
 
     response = stack.client.post(
@@ -128,7 +128,7 @@ def test_T15_A1_senza_fit_valido_risponde_401(stack, action):
     assert response.json()["error"] == "invalid_fit"
 
 
-def test_T15_A1_senza_board_risponde_404_no_board(client, headers_a):
+def test_T15_A1_without_board_returns_404_no_board(client, headers_a):
     response = client.post(
         "/rovo/list_pending_transitions",
         json={"context": _context("list_pending_transitions")},
@@ -139,7 +139,7 @@ def test_T15_A1_senza_board_risponde_404_no_board(client, headers_a):
     assert response.json()["error"] == "no_board"
 
 
-def test_T15_A2_get_drift_summary_elenca_drift_per_tile_e_cambiamenti(stack):
+def test_T15_A2_get_drift_summary_lists_drift_per_tile_and_changes(stack):
     _drifted(stack)
     postgres = stack.postgres()
 
@@ -160,7 +160,7 @@ def test_T15_A2_get_drift_summary_elenca_drift_per_tile_e_cambiamenti(stack):
     assert change["board_url"].endswith(f"?decision={postgres['id']}")
 
 
-def test_T15_A2_get_drift_summary_dopo_una_data_futura_non_elenca_cambiamenti(stack):
+def test_T15_A2_get_drift_summary_after_future_date_lists_no_changes(stack):
     _drifted(stack)
     postgres = stack.postgres()
 
@@ -172,7 +172,7 @@ def test_T15_A2_get_drift_summary_dopo_una_data_futura_non_elenca_cambiamenti(st
     ] == []
 
 
-def test_T15_A2_get_decision_history_porta_fatti_e_prove(stack):
+def test_T15_A2_get_decision_history_has_facts_and_evidence(stack):
     _drifted(stack)
     postgres = stack.postgres()
 
@@ -188,7 +188,7 @@ def test_T15_A2_get_decision_history_porta_fatti_e_prove(stack):
     assert any(f["evidence"] for f in facts)
 
 
-def test_T15_A2_list_pending_transitions_elenca_la_transizione_con_il_link(stack):
+def test_T15_A2_list_pending_transitions_lists_transition_with_link(stack):
     _drifted(stack)
     postgres = stack.postgres()
 
@@ -204,7 +204,7 @@ def test_T15_A2_list_pending_transitions_elenca_la_transizione_con_il_link(stack
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_T15_A3_nessuna_action_scrive_fatti_ne_conferma_transizioni(stack, pg, action):
+def test_T15_A3_no_action_writes_facts_or_confirms_transitions(stack, pg, action):
     _drifted(stack)
     postgres = stack.postgres()
     inputs = {
@@ -225,7 +225,7 @@ def test_T15_A3_nessuna_action_scrive_fatti_ne_conferma_transizioni(stack, pg, a
     assert all(r.method == "GET" for r in stack.jira.requests[writes_before:])
 
 
-def test_T15_A3_le_action_non_cambiano_il_numero_di_transizioni_provvisorie(stack):
+def test_T15_A3_actions_do_not_change_number_of_provisional_transitions(stack):
     _drifted(stack)
     before = stack.client.get("/api/transitions/pending", headers=stack.headers).json()["items"]
     assert len(before) == 1
@@ -241,7 +241,7 @@ def test_T15_A3_le_action_non_cambiano_il_numero_di_transizioni_provvisorie(stac
     assert after == before
 
 
-def test_T15_A4_modello_lento_risponde_502_upstream_error_entro_il_tempo_limite(stack):
+def test_T15_A4_slow_model_returns_502_upstream_error_within_time_limit(stack):
     stack.activate()
     stack.models.delay_seconds = 60.0
 
@@ -256,7 +256,7 @@ def test_T15_A4_modello_lento_risponde_502_upstream_error_entro_il_tempo_limite(
     assert elapsed < TIME_LIMIT_SECONDS
 
 
-def test_T15_A4_tetto_di_spesa_raggiunto_risponde_429_senza_chiamare_i_modelli(stack, pg):
+def test_T15_A4_spending_cap_reached_returns_429_without_calling_models(stack, pg):
     stack.activate()
     tenant_id = pg.rows("SELECT id FROM tenants")[0]["id"]
     pg.rows(
@@ -275,7 +275,7 @@ def test_T15_A4_tetto_di_spesa_raggiunto_risponde_429_senza_chiamare_i_modelli(s
     assert stack.models.judge_calls == []
 
 
-def test_T15_A1_manifest_ha_quattro_moduli_rovo_action_in_sola_lettura():
+def test_T15_A1_manifest_has_four_read_only_rovo_action_modules():
     actions = _rovo_actions()
 
     assert len(actions) == 4
@@ -284,7 +284,7 @@ def test_T15_A1_manifest_ha_quattro_moduli_rovo_action_in_sola_lettura():
     assert {a["endpoint"] for a in actions} == {f"helmuth-rovo-{n}" for n in ACTIONS}
 
 
-def test_T15_A1_manifest_gli_endpoint_rovo_puntano_alle_rotte_del_backend():
+def test_T15_A1_manifest_rovo_endpoints_point_to_backend_routes():
     endpoints = {e["key"]: e for e in _manifest()["modules"]["endpoint"]}
 
     for name in ACTIONS:
@@ -295,7 +295,7 @@ def test_T15_A1_manifest_gli_endpoint_rovo_puntano_alle_rotte_del_backend():
     assert "route" not in endpoints["helmuth-api"]
 
 
-def test_T15_A1_manifest_gli_input_delle_action_sono_quelli_del_design():
+def test_T15_A1_manifest_action_inputs_match_the_design():
     by_endpoint = {a["endpoint"]: a for a in _rovo_actions()}
 
     def names(action: str) -> set[str]:
@@ -307,7 +307,7 @@ def test_T15_A1_manifest_gli_input_delle_action_sono_quelli_del_design():
     assert names("list_pending_transitions") == set()
 
 
-def test_T15_A1_manifest_ha_l_agente_helmuth_con_le_quattro_action():
+def test_T15_A1_manifest_has_helmuth_agent_with_four_actions():
     manifest = _manifest()
     agents = manifest["modules"]["rovo:agent"]
     action_keys = {a["endpoint"]: a["key"] for a in _rovo_actions()}

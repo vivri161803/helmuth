@@ -24,22 +24,22 @@ function renderTile(props: { confirmingDelete?: boolean; hovered?: boolean }) {
   return document.querySelector<HTMLElement>('.hex-tile')!;
 }
 
-describe('Livello della tile con il riquadro di cancellazione', () => {
+describe('Layer of the tile with the delete box', () => {
   afterEach(() => {
     cleanup();
   });
 
-  it('la tile che mostra la conferma sta sopra le altre', () => {
+  it('the tile showing the confirmation sits above the others', () => {
     const confirming = renderTile({ confirmingDelete: true });
     expect(confirming.style.zIndex).toBe('10');
   });
 
-  it('una tile ferma non alza il suo livello', () => {
+  it('a still tile does not raise its layer', () => {
     const idle = renderTile({});
     expect(idle.style.zIndex).toBe('');
   });
 
-  it('la tile sotto il mouse sta sopra le tile ferme ma sotto la conferma', () => {
+  it('the tile under the mouse sits above still tiles but below the confirmation', () => {
     const hovered = renderTile({ hovered: true });
     expect(Number(hovered.style.zIndex)).toBeGreaterThan(0);
     expect(Number(hovered.style.zIndex)).toBeLessThan(10);

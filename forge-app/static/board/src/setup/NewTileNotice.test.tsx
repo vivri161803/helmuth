@@ -64,7 +64,7 @@ async function createPayments() {
   fireEvent.click(within(editor).getByRole('button', { name: 'Create the tile' }));
 }
 
-describe('Avviso dopo la creazione di una tile', () => {
+describe('Notice after creating a tile', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -72,7 +72,7 @@ describe('Avviso dopo la creazione di una tile', () => {
     cleanup();
   });
 
-  it('dopo la creazione spiega che le pedine esistenti restano dove sono', async () => {
+  it('after creation explains that existing pawns stay where they are', async () => {
     install();
     await createPayments();
     const notice = await screen.findByRole('dialog', { name: /payments.*is on the board/i });
@@ -82,7 +82,7 @@ describe('Avviso dopo la creazione di una tile', () => {
     expect(within(notice).getByText(/suggestions to confirm/i)).toBeDefined();
   });
 
-  it('Got it chiude l avviso e la tile resta sulla board', async () => {
+  it('Got it closes the notice and the tile stays on the board', async () => {
     install();
     await createPayments();
     const notice = await screen.findByRole('dialog', { name: /is on the board/i });
@@ -91,7 +91,7 @@ describe('Avviso dopo la creazione di una tile', () => {
     expect(document.querySelector('.hex-tile[data-tile-id="t-new"]')).not.toBeNull();
   });
 
-  it('Esc chiude l avviso', async () => {
+  it('Esc closes the notice', async () => {
     install();
     await createPayments();
     await screen.findByRole('dialog', { name: /is on the board/i });
@@ -99,7 +99,7 @@ describe('Avviso dopo la creazione di una tile', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /is on the board/i })).toBeNull());
   });
 
-  it('se la creazione fallisce l avviso non compare', async () => {
+  it('if creation fails the notice does not appear', async () => {
     install(409);
     await createPayments();
     await screen.findByText(/already taken/i);

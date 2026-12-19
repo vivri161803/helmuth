@@ -45,7 +45,7 @@ def _first_contact_history(stack: Stack) -> Any:
     return response.json()["first_contact"]
 
 
-def test_T25_A3_la_storia_porta_il_primo_contatto_con_pr_titolo_giorni_e_issue(stack, pg):
+def test_T25_A3_history_has_first_contact_with_pr_title_days_and_issue(stack, pg):
     stack.activate()
     _set_time_zero(pg, moment(2025, 3, 7))
     _challenge_postgres(stack)
@@ -73,7 +73,7 @@ def test_T25_A3_la_storia_porta_il_primo_contatto_con_pr_titolo_giorni_e_issue(s
     assert first["issue_link"] == "classifier"
 
 
-def test_T25_A3_per_un_commit_il_riferimento_e_l_hash_corto_e_il_titolo_la_prima_riga(stack, pg):
+def test_T25_A3_for_a_commit_reference_is_short_hash_and_title_first_line(stack, pg):
     stack.activate()
     _set_time_zero(pg, moment(2025, 2, 1))
     _challenge_postgres(stack)
@@ -96,7 +96,7 @@ def test_T25_A3_per_un_commit_il_riferimento_e_l_hash_corto_e_il_titolo_la_prima
     assert first["days_after_spec"] == 0
 
 
-def test_T25_A3_senza_time_zero_i_giorni_dopo_la_spec_sono_nulli(stack, pg):
+def test_T25_A3_without_time_zero_days_after_spec_are_null(stack, pg):
     stack.activate()
     _challenge_postgres(stack)
     _link(pg, "jira:issue:HELM-1", "bitbucket:pr:7", "issue_pr")
@@ -110,7 +110,7 @@ def test_T25_A3_senza_time_zero_i_giorni_dopo_la_spec_sono_nulli(stack, pg):
     assert first["title"] is None
 
 
-def test_T25_A3_senza_fatto_di_primo_contatto_il_campo_e_nullo(stack, pg):
+def test_T25_A3_without_first_contact_fact_field_is_null(stack, pg):
     stack.activate()
     _challenge_postgres(stack)
     assert stack.run_refresh()["status"] == "done"
@@ -118,7 +118,7 @@ def test_T25_A3_senza_fatto_di_primo_contatto_il_campo_e_nullo(stack, pg):
     assert _first_contact_history(stack) is None
 
 
-def test_T25_A3_una_decisione_emerged_risulta_nata_nel_lavoro(stack, pg):
+def test_T25_A3_emerged_decision_is_born_in_the_work(stack, pg):
     stack.activate()
     _add_redis(stack)
     _link(pg, f"jira:issue:{REDIS_ISSUE}", "bitbucket:pr:8", "issue_pr")

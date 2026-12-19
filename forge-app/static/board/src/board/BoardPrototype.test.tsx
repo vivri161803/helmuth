@@ -80,7 +80,7 @@ function dropOn(source: HTMLElement, target: HTMLElement) {
   fireEvent.dragEnd(source, { dataTransfer: transfer });
 }
 
-describe('Board con l aspetto del prototipo', () => {
+describe('Board with the prototype look', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -88,7 +88,7 @@ describe('Board con l aspetto del prototipo', () => {
     cleanup();
   });
 
-  it('T22-A1 in alto compare il titolo della spec', async () => {
+  it('T22-A1 the spec title appears at the top', async () => {
     installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -98,7 +98,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(title.closest('[role="dialog"]')).toBeNull();
   });
 
-  it('T22-A1 in alto compare la data mostrata dalla timeline', async () => {
+  it('T22-A1 the date shown by the timeline appears at the top', async () => {
     installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -110,7 +110,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(outside.length).toBeGreaterThan(0);
   });
 
-  it('T22-A1 la data in alto segue la timeline quando lo slider si sposta', async () => {
+  it('T22-A1 the date at the top follows the timeline when the slider moves', async () => {
     installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -125,7 +125,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(screen.queryAllByText(/2026-01-03/).filter((el) => !timeline.contains(el))).toHaveLength(0);
   });
 
-  it('T22-A1 la legenda elenca i cinque stati con il numero di decisioni di ciascuno', async () => {
+  it('T22-A1 the legend lists the five states with the number of decisions in each', async () => {
     const final = installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -148,7 +148,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(legendEntry('Abandoned').textContent).toMatch(/\b0\b/);
   });
 
-  it('T22-A1 in alto compare il totale delle decisioni in drift', async () => {
+  it('T22-A1 the total of decisions in drift appears at the top', async () => {
     installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -166,7 +166,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(driftEl).toBeDefined();
   });
 
-  it('T22-A2 ogni tile con decisioni porta il titolo e il contatore drift su totale', async () => {
+  it('T22-A2 every tile with decisions has its title and the drift over total counter', async () => {
     installWithSteps();
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -179,11 +179,11 @@ describe('Board con l aspetto del prototipo', () => {
       const tile = tileEl(id);
       expect(within(tile).getByText(title)).toBeTruthy();
       const found = leafWithText(tile, new RegExp(`^\\s*${counter.replace('/', '\\s*/\\s*')}\\s*$`));
-      expect(found, `contatore ${counter} nella tile ${id}`).toBeDefined();
+      expect(found, `counter ${counter} in tile ${id}`).toBeDefined();
     }
   });
 
-  it('T22-A3 trascinando una pedina su un altra tile viene chiamato lo stesso spostamento del menu Move', async () => {
+  it('T22-A3 dragging a pawn onto another tile calls the same move as the Move menu', async () => {
     install({
       decisions: [
         makeDecision('d1', { tile_id: 't-arch', slot: 0 }),
@@ -199,7 +199,7 @@ describe('Board con l aspetto del prototipo', () => {
     await waitFor(() => expect(tileEl('t-data').contains(pawnOf('d1'))).toBe(true));
   });
 
-  it('T22-A3 rilasciata fuori da una tile la pedina non si sposta e non parte nessuna chiamata', async () => {
+  it('T22-A3 dropped outside a tile the pawn does not move and no call is made', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -210,7 +210,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(tileEl('t-arch').contains(pawnOf('d1'))).toBe(true);
   });
 
-  it('T22-A4 il pannello mostra le sezioni In the spec, Today in the work e History', async () => {
+  it('T22-A4 the panel shows the sections In the spec, Today in the work and History', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -233,7 +233,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(within(panel).getByText('Use Kafka for events')).toBeTruthy();
   });
 
-  it('T22-A4 per una transizione definitiva la sezione Realign marca come suggested l azione consigliata', async () => {
+  it('T22-A4 for a final transition the Realign section marks the recommended action as suggested', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -259,7 +259,7 @@ describe('Board con l aspetto del prototipo', () => {
     expect(buttons[0].textContent).toMatch(/Open ticket/);
   });
 
-  it('T22-A4 per una decisione new l azione suggested e Accept', async () => {
+  it('T22-A4 for a new decision the suggested action is Accept', async () => {
     install({
       decisions: [
         makeDecision('d1', {

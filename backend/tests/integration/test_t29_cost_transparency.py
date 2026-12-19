@@ -59,9 +59,7 @@ def test_T29_A1_reset_is_next_utc_midnight(client, headers_a):
     assert resets == tomorrow
 
 
-def test_T29_A2_response_has_todays_spend_of_own_site(
-    client, headers_a, board_body, pg
-):
+def test_T29_A2_response_has_todays_spend_of_own_site(client, headers_a, board_body, pg):
     _board(client, headers_a, board_body)
     assert float(_get(client, headers_a)["budget"]["tenant_spent_usd"]) == 0
     _spend(pg, _tenant_a(pg), "0.12")

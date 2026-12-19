@@ -281,7 +281,7 @@ def _items(client: Any, headers: dict[str, str], kind: str, q: str = "", path: s
     return items
 
 
-def test_T27_A1_pagine_confluence_cercate_per_titolo(client, board):
+def test_T27_A1_confluence_pages_searched_by_title(client, board):
     items = _items(client, board, "confluence_pages", "payments")
     assert len(items) == 1
     assert items[0]["group"] == "confluence_pages"
@@ -289,48 +289,48 @@ def test_T27_A1_pagine_confluence_cercate_per_titolo(client, board):
     assert "Payments runbook" in items[0]["value"]
 
 
-def test_T27_A1_ricerca_confluence_senza_corrispondenze_risponde_vuoto(client, board):
+def test_T27_A1_confluence_search_without_matches_returns_empty(client, board):
     assert _items(client, board, "confluence_pages", "zzzzqq") == []
 
 
-def test_T27_A1_ricerca_confluence_al_massimo_dieci_risultati(client, board, world):
+def test_T27_A1_confluence_search_at_most_ten_results(client, board, world):
     world.extra_pages.update({str(9100 + n): (f"Spec chapter {n}", "ENG") for n in range(12)})
     items = _items(client, board, "confluence_pages", "Spec chapter")
     assert len(items) == 10
     assert all("spec chapter" in item["label"].lower() for item in items)
 
 
-def test_T27_A1_epiche_del_progetto_cercate_per_testo(client, board):
+def test_T27_A1_project_epics_searched_by_text(client, board):
     items = _items(client, board, "jira_epics", "checkout")
     assert [item["value"] for item in items] == ["HELM-1"]
     assert items[0]["group"] == "jira_epics"
     assert "Checkout redesign" in items[0]["label"]
 
 
-def test_T27_A1_ricerca_epiche_non_restituisce_issue_che_non_sono_epiche(client, board):
+def test_T27_A1_epic_search_does_not_return_non_epic_issues(client, board):
     values = [item["value"] for item in _items(client, board, "jira_epics", "rounding")]
     assert "HELM-7" not in values
 
 
-def test_T27_A1_ricerca_epiche_al_massimo_dieci_risultati(client, board, world):
+def test_T27_A1_epic_search_at_most_ten_results(client, board, world):
     world.extra_issues.update({f"HELM-{20 + n}": (f"Wave {n}", "Epic") for n in range(12)})
     items = _items(client, board, "jira_epics", "Wave")
     assert len(items) == 10
 
 
-def test_T27_A1_componenti_del_progetto_cercati(client, board):
+def test_T27_A1_project_components_searched(client, board):
     items = _items(client, board, "jira_components", "bill")
     assert [item["value"] for item in items] == ["billing-api"]
     assert items[0]["group"] == "jira_components"
 
 
-def test_T27_A1_label_del_progetto_cercate(client, board):
+def test_T27_A1_project_labels_searched(client, board):
     items = _items(client, board, "jira_labels", "pay")
     assert [item["value"] for item in items] == ["payments"]
     assert items[0]["group"] == "jira_labels"
 
 
-def test_T27_A1_file_e_cartelle_del_repository_cercati(client, board):
+def test_T27_A1_repository_files_and_folders_searched(client, board):
     items = _items(client, board, "repo_paths", "payments")
     by_value = {item["value"].rstrip("/*"): item for item in items}
     assert "src/payments" in by_value
@@ -341,7 +341,7 @@ def test_T27_A1_file_e_cartelle_del_repository_cercati(client, board):
     assert all("payments" in item["value"].lower() for item in items)
 
 
-def test_T27_A1_ricerca_repository_al_massimo_dieci_risultati(client, board):
+def test_T27_A1_repository_search_at_most_ten_results(client, board):
     for n in range(12):
         TREE[f"src/bulk/part{n}.py"] = "commit_file"
     TREE["src/bulk"] = "commit_directory"
@@ -354,7 +354,7 @@ def test_T27_A1_ricerca_repository_al_massimo_dieci_risultati(client, board):
     assert len(items) == 10
 
 
-def test_T27_A2_browse_confluence_elenca_le_pagine_senza_scrivere(client, board):
+def test_T27_A2_browse_confluence_lists_pages_without_typing(client, board):
     items = _items(client, board, "confluence_pages")
     labels = " ".join(item["label"] for item in items)
     assert "Architecture decisions" in labels
@@ -363,29 +363,29 @@ def test_T27_A2_browse_confluence_elenca_le_pagine_senza_scrivere(client, board)
     assert {item["group"] for item in items} == {"confluence_pages"}
 
 
-def test_T27_A2_browse_epiche_le_elenca_tutte(client, board):
+def test_T27_A2_browse_epics_lists_them_all(client, board):
     items = _items(client, board, "jira_epics")
     assert sorted(item["value"] for item in items) == ["HELM-1", "HELM-2", "HELM-3"]
 
 
-def test_T27_A2_browse_componenti_li_elenca_tutti(client, board):
+def test_T27_A2_browse_components_lists_them_all(client, board):
     items = _items(client, board, "jira_components")
     assert sorted(item["value"] for item in items) == sorted(COMPONENTS)
 
 
-def test_T27_A2_browse_label_le_elenca_tutte(client, board):
+def test_T27_A2_browse_labels_lists_them_all(client, board):
     items = _items(client, board, "jira_labels")
     assert sorted(item["value"] for item in items) == sorted(LABELS)
 
 
-def test_T27_A2_browse_repository_parte_dalla_radice_con_le_cartelle(client, board):
+def test_T27_A2_browse_repository_starts_at_root_with_folders(client, board):
     items = _items(client, board, "repo_paths")
     folders = {item["value"].rstrip("/*") for item in items if item["folder"]}
     assert {"docs", "src"} <= folders
     assert "src/payments" not in {item["value"].rstrip("/*") for item in items}
 
 
-def test_T27_A2_browse_repository_entra_nella_sottocartella(client, board):
+def test_T27_A2_browse_repository_enters_subfolder(client, board):
     items = _items(client, board, "repo_paths", path="src")
     by_value = {item["value"].rstrip("/*"): item for item in items}
     assert by_value["src/payments"]["folder"] is True
@@ -394,7 +394,7 @@ def test_T27_A2_browse_repository_entra_nella_sottocartella(client, board):
     assert "src/payments/charge.py" not in by_value
 
 
-def test_T27_A3_link_pagina_confluence_aggiunge_la_pagina_col_titolo(client, site_board):
+def test_T27_A3_confluence_page_link_adds_page_with_title(client, site_board):
     link = f"{SITE}/wiki/spaces/ENG/pages/9001/Architecture+decisions"
     items = _items(client, site_board, "link", link)
     assert len(items) == 1
@@ -403,7 +403,7 @@ def test_T27_A3_link_pagina_confluence_aggiunge_la_pagina_col_titolo(client, sit
     assert "Architecture decisions" in items[0]["value"]
 
 
-def test_T27_A3_link_epica_jira_va_nel_gruppo_delle_epiche(client, site_board):
+def test_T27_A3_jira_epic_link_goes_to_epics_group(client, site_board):
     items = _items(client, site_board, "link", f"{SITE}/browse/HELM-1")
     assert len(items) == 1
     assert items[0]["group"] == "jira_epics"
@@ -418,7 +418,7 @@ def test_T27_A3_link_issue_jira_riconosciuta(client, site_board):
     assert "HELM-7" in items[0]["value"]
 
 
-def test_T27_A3_link_file_del_repository_va_nei_percorsi(client, site_board):
+def test_T27_A3_repository_file_link_goes_to_paths(client, site_board):
     link = f"{REPO_URL}/src/main/src/payments/charge.py"
     items = _items(client, site_board, "link", link)
     assert len(items) == 1
@@ -427,7 +427,7 @@ def test_T27_A3_link_file_del_repository_va_nei_percorsi(client, site_board):
     assert items[0]["folder"] is False
 
 
-def test_T27_A3_link_cartella_del_repository_segnata_come_cartella(client, site_board):
+def test_T27_A3_repository_folder_link_marked_as_folder(client, site_board):
     link = f"{REPO_URL}/src/main/src/payments/"
     items = _items(client, site_board, "link", link)
     assert len(items) == 1
@@ -436,22 +436,22 @@ def test_T27_A3_link_cartella_del_repository_segnata_come_cartella(client, site_
     assert items[0]["folder"] is True
 
 
-def test_T27_A3_link_non_riconosciuto_risponde_senza_elementi(client, site_board):
+def test_T27_A3_unrecognised_link_returns_no_items(client, site_board):
     assert _items(client, site_board, "link", "https://example.com/some/page") == []
     assert _items(client, site_board, "link", "not a link at all") == []
 
 
-def test_T27_A3_link_di_un_altro_repository_non_e_riconosciuto(client, site_board):
+def test_T27_A3_link_to_another_repository_is_not_recognised(client, site_board):
     link = "https://bitbucket.org/globex/gadgets/src/main/src/payments/charge.py"
     assert _items(client, site_board, "link", link) == []
 
 
-def test_T27_A3_link_di_un_altro_sito_non_e_riconosciuto(client, site_board):
+def test_T27_A3_link_to_another_site_is_not_recognised(client, site_board):
     link = "https://other.example.org/wiki/spaces/ENG/pages/9001/Architecture+decisions"
     assert _items(client, site_board, "link", link) == []
 
 
-def test_T27_A4_tipo_non_valido_risponde_422_validation_error(client, board):
+def test_T27_A4_invalid_kind_returns_422_validation_error(client, board):
     response = _search(client, board, "bogus", "abc")
     assert response.status_code == 422
     body = response.json()
@@ -459,7 +459,7 @@ def test_T27_A4_tipo_non_valido_risponde_422_validation_error(client, board):
     assert set(body) == {"error", "message", "detail"}
 
 
-def test_T27_A4_tipo_mancante_risponde_422_validation_error(client, board):
+def test_T27_A4_missing_kind_returns_422_validation_error(client, board):
     response = client.get("/api/sources/search", params={"q": "abc"}, headers=board)
     assert response.status_code == 422
     assert response.json()["error"] == "validation_error"
@@ -478,7 +478,7 @@ def test_T27_A4_tipo_mancante_risponde_422_validation_error(client, board):
         ("bitbucket", "repo_paths", ""),
     ],
 )
-def test_T27_A4_fonte_che_risponde_con_errore_da_502_upstream_error(
+def test_T27_A4_source_answering_with_error_gives_502_upstream_error(
     client, board, world, failing, kind, q
 ):
     world.failing.add(failing)
@@ -491,7 +491,7 @@ def test_T27_A4_fonte_che_risponde_con_errore_da_502_upstream_error(
     assert SYSTEM_TOKEN not in response.text
 
 
-def test_T27_A5_riferimenti_scelti_dalla_ricerca_finiscono_nelle_sources_della_tile(client, board):
+def test_T27_A5_references_chosen_from_search_end_up_in_tile_sources(client, board):
     page = _items(client, board, "confluence_pages", "payments")[0]
     epic = _items(client, board, "jira_epics", "checkout")[0]
     label = _items(client, board, "jira_labels", "pay")[0]

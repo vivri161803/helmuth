@@ -63,7 +63,7 @@ def utc_today() -> dt.date:
     return dt.datetime.now(dt.UTC).date()
 
 
-def test_T6_A1_spazi_confluence_elencati_con_chiave_e_nome(demo, atlassian):
+def test_T6_A1_confluence_spaces_listed_with_key_and_name(demo, atlassian):
     response = demo.client.get("/api/setup/confluence-spaces", headers=demo.system_headers)
     assert response.status_code == 200, response.text
     spaces = {space["key"]: space["name"] for space in response.json()["spaces"]}
@@ -72,7 +72,7 @@ def test_T6_A1_spazi_confluence_elencati_con_chiave_e_nome(demo, atlassian):
     assert atlassian.writes == []
 
 
-def test_T6_A1_job_arriva_a_done_con_cinque_passi_e_nessun_avviso(demo):
+def test_T6_A1_job_reaches_done_with_five_steps_and_no_warning(demo):
     response = demo.start()
     assert response.status_code in (200, 201, 202), response.text
     job_id = response.json()["job_id"]
@@ -85,7 +85,7 @@ def test_T6_A1_job_arriva_a_done_con_cinque_passi_e_nessun_avviso(demo):
     assert job["result"]["warnings"] == []
 
 
-def test_T6_A1_issue_create_con_descrizione_commenti_e_stato_finale(demo, atlassian, scenario):
+def test_T6_A1_issues_created_with_description_comments_and_final_status(demo, atlassian, scenario):
     demo.run_all()
     keys = key_map(atlassian, scenario)
     assert len(atlassian.issues) == len(scenario["issues"])
@@ -103,14 +103,14 @@ def test_T6_A1_issue_create_con_descrizione_commenti_e_stato_finale(demo, atlass
         assert issue.transitions_done == path
 
 
-def test_T6_A1_issue_create_prima_delle_pagine(demo, atlassian):
+def test_T6_A1_issues_created_before_pages(demo, atlassian):
     demo.run_all()
     last_issue = max(issue.seq for issue in atlassian.issues.values())
     first_page = min(page.seq for page in atlassian.pages.values())
     assert last_issue < first_page
 
 
-def test_T6_A1_proprieta_delle_date_simulate_sulle_issue(demo, atlassian, scenario):
+def test_T6_A1_simulated_date_properties_on_issues(demo, atlassian, scenario):
     demo.run_all()
     keys = key_map(atlassian, scenario)
     for item in scenario["issues"]:
@@ -128,9 +128,7 @@ def test_T6_A1_proprieta_delle_date_simulate_sulle_issue(demo, atlassian, scenar
             assert to_dt(comment_dates[created[0]["id"]]) == to_dt(comment["at"])
 
 
-def test_T6_A1_pagina_di_spec_creata_nello_spazio_scelto_con_data_simulata(
-    demo, atlassian, scenario
-):
+def test_T6_A1_spec_page_created_in_chosen_space_with_simulated_date(demo, atlassian, scenario):
     demo.run_all()
     spec = scenario["spec"]["page"]
     page = atlassian.page_by_title(spec["title"])
@@ -141,7 +139,7 @@ def test_T6_A1_pagina_di_spec_creata_nello_spazio_scelto_con_data_simulata(
     assert to_dt(page.properties["helmuth.demo_date"]) == to_dt(spec["date"])
 
 
-def test_T6_A1_pagine_di_lavoro_con_versioni_chiavi_reali_e_link_remoti(demo, atlassian, scenario):
+def test_T6_A1_work_pages_with_versions_real_keys_and_remote_links(demo, atlassian, scenario):
     demo.run_all()
     keys = key_map(atlassian, scenario)
     for item in scenario["pages"]:
@@ -156,7 +154,7 @@ def test_T6_A1_pagine_di_lavoro_con_versioni_chiavi_reali_e_link_remoti(demo, at
         assert any(page.id in str(link.get("url", "")) for link in links)
 
 
-def test_T6_A1_nessun_segnaposto_resta_nelle_scritture_ne_negli_eventi(demo, atlassian, pg):
+def test_T6_A1_no_placeholder_left_in_writes_or_events(demo, atlassian, pg):
     demo.run_all()
     assert atlassian.writes
     assert all("{{" not in repr(write.body) for write in atlassian.writes)
@@ -165,9 +163,7 @@ def test_T6_A1_nessun_segnaposto_resta_nelle_scritture_ne_negli_eventi(demo, atl
     assert all("{{" not in row["p"] for row in rows)
 
 
-def test_T6_A1_board_demo_in_bozza_con_sette_tile_e_documenti_di_spec(
-    demo, atlassian, scenario, pg
-):
+def test_T6_A1_draft_demo_board_with_seven_tiles_and_spec_documents(demo, atlassian, scenario, pg):
     demo.run_all()
     board = pg.rows("SELECT * FROM boards")
     assert len(board) == 1
@@ -192,7 +188,7 @@ def test_T6_A1_board_demo_in_bozza_con_sette_tile_e_documenti_di_spec(
     assert len(api_board["tiles"]) == 7
 
 
-def test_T6_A1_eventi_bitbucket_con_date_simulate_e_archi_del_grafo(demo, atlassian, scenario, pg):
+def test_T6_A1_bitbucket_events_with_simulated_dates_and_graph_edges(demo, atlassian, scenario, pg):
     demo.run_all()
     keys = key_map(atlassian, scenario)
     events = pg.rows(
@@ -237,7 +233,7 @@ def test_T6_A1_eventi_bitbucket_con_date_simulate_e_archi_del_grafo(demo, atlass
         assert pair in issue_page
 
 
-def test_T6_A1_estrazione_porta_le_decisioni_in_bozza_senza_toccare_bitbucket(
+def test_T6_A1_extraction_brings_draft_decisions_without_touching_bitbucket(
     demo, atlassian, scenario, fake_bitbucket
 ):
     demo.run_all()
@@ -254,7 +250,7 @@ def test_T6_A1_estrazione_porta_le_decisioni_in_bozza_senza_toccare_bitbucket(
     assert board["job"]["status"] == "done"
 
 
-def test_T6_A2_la_board_riporta_il_job_load_demo_appena_avviato(demo):
+def test_T6_A2_board_returns_just_started_load_demo_job(demo):
     response = demo.start()
     job_id = response.json()["job_id"]
     job = demo.board()["job"]
@@ -267,9 +263,7 @@ def test_T6_A2_la_board_riporta_il_job_load_demo_appena_avviato(demo):
     demo.wait_extraction()
 
 
-def test_T6_A3_secondo_caricamento_nello_stesso_giorno_rifiutato_anche_senza_board(
-    demo, atlassian, pg
-):
+def test_T6_A3_second_load_same_day_rejected_even_without_board(demo, atlassian, pg):
     demo.run_all()
     assert tenant_demo_loaded_on(pg) == utc_today()
     pg.rows("DELETE FROM boards RETURNING id")
@@ -283,7 +277,7 @@ def test_T6_A3_secondo_caricamento_nello_stesso_giorno_rifiutato_anche_senza_boa
     assert tenant_demo_loaded_on(pg) == utc_today()
 
 
-def test_T6_A3_caricamento_di_ieri_non_blocca_quello_di_oggi(demo, pg):
+def test_T6_A3_yesterdays_load_does_not_block_todays(demo, pg):
     demo.board()
     pg.rows("UPDATE tenants SET demo_loaded_on = (now() at time zone 'utc')::date - 1 RETURNING id")
     response = demo.start()
@@ -292,7 +286,7 @@ def test_T6_A3_caricamento_di_ieri_non_blocca_quello_di_oggi(demo, pg):
     demo.wait_extraction()
 
 
-def test_T6_A3_caricamento_fallito_prima_della_board_libera_il_limite(demo, atlassian, pg):
+def test_T6_A3_load_failed_before_board_frees_the_limit(demo, atlassian, pg):
     atlassian.fail_page_creation = True
     failed = demo.run()
     assert failed["status"] == "failed"
@@ -309,14 +303,14 @@ def test_T6_A3_caricamento_fallito_prima_della_board_libera_il_limite(demo, atla
     assert tenant_demo_loaded_on(pg) == utc_today()
 
 
-def test_T6_A3_board_esistente_risponde_409_prima_del_limite(demo, pg):
+def test_T6_A3_existing_board_returns_409_before_limit(demo, pg):
     demo.run_all()
     response = demo.start()
     assert response.status_code == 409
     assert response.json()["error"] == "board_exists"
 
 
-def test_T6_A3_tetto_di_spesa_raggiunto_risponde_429_senza_accodare(demo, atlassian, pg):
+def test_T6_A3_spending_cap_reached_returns_429_without_queueing(demo, atlassian, pg):
     demo.board()
     tenant_id = pg.rows("SELECT id FROM tenants")[0]["id"]
     pg.rows(
@@ -332,9 +326,7 @@ def test_T6_A3_tetto_di_spesa_raggiunto_risponde_429_senza_accodare(demo, atlass
     assert tenant_demo_loaded_on(pg) is None
 
 
-def test_T6_A4_senza_permesso_di_creare_issue_il_job_si_ferma_prima_di_scrivere(
-    demo, atlassian, pg
-):
+def test_T6_A4_without_create_issue_permission_job_stops_before_writing(demo, atlassian, pg):
     atlassian.granted = {"TRANSITION_ISSUES", "ADD_COMMENTS", "EDIT_ISSUES"}
     job = demo.run()
     assert job["status"] == "failed"
@@ -351,7 +343,7 @@ def test_T6_A4_senza_permesso_di_creare_issue_il_job_si_ferma_prima_di_scrivere(
     assert tenant_demo_loaded_on(pg) is None
 
 
-def test_T6_A5_senza_stato_wont_do_la_issue_va_in_done_con_risoluzione(demo, atlassian, scenario):
+def test_T6_A5_without_wont_do_status_issue_goes_to_done_with_resolution(demo, atlassian, scenario):
     demo.run_all()
     keys = key_map(atlassian, scenario)
     wont_do = [i for i in scenario["issues"] if final_status(i) == "wont_do"]
@@ -362,9 +354,7 @@ def test_T6_A5_senza_stato_wont_do_la_issue_va_in_done_con_risoluzione(demo, atl
         assert issue.resolution == "Won't Do"
 
 
-def test_T6_A5_senza_risoluzione_wont_do_la_issue_va_in_done_con_etichetta(
-    demo, atlassian, scenario
-):
+def test_T6_A5_without_wont_do_resolution_issue_goes_to_done_with_label(demo, atlassian, scenario):
     atlassian.wont_do_resolution = False
     job = demo.run()
     assert job["status"] == "done"
@@ -381,7 +371,7 @@ def test_T6_A5_senza_risoluzione_wont_do_la_issue_va_in_done_con_etichetta(
     demo.wait_extraction()
 
 
-def test_T6_A5_casi_non_raggiungibili_compaiono_tra_gli_avvisi_del_job(demo, atlassian, scenario):
+def test_T6_A5_unreachable_cases_appear_among_job_warnings(demo, atlassian, scenario):
     atlassian.done_available = False
     job = demo.run()
     assert job["status"] == "done"

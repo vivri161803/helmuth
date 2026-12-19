@@ -7,7 +7,7 @@ vi.mock('@forge/bridge', async () => (await import('../board/boardFixture')).bri
 
 import { App } from '../App';
 
-describe('Barra nel pannello della pedina', () => {
+describe('Bar in the pawn panel', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
     setReducedMotion(false);
@@ -16,7 +16,7 @@ describe('Barra nel pannello della pedina', () => {
     cleanup();
   });
 
-  it('T23-A2 il pannello mostra la barra Reading the history mentre attende la storia', async () => {
+  it('T23-A2 the panel shows the Reading the history bar while waiting for the history', async () => {
     install({ decisions: [makeDecision('d-1')] });
     const base = invokeRemote.getMockImplementation()!;
     const history = deferred<{ status: number; body: unknown }>();

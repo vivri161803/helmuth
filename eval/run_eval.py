@@ -18,12 +18,12 @@ DEFAULT_OUT_DIR = EVAL_DIR / "results"
 DEFAULT_THRESHOLDS_PATH = DEFAULT_OUT_DIR / "thresholds.env"
 
 GOAL_LABELS: dict[str, str] = {
-    "extraction_recall": "Recall estrazione (G2)",
-    "extraction_precision": "Precision estrazione (G2)",
-    "drift_recall": "Recall drift (G3)",
-    "false_drifts": "Falsi drift (G3)",
-    "cost_usd": "Costo replay (USD)",
-    "duration_s": "Durata replay (s)",
+    "extraction_recall": "Extraction recall (G2)",
+    "extraction_precision": "Extraction precision (G2)",
+    "drift_recall": "Drift recall (G3)",
+    "false_drifts": "False drifts (G3)",
+    "cost_usd": "Replay cost (USD)",
+    "duration_s": "Replay duration (s)",
 }
 
 
@@ -138,11 +138,11 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     goals = report["goals"]
 
     lines = [
-        f"# Report di valutazione ({split})",
+        f"# Evaluation report ({split})",
         "",
-        "## Obiettivi",
+        "## Goals",
         "",
-        "| Obiettivo | Valore | Soglia | Esito |",
+        "| Goal | Value | Threshold | Result |",
         "| --- | --- | --- | --- |",
     ]
     for name, goal in goals.items():
@@ -164,7 +164,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     ]
     if prec_all is not None:
         extraction_lines.append(
-            f"- Precision (scenario completo): "
+            f"- Precision (full scenario): "
             f"{prec_all['value']:.1%} ({prec_all['hits']}/{prec_all['total']})"
         )
     extraction_lines.append(
@@ -174,7 +174,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## Estrazione",
+            "## Extraction",
             "",
             *extraction_lines,
             "",
@@ -182,16 +182,16 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             "",
             f"- Recall@{retrieval['k']}: {rk['value']:.1%} ({rk['hits']}/{rk['total']})",
             "",
-            "## Relazioni",
+            "## Relations",
             "",
-            f"- Accuratezza: {acc['value']:.1%} ({acc['hits']}/{acc['total']})",
+            f"- Accuracy: {acc['value']:.1%} ({acc['hits']}/{acc['total']})",
             "",
         ]
     )
 
     labels = relations["labels"]
     matrix = relations["matrix"]
-    lines.append("| Attesa \\ Predetta | " + " | ".join(labels) + " |")
+    lines.append("| Expected \\ Predicted | " + " | ".join(labels) + " |")
     lines.append("| --- | " + " | ".join("---" for _ in labels) + " |")
     for expected in labels:
         row = [str(matrix[expected][predicted]) for predicted in labels]
@@ -204,19 +204,19 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             "",
             f"- Recall ({split}): {d_rec['value']:.1%} ({d_rec['hits']}/{d_rec['total']})",
             (
-                f"- Falsi drift (scenario completo): {f_drifts['value']} "
+                f"- False drifts (full scenario): {f_drifts['value']} "
                 f"({f_drifts['hits']}/{f_drifts['total']})"
             ),
             "",
-            "## Costo e durata",
+            "## Cost and duration",
             "",
             (
-                f"- Costo: ${cost['value']:.4f} su {cost['events']} eventi "
-                f"(${cost['per_event']:.5f}/evento)"
+                f"- Cost: ${cost['value']:.4f} over {cost['events']} events "
+                f"(${cost['per_event']:.5f}/event)"
             ),
             (
-                f"- Durata: {duration['seconds']:.1f}s su {duration['events']} eventi "
-                f"({duration['per_event_seconds']:.2f}s/evento)"
+                f"- Duration: {duration['seconds']:.1f}s over {duration['events']} events "
+                f"({duration['per_event_seconds']:.2f}s/event)"
             ),
             "",
         ]
@@ -225,7 +225,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     thresholds = report.get("thresholds")
     if thresholds:
         source = report.get("thresholds_source", "default")
-        lines.extend(["## Soglie", "", f"- Origine: {source}"])
+        lines.extend(["## Thresholds", "", f"- Source: {source}"])
         ordered = [name for name in NAMES if name in thresholds]
         ordered.extend(name for name in thresholds if name not in ordered)
         for name in ordered:

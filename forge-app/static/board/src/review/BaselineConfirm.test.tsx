@@ -112,7 +112,7 @@ describe('BaselineConfirm', () => {
     cleanup();
   });
 
-  it('T3-A1 scarta una decisione, sposta un altra e conferma: il corpo porta le azioni scelte', async () => {
+  it('T3-A1 discard a decision, move another and confirm: the body carries the chosen actions', async () => {
     install();
     render(<App />);
     await screen.findByText(STATEMENTS[0]);
@@ -137,7 +137,7 @@ describe('BaselineConfirm', () => {
     expect(byId['d-2'].tile_id).toBe('t-1');
   });
 
-  it('T3-A1 accetta esplicitamente una decisione e il corpo la riporta come accept', async () => {
+  it('T3-A1 explicitly accept a decision and the body reports it as accept', async () => {
     install();
     render(<App />);
     await screen.findByText(STATEMENTS[0]);
@@ -152,7 +152,7 @@ describe('BaselineConfirm', () => {
     expect(body.items.find((i) => i.draft_id === 'd-0')?.action).toBe('accept');
   });
 
-  it('T3-A2 mostra quante bozze non riviste saranno accettate prima di inviare', async () => {
+  it('T3-A2 shows how many unreviewed drafts will be accepted before sending', async () => {
     install();
     render(<App />);
     await screen.findByText(STATEMENTS[0]);
@@ -164,7 +164,7 @@ describe('BaselineConfirm', () => {
     expect(reviewCalls()).toHaveLength(0);
   });
 
-  it('T3-A2 dopo l avviso la conferma invia la richiesta con confirm vero', async () => {
+  it('T3-A2 after the warning the confirm sends the request with confirm true', async () => {
     install();
     render(<App />);
     await screen.findByText(STATEMENTS[0]);
@@ -180,7 +180,7 @@ describe('BaselineConfirm', () => {
     expect((reviewCalls()[0].body as ReviewBody).confirm).toBe(true);
   });
 
-  it('T3-A3 se il backend rifiuta con invalid_state la pagina mostra l errore', async () => {
+  it('T3-A3 if the backend rejects with invalid_state the page shows the error', async () => {
     install({
       status: 409,
       body: { error: 'invalid_state', message: 'The baseline was already confirmed', detail: null },

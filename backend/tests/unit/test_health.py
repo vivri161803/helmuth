@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 
-def test_T0_A2_health_risponde_200():
+def test_T0_A2_health_returns_200():
     from helmuth.main import app
 
     client = TestClient(app)
@@ -9,7 +9,7 @@ def test_T0_A2_health_risponde_200():
     assert response.status_code == 200
 
 
-def test_T0_A2_health_non_richiede_fit():
+def test_T0_A2_health_does_not_require_fit():
     from helmuth.main import app
 
     client = TestClient(app)

@@ -16,9 +16,7 @@ def _age(pg, tenant_id, days):
     )
 
 
-def test_t19_a4_con_la_pulizia_accesa_il_sito_inattivo_da_oltre_30_giorni_viene_cancellato(
-    populated, pg, monkeypatch
-):
+def test_t19_a4_with_purge_on_site_inactive_over_30_days_is_deleted(populated, pg, monkeypatch):
     monkeypatch.setenv("PURGE_INACTIVE_ENABLED", "true")
     _age(pg, populated.tenant_a, 31)
     _age(pg, populated.tenant_b, 1)
@@ -30,7 +28,7 @@ def test_t19_a4_con_la_pulizia_accesa_il_sito_inattivo_da_oltre_30_giorni_viene_
     assert all(count == 0 for count in after.values()), after
 
 
-def test_t19_a4_i_siti_attivi_restano(populated, pg, monkeypatch):
+def test_t19_a4_active_sites_remain(populated, pg, monkeypatch):
     monkeypatch.setenv("PURGE_INACTIVE_ENABLED", "true")
     _age(pg, populated.tenant_a, 31)
     _age(pg, populated.tenant_b, 29)
@@ -40,7 +38,7 @@ def test_t19_a4_i_siti_attivi_restano(populated, pg, monkeypatch):
     assert tenant_rows(pg, populated.tenant_b) == populated.before_b
 
 
-def test_t19_a4_con_la_pulizia_spenta_i_dati_restano(populated, pg, monkeypatch):
+def test_t19_a4_with_purge_off_data_remains(populated, pg, monkeypatch):
     monkeypatch.setenv("PURGE_INACTIVE_ENABLED", "false")
     _age(pg, populated.tenant_a, 90)
     _age(pg, populated.tenant_b, 90)
@@ -52,7 +50,7 @@ def test_t19_a4_con_la_pulizia_spenta_i_dati_restano(populated, pg, monkeypatch)
     assert tenant_rows(pg, populated.tenant_b) == populated.before_b
 
 
-def test_t19_a4_senza_impostazione_la_pulizia_e_spenta(populated, pg, monkeypatch):
+def test_t19_a4_without_setting_purge_is_off(populated, pg, monkeypatch):
     monkeypatch.delenv("PURGE_INACTIVE_ENABLED", raising=False)
     _age(pg, populated.tenant_a, 90)
 
@@ -62,7 +60,7 @@ def test_t19_a4_senza_impostazione_la_pulizia_e_spenta(populated, pg, monkeypatc
     assert tenant_rows(pg, populated.tenant_a) == populated.before_a
 
 
-def test_t19_a4_la_data_di_riferimento_si_puo_passare(populated, pg, monkeypatch):
+def test_t19_a4_reference_date_can_be_passed(populated, pg, monkeypatch):
     monkeypatch.setenv("PURGE_INACTIVE_ENABLED", "true")
     _age(pg, populated.tenant_a, 1)
     _age(pg, populated.tenant_b, 1)

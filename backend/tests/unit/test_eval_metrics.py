@@ -27,7 +27,7 @@ def _decisions():
     ]
 
 
-def test_T11_A2_extraction_precision_recall_con_conteggi(metrics):
+def test_T11_A2_extraction_precision_recall_with_counts(metrics):
     extracted = [
         {"id": "X1", "match": "D1", "split": "test"},
         {"id": "X2", "match": "D2", "split": "test"},
@@ -40,7 +40,7 @@ def test_T11_A2_extraction_precision_recall_con_conteggi(metrics):
     assert result["recall"] == {"value": 0.75, "hits": 3, "total": 4}
 
 
-def test_T11_A2_extraction_recall_non_conta_due_volte_la_stessa_decisione(metrics):
+def test_T11_A2_extraction_recall_does_not_count_same_decision_twice(metrics):
     extracted = [
         {"id": "X1", "match": "D1", "split": "test"},
         {"id": "X2", "match": "D1", "split": "test"},
@@ -50,7 +50,7 @@ def test_T11_A2_extraction_recall_non_conta_due_volte_la_stessa_decisione(metric
     assert result["precision"] == {"value": 1.0, "hits": 2, "total": 2}
 
 
-def test_T11_A2_recall_at_k_con_conteggi(metrics):
+def test_T11_A2_recall_at_k_with_counts(metrics):
     cases = [
         {"expected": "D1", "ranked": ["D1", "D2", "D3"]},
         {"expected": "D2", "ranked": ["D3", "D4", "D2"]},
@@ -63,7 +63,7 @@ def test_T11_A2_recall_at_k_con_conteggi(metrics):
     assert at_three == {"value": 0.75, "hits": 3, "total": 4}
 
 
-def test_T11_A2_matrice_di_confusione_delle_relazioni(metrics):
+def test_T11_A2_relation_confusion_matrix(metrics):
     labels = ["supports", "challenges", "supersedes", "abandons", "unrelated", "unclear"]
     pairs = [
         ("supersedes", "supersedes"),
@@ -84,7 +84,7 @@ def test_T11_A2_matrice_di_confusione_delle_relazioni(metrics):
     assert result["accuracy"] == {"value": 0.6, "hits": 3, "total": 5}
 
 
-def test_T11_A2_recall_dei_drift_solo_sulla_parte_di_misura(metrics):
+def test_T11_A2_drift_recall_only_on_test_split(metrics):
     planted = [
         {"id": "DR1", "split": "tune"},
         {"id": "DR2", "split": "test"},
@@ -95,7 +95,7 @@ def test_T11_A2_recall_dei_drift_solo_sulla_parte_di_misura(metrics):
     assert result == {"value": pytest.approx(2 / 3), "hits": 2, "total": 3}
 
 
-def test_T11_A2_falsi_drift_su_tutto_lo_scenario(metrics):
+def test_T11_A2_false_drifts_on_whole_scenario(metrics):
     produced = [
         {"id": "P1", "planted": "DR1"},
         {"id": "P2", "planted": None},
@@ -107,7 +107,7 @@ def test_T11_A2_falsi_drift_su_tutto_lo_scenario(metrics):
     assert result["total"] == 4
 
 
-def test_T11_A3_obiettivi_raggiunti(metrics):
+def test_T11_A3_goals_reached(metrics):
     values = {
         "extraction_recall": 0.8,
         "extraction_precision": 0.7,
@@ -132,7 +132,7 @@ def test_T11_A3_obiettivi_raggiunti(metrics):
         ("duration_s", 600.0),
     ],
 )
-def test_T11_A3_segnala_non_raggiunto_il_valore_sotto_soglia(metrics, name, value):
+def test_T11_A3_flags_value_below_threshold_as_not_reached(metrics, name, value):
     values = {
         "extraction_recall": 0.9,
         "extraction_precision": 0.9,
@@ -144,6 +144,6 @@ def test_T11_A3_segnala_non_raggiunto_il_valore_sotto_soglia(metrics, name, valu
     values[name] = value
     goals = metrics.check_goals(values)
     assert goals[name]["reached"] is False
-    assert goals[name]["status"] == "non raggiunto"
+    assert goals[name]["status"] == "not reached"
     others = [goal for key, goal in goals.items() if key != name]
     assert all(goal["reached"] is True for goal in others)

@@ -16,7 +16,7 @@ def _moments(value, key=""):
         yield dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def test_la_storia_demo_finisce_pochi_giorni_prima_del_caricamento():
+def test_demo_story_ends_a_few_days_before_loading():
     shifted = shifted_to(load_scenario(), LOAD_DAY)
 
     last = max(_moments(shifted))
@@ -24,7 +24,7 @@ def test_la_storia_demo_finisce_pochi_giorni_prima_del_caricamento():
     assert last.date() == LOAD_DAY - dt.timedelta(days=DEMO_END_DAYS_BEFORE_LOAD)
 
 
-def test_lo_spostamento_conserva_ordine_distanze_e_ora_del_giorno():
+def test_shift_keeps_order_distances_and_time_of_day():
     original = list(_moments(load_scenario()))
     shifted = list(_moments(shifted_to(load_scenario(), LOAD_DAY)))
 
@@ -34,7 +34,7 @@ def test_lo_spostamento_conserva_ordine_distanze_e_ora_del_giorno():
     assert next(iter(offsets)) % dt.timedelta(days=1) == dt.timedelta(0)
 
 
-def test_lo_spostamento_non_cambia_lo_scenario_originale():
+def test_shift_does_not_change_original_scenario():
     before = load_scenario()["issues"][0]["created_at"]
 
     shifted_to(load_scenario(), LOAD_DAY)

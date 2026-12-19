@@ -93,7 +93,7 @@ describe('Timeline', () => {
     cleanup();
   });
 
-  it('T14-A1 lo slider parte sull ultimo passo e copre tutti i passi', async () => {
+  it('T14-A1 the slider starts on the last step and covers all steps', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     const slider = screen.getByRole('slider') as HTMLInputElement;
@@ -102,7 +102,7 @@ describe('Timeline', () => {
     expect(slider.value).toBe(String(LAST));
   });
 
-  it('T14-A1 le barre per giorno contano i passi di ciascun giorno dal tempo zero', async () => {
+  it('T14-A1 the per-day bars count each day\'s steps from time zero', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     const bars = screen.getAllByTestId('timeline-day');
@@ -114,7 +114,7 @@ describe('Timeline', () => {
     expect(bars.map((bar) => bar.getAttribute('data-count'))).toEqual(['1', '2', '2']);
   });
 
-  it('T14-A1 portando lo slider al passo 0 la board mostra la tile poi cancellata e non le pedine nate dopo', async () => {
+  it('T14-A1 moving the slider to step 0 the board shows the later deleted tile and not the pawns born later', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     expect(tileEl('t-cache')).toBeUndefined();
@@ -127,7 +127,7 @@ describe('Timeline', () => {
     expect(pawns()).toHaveLength(3);
   });
 
-  it('T14-A1 un passo intermedio mostra lo stato di quel passo', async () => {
+  it('T14-A1 an intermediate step shows the state of that step', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     goTo(2);
@@ -139,7 +139,7 @@ describe('Timeline', () => {
     await waitFor(() => expect(pawnOf('d-queue')).toBeUndefined());
   });
 
-  it('T14-A4 tornando all ultimo passo la board coincide con quella di oggi', async () => {
+  it('T14-A4 going back to the last step the board matches today\'s', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     const today = snapshot();
@@ -151,7 +151,7 @@ describe('Timeline', () => {
     expect(pawnOf('d-cache')?.getAttribute('data-tile-id')).toBe('t-api');
   });
 
-  it('T14-A2 con lo slider su un passo passato le azioni di modifica sono bloccate', async () => {
+  it('T14-A2 with the slider on a past step the edit actions are blocked', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     const pawn = pawnOf('d-db') as HTMLElement;
@@ -170,7 +170,7 @@ describe('Timeline', () => {
     expect(pawnOf('d-db')?.getAttribute('draggable')).not.toBe('true');
   });
 
-  it('T14-A2 trascinare una pedina su un passo passato non scrive nulla', async () => {
+  it('T14-A2 dragging a pawn on a past step writes nothing', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     goTo(1);
@@ -183,7 +183,7 @@ describe('Timeline', () => {
     expect(pawnOf('d-rest')?.getAttribute('data-tile-id')).toBe('t-api');
   });
 
-  it('T14-A2 tornando all ultimo passo le azioni tornano disponibili', async () => {
+  it('T14-A2 going back to the last step the actions become available again', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     fireEvent.click(pawnOf('d-db') as HTMLElement);
@@ -196,7 +196,7 @@ describe('Timeline', () => {
     expect(pawnOf('d-db')?.getAttribute('draggable')).toBe('true');
   });
 
-  it('T14-A3 il play avanza di due passi al secondo fino all ultimo e poi si ferma', async () => {
+  it('T14-A3 play advances two steps per second up to the last and then stops', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     goTo(0);
@@ -225,7 +225,7 @@ describe('Timeline', () => {
     expect(screen.getByRole('button', { name: /^play$/i })).toBeDefined();
   });
 
-  it('T14-A3 la pausa ferma l avanzamento', async () => {
+  it('T14-A3 pause stops the playback', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     goTo(0);
@@ -243,7 +243,7 @@ describe('Timeline', () => {
     expect(slider.value).toBe('1');
   });
 
-  it('T14-A3 durante il play si animano solo le pedine il cui stato cambia', async () => {
+  it('T14-A3 during play only the pawns whose state changes are animated', async () => {
     render(<App />);
     await screen.findAllByTestId('pawn');
     goTo(0);

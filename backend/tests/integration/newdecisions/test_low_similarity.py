@@ -13,7 +13,7 @@ def _events(pg: Any, event_type: str) -> list[dict[str, Any]]:
     )
 
 
-def test_T10_una_contraddizione_con_coseno_sotto_soglia_produce_la_transizione(
+def test_T10_contradiction_with_cosine_below_threshold_produces_transition(
     stack, pg, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setenv("NEW_DECISION_THRESHOLD", "0.99")

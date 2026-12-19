@@ -23,7 +23,7 @@ describe('PawnPanel', () => {
     cleanup();
   });
 
-  it('T4-A3 il pannello offre lo spostamento da tastiera e chiama move', async () => {
+  it('T4-A3 the panel offers keyboard moving and calls move', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     const panel = await openPanel('d1');
@@ -34,7 +34,7 @@ describe('PawnPanel', () => {
     expect(moveCalls()[0].body).toEqual({ tile_id: 't-api' });
   });
 
-  it('T4-A3 dopo lo spostamento da pannello la pedina sta nella nuova tile', async () => {
+  it('T4-A3 after moving from the panel the pawn is in the new tile', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     const panel = await openPanel('d1');
@@ -49,7 +49,7 @@ describe('PawnPanel', () => {
     });
   });
 
-  it('T4-A3 il pannello mostra testo nella spec, testo attuale e la cronologia con lo spostamento', async () => {
+  it('T4-A3 the panel shows spec text, current text and the history with the move', async () => {
     install({
       decisions: [
         makeDecision('d1', {

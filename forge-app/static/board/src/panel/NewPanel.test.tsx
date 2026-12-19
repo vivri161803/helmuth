@@ -69,7 +69,7 @@ function firstContactHistory(extra: Record<string, unknown> = {}) {
   };
 }
 
-describe('Pannello della pedina nuovo design', () => {
+describe('Pawn panel new design', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -77,7 +77,7 @@ describe('Pannello della pedina nuovo design', () => {
     cleanup();
   });
 
-  it('T25-A1 la testata mostra tile, bioma e set, stato e segno da confermare', async () => {
+  it('T25-A1 the header shows tile, biome and set, state and the to-confirm mark', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -97,7 +97,7 @@ describe('Pannello della pedina nuovo design', () => {
     expect(header.textContent).toContain('To confirm');
   });
 
-  it('T25-A1 la testata mostra tile d origine e tile quando la pedina ha cambiato tile', async () => {
+  it('T25-A1 the header shows origin tile and tile when the pawn changed tile', async () => {
     install({
       decisions: [makeDecision('d1', { tile_id: 't-data', ruin_tile_id: 't-arch' })],
       history: HISTORY,
@@ -109,7 +109,7 @@ describe('Pannello della pedina nuovo design', () => {
     );
   });
 
-  it('T25-A1 il pannello ha le sezioni con i testi in inglese e le fonti di ogni passo', async () => {
+  it('T25-A1 the panel has the sections with English texts and the sources of each step', async () => {
     install({
       decisions: [makeDecision('d1', { spec_statement: 'Spec text', statement: 'Work text' })],
       history: HISTORY,
@@ -123,7 +123,7 @@ describe('Pannello della pedina nuovo design', () => {
     expect(await within(panel).findByText(/HELM-77/)).toBeTruthy();
   });
 
-  it('T25-A1 senza transizione aperta la testata non mostra il segno da confermare', async () => {
+  it('T25-A1 without an open transition the header does not show the to-confirm mark', async () => {
     install({ decisions: [makeDecision('d1')], history: HISTORY });
     render(<App />);
     const panel = await openPanel('d1');
@@ -215,7 +215,7 @@ describe('Riclassificazione provvisoria', () => {
     cleanup();
   });
 
-  it('T25-A2 il pannello chiede se lo spostamento automatico e giusto', async () => {
+  it('T25-A2 the panel asks whether the automatic move is right', async () => {
     installReclass();
     render(<App />);
     const panel = await openPanel('d1');
@@ -224,7 +224,7 @@ describe('Riclassificazione provvisoria', () => {
     ).toBeTruthy();
   });
 
-  it('T25-A2 Confirm conferma la transizione e toglie il segno da confermare', async () => {
+  it('T25-A2 Confirm confirms the transition and removes the to-confirm mark', async () => {
     installReclass();
     render(<App />);
     const panel = await openPanel('d1');
@@ -235,7 +235,7 @@ describe('Riclassificazione provvisoria', () => {
     await waitFor(() => expect(screen.queryByText('To confirm')).toBeNull());
   });
 
-  it('T25-A2 scegliendo un altra tile la transizione si corregge con quella tile', async () => {
+  it('T25-A2 choosing another tile corrects the transition with that tile', async () => {
     installReclass();
     render(<App />);
     const panel = await openPanel('d1');
@@ -254,7 +254,7 @@ describe('Riclassificazione provvisoria', () => {
     });
   });
 
-  it('T25-A2 senza riclassificazione la domanda non compare', async () => {
+  it('T25-A2 without reclassification the question does not appear', async () => {
     install({ decisions: [makeDecision('d1')], history: HISTORY });
     render(<App />);
     const panel = await openPanel('d1');
@@ -262,7 +262,7 @@ describe('Riclassificazione provvisoria', () => {
   });
 });
 
-describe('First contact nel pannello', () => {
+describe('First contact in the panel', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -270,7 +270,7 @@ describe('First contact nel pannello', () => {
     cleanup();
   });
 
-  it('T25-A3 la sezione mostra data, giorni dopo la spec, tipo, riferimento e titolo', async () => {
+  it('T25-A3 the section shows date, days after the spec, kind, reference and title', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2026-03-11T09:00:00Z' })],
       history: firstContactHistory(),
@@ -285,7 +285,7 @@ describe('First contact nel pannello', () => {
     expect(section.textContent).toContain('Switch the cache layer');
   });
 
-  it('T25-A3 il percorso mostra tre passi con la provenienza di ogni anello', async () => {
+  it('T25-A3 the path shows three steps with the provenance of each link', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2026-03-11T09:00:00Z' })],
       history: firstContactHistory(),
@@ -310,7 +310,7 @@ describe('First contact nel pannello', () => {
     expect(within(section).getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('T25-A3 con prove allegate la provenienza lo dice e un commit e il primo commit', async () => {
+  it('T25-A3 with attached evidence the provenance says so and a commit is the first commit', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2026-03-11T09:00:00Z' })],
       history: firstContactHistory({ kind: 'commit', ref: 'c0ffee1', issue_link: 'attached' }),
@@ -324,7 +324,7 @@ describe('First contact nel pannello', () => {
     expect(within(section).getByText('First commit that touches it')).toBeTruthy();
   });
 
-  it('T25-A3 una decisione nata nel lavoro lo dice al posto dei giorni', async () => {
+  it('T25-A3 a decision born in the work says so instead of the days', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2026-03-11T09:00:00Z' })],
       history: firstContactHistory({ born_in_work: true, days_after_spec: null }),
@@ -337,7 +337,7 @@ describe('First contact nel pannello', () => {
     ).toBeTruthy();
   });
 
-  it('T25-A3 lo stesso giorno della spec e un giorno dopo si scrivono per esteso', async () => {
+  it('T25-A3 the same day as the spec and one day after are written in full', async () => {
     install({
       decisions: [makeDecision('d1', { first_contact_at: '2026-03-11T09:00:00Z' })],
       history: firstContactHistory({ days_after_spec: 0 }),
@@ -357,7 +357,7 @@ describe('First contact nel pannello', () => {
     expect(await within(again).findByText('1 day after the spec')).toBeTruthy();
   });
 
-  it('T25-A3 senza primo contatto la sezione non compare', async () => {
+  it('T25-A3 without first contact the section does not appear', async () => {
     install({ decisions: [makeDecision('d1')], history: HISTORY });
     render(<App />);
     const panel = await openPanel('d1');
@@ -365,7 +365,7 @@ describe('First contact nel pannello', () => {
   });
 });
 
-describe('Spostamento dal pannello', () => {
+describe('Moving from the panel', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -373,7 +373,7 @@ describe('Spostamento dal pannello', () => {
     cleanup();
   });
 
-  it('T25-A4 scegliendo una tile in Move to another tile la pedina si sposta', async () => {
+  it('T25-A4 choosing a tile in Move to another tile moves the pawn', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })], history: HISTORY });
     render(<App />);
     const panel = await openPanel('d1');
@@ -391,7 +391,7 @@ describe('Spostamento dal pannello', () => {
     });
   });
 
-  it('T25-A4 sulla timeline al passato lo spostamento e disabilitato', async () => {
+  it('T25-A4 on a past timeline step moving is disabled', async () => {
     invokeRemote.mockImplementation(async (call: Call) => {
       const method = call.method ?? 'GET';
       if (call.path.startsWith('/api/board') && method === 'GET') {

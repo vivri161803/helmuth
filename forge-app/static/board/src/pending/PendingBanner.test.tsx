@@ -82,20 +82,20 @@ describe('PendingBanner', () => {
     cleanup();
   });
 
-  it('T7 contatore: mostra N to confirm da pending_count', async () => {
+  it('T7 counter: shows N to confirm from pending_count', async () => {
     install({ pendingBefore: 3, lastRefreshBefore: '2031-04-15T14:30:00Z' });
     render(<App />);
     expect(await screen.findByText(/3 to confirm/i)).toBeTruthy();
   });
 
-  it('T7 data: mostra la data dell ultimo aggiornamento', async () => {
+  it('T7 date: shows the date of the last refresh', async () => {
     install({ pendingBefore: 0, lastRefreshBefore: '2031-04-15T14:30:00Z' });
     render(<App />);
     await screen.findByRole('button', { name: /refresh/i });
     await waitFor(() => expect(document.body.textContent).toContain('2031'));
   });
 
-  it('T7 Aggiorna: chiama POST /api/refresh e segue il job', async () => {
+  it('T7 Refresh: calls POST /api/refresh and follows the job', async () => {
     install({ pendingBefore: 3, lastRefreshBefore: '2031-04-15T14:30:00Z' });
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /refresh/i }));
@@ -105,7 +105,7 @@ describe('PendingBanner', () => {
     });
   });
 
-  it('T7 Aggiorna: a job finito ricarica la board con contatore e data nuovi', async () => {
+  it('T7 Refresh: when the job ends reloads the board with new counter and date', async () => {
     install({
       pendingBefore: 3,
       pendingAfter: 1,
@@ -119,7 +119,7 @@ describe('PendingBanner', () => {
   });
 
   it.each(['restart_during_download', 'token_expired'])(
-    'T7-A4 job replay fallito per %s: la board chiede di premere di nuovo Aggiorna',
+    'T7-A4 replay job failed with %s: the board asks to press Refresh again',
     async (error) => {
       install({
         pendingBefore: 0,

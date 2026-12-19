@@ -139,7 +139,7 @@ describe('RealignUpdateSpec', () => {
     cleanup();
   });
 
-  it('T13-A1 Update spec mostra il diff del paragrafo marcato come generato dal modello prima di scrivere', async () => {
+  it('T13-A1 Update spec shows the diff of the paragraph marked as model-generated before writing', async () => {
     install({ sourceKind: 'confluence' });
     render(<App />);
     const panel = await openPanel();
@@ -156,7 +156,7 @@ describe('RealignUpdateSpec', () => {
     expect(calls('/api/realign/pv-1/execute')).toHaveLength(0);
   });
 
-  it('T13-A1 la conferma esegue l anteprima e la decisione torna confermata', async () => {
+  it('T13-A1 confirming runs the preview and the decision goes back to confirmed', async () => {
     install({ sourceKind: 'confluence' });
     render(<App />);
     const panel = await openPanel();
@@ -172,7 +172,7 @@ describe('RealignUpdateSpec', () => {
     expect(within(panel).queryByRole('button', { name: UPDATE_SPEC })).toBeNull();
   });
 
-  it('T13-A2 se la pagina e cambiata il pannello mostra il messaggio e non conferma la decisione', async () => {
+  it('T13-A2 if the page changed the panel shows the message and does not confirm the decision', async () => {
     install({
       sourceKind: 'confluence',
       executeStatus: 409,
@@ -194,7 +194,7 @@ describe('RealignUpdateSpec', () => {
     expect(within(panel).queryByText('Confirmed')).toBeNull();
   });
 
-  it('T13-A3 per una decisione che viene da un file del repository Update spec non e disponibile', async () => {
+  it('T13-A3 for a decision from a repository file Update spec is not available', async () => {
     install({ sourceKind: 'repo_file' });
     render(<App />);
     const panel = await openPanel();

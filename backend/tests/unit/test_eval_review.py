@@ -27,7 +27,7 @@ def eval_modules():
         sys.path.remove(str(EVAL_DIR))
 
 
-def test_budget_floor_alza_il_tetto_del_tenant_e_ripristina_l_ambiente(eval_modules, monkeypatch):
+def test_budget_floor_raises_tenant_cap_and_restores_environment(eval_modules, monkeypatch):
     _, tune, _ = eval_modules
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "3.0")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "5.0")
@@ -41,14 +41,14 @@ def test_budget_floor_alza_il_tetto_del_tenant_e_ripristina_l_ambiente(eval_modu
     assert os.environ["GLOBAL_DAILY_BUDGET_USD"] == "5.0"
 
 
-def test_run_eval_accetta_max_usd_e_usa_lo_stesso_errore(eval_modules):
+def test_run_eval_accepts_max_usd_and_uses_same_error(eval_modules):
     _, tune, run_eval = eval_modules
     args = run_eval.parse_args(["--split", "test", "--max-usd", "4.5"])
     assert args.max_usd == pytest.approx(4.5)
     assert run_eval.SpendLimitExceeded is tune.SpendLimitExceeded
 
 
-def test_drift_superseded_che_parte_da_challenges_conta_come_trovato(eval_modules):
+def test_superseded_drift_starting_from_challenges_counts_as_found(eval_modules):
     metrics, _, _ = eval_modules
     dec_id = uuid4()
     tr_id = uuid4()
@@ -86,7 +86,7 @@ def test_drift_superseded_che_parte_da_challenges_conta_come_trovato(eval_module
     assert metrics.false_drifts(result["produced"])["value"] == 0
 
 
-def test_transition_noop_confermata_dal_sistema_non_e_un_falso_drift(eval_modules):
+def test_noop_transition_confirmed_by_system_is_not_a_false_drift(eval_modules):
     metrics, _, _ = eval_modules
     dec_id = uuid4()
     tr_id = uuid4()
@@ -120,7 +120,7 @@ def test_transition_noop_confermata_dal_sistema_non_e_un_falso_drift(eval_module
     assert metrics.false_drifts(result["produced"])["value"] == 0
 
 
-def test_tile_change_richiede_una_tile_nuova_diversa(eval_modules):
+def test_tile_change_requires_a_different_new_tile(eval_modules):
     metrics, _, _ = eval_modules
     dec_id = uuid4()
     tile_a = uuid4()
@@ -184,7 +184,7 @@ def test_tile_change_richiede_una_tile_nuova_diversa(eval_modules):
     assert metrics.false_drifts(res_diff["produced"])["value"] == 0
 
 
-def test_assign_unmatched_splits_usa_chunk_o_proporzione(eval_modules):
+def test_assign_unmatched_splits_uses_chunk_or_proportion(eval_modules):
     metrics, _, _ = eval_modules
     annotated = [
         {"id": "D1", "split": "tune"},
@@ -208,7 +208,7 @@ def test_assign_unmatched_splits_usa_chunk_o_proporzione(eval_modules):
     assert mixed_splits.count("test") == 1
 
 
-def test_simulate_board_transitions_aggrega_una_transizione_per_decisione(eval_modules):
+def test_simulate_board_transitions_aggregates_one_transition_per_decision(eval_modules):
     metrics, _, _ = eval_modules
     t0 = datetime(2026, 1, 10, tzinfo=UTC)
     ev_challenge = Evidence(
@@ -251,7 +251,7 @@ def test_simulate_board_transitions_aggrega_una_transizione_per_decisione(eval_m
     assert transitions[0]["new_tile_id"] == "Data model"
 
 
-def test_report_include_precision_complessiva_e_soglie_usate(eval_modules, tmp_path):
+def test_report_includes_overall_precision_and_thresholds_used(eval_modules, tmp_path):
     _, _, run_eval = eval_modules
     measured = {
         "annotated": [
@@ -301,4 +301,4 @@ def test_report_include_precision_complessiva_e_soglie_usate(eval_modules, tmp_p
     assert "2/3" in markdown
     assert "TILE_ASSIGN_HIGH=0.55" in markdown
     assert "default" in markdown
-    assert "non raggiunto" not in markdown
+    assert "not reached" not in markdown

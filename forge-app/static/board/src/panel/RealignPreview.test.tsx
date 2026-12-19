@@ -232,7 +232,7 @@ describe('RealignPreview', () => {
     cleanup();
   });
 
-  it('T12-A1 Accept resta disabilitato senza motivo e non chiama il backend', async () => {
+  it('T12-A1 Accept stays disabled without a reason and does not call the backend', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -247,7 +247,7 @@ describe('RealignPreview', () => {
     expect(calls('/api/realign/pv-1/execute')).toHaveLength(0);
   });
 
-  it('T12-A1 Accept con motivo invia anteprima ed esecuzione e la decisione torna confermata', async () => {
+  it('T12-A1 Accept with a reason sends preview and execution and the decision goes back to confirmed', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -278,7 +278,7 @@ describe('RealignPreview', () => {
     expect(await within(panel).findByText(new RegExp(REASON))).toBeTruthy();
   });
 
-  it('T12-A2 Open ticket mostra titolo, descrizione e assegnatario prima di scrivere', async () => {
+  it('T12-A2 Open ticket shows title, description and assignee before writing', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -295,7 +295,7 @@ describe('RealignPreview', () => {
     expect(calls('/api/realign/pv-1/execute')).toHaveLength(0);
   });
 
-  it('T12-A2 Open ticket esegue solo dopo la conferma e il ticket compare nella cronologia', async () => {
+  it('T12-A2 Open ticket runs only after confirming and the ticket appears in the history', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -308,7 +308,7 @@ describe('RealignPreview', () => {
     expect(within(panel).getByRole('button', { name: 'Accept' })).toBeTruthy();
   });
 
-  it('T12-A3 se Jira rifiuta la scrittura il pannello mostra il messaggio e non registra nulla', async () => {
+  it('T12-A3 if Jira rejects the write the panel shows the message and records nothing', async () => {
     install({
       executeStatus: 403,
       executeBody: {
@@ -329,7 +329,7 @@ describe('RealignPreview', () => {
     expect(within(panel).getByText('Superseded')).toBeTruthy();
   });
 
-  it('T12-A4 con realignment_stale il pannello mostra l avviso con il link alla issue', async () => {
+  it('T12-A4 with realignment_stale the panel shows the warning with the issue link', async () => {
     install({ facts: [ticketFact(), staleFact()] });
     render(<App />);
     const panel = await openPanel();
@@ -339,7 +339,7 @@ describe('RealignPreview', () => {
     expect(link.getAttribute('href')).toBe(ISSUE_URL);
   });
 
-  it('T12-A4 senza realignment_stale il pannello non mostra l avviso', async () => {
+  it('T12-A4 without realignment_stale the panel does not show the warning', async () => {
     install({ facts: [ticketFact()] });
     render(<App />);
     const panel = await openPanel();
@@ -347,7 +347,7 @@ describe('RealignPreview', () => {
     expect(within(panel).queryByRole('region', { name: 'Realignment warning' })).toBeNull();
   });
 
-  it('T12-A5 con una transizione provvisoria le azioni di riallineamento non sono disponibili', async () => {
+  it('T12-A5 with a provisional transition the realign actions are not available', async () => {
     install({
       openTransition: true,
       decision: makeDecision('d1', {

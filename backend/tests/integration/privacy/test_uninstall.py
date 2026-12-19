@@ -14,7 +14,7 @@ CORE_TABLES = (
 )
 
 
-def test_t19_a1_la_disinstallazione_cancella_ogni_dato_del_sito(client, pg, headers_a, populated):
+def test_t19_a1_uninstall_deletes_all_site_data(client, pg, headers_a, populated):
     for table in CORE_TABLES:
         assert populated.before_a[table] > 0, table
     assert populated.before_a["tenants"] == 1
@@ -29,7 +29,7 @@ def test_t19_a1_la_disinstallazione_cancella_ogni_dato_del_sito(client, pg, head
     )
 
 
-def test_t19_a1_il_token_del_repository_non_resta_nel_backend(client, pg, headers_a, populated):
+def test_t19_a1_repository_token_does_not_remain_in_backend(client, pg, headers_a, populated):
     assert pg.rows(
         "SELECT repo_token_encrypted FROM boards WHERE tenant_id = :t", t=populated.tenant_a
     )[0]["repo_token_encrypted"]
@@ -40,9 +40,7 @@ def test_t19_a1_il_token_del_repository_non_resta_nel_backend(client, pg, header
     assert pg.rows("SELECT * FROM boards WHERE tenant_id = :t", t=populated.tenant_a) == []
 
 
-def test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito(
-    client, pg, headers_a, populated
-):
+def test_t19_a1_uninstall_does_not_touch_another_sites_data(client, pg, headers_a, populated):
     seeded = ("boards", "tiles", "events")
     assert all(populated.before_b[name] > 0 for name in seeded)
 
@@ -52,7 +50,7 @@ def test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito(
     assert tenant_rows(pg, populated.tenant_b) == populated.before_b
 
 
-def test_t19_a1_fit_non_valido_risponde_401_e_non_cancella_nulla(client, pg, populated):
+def test_t19_a1_invalid_fit_returns_401_and_deletes_nothing(client, pg, populated):
     response = client.post(
         "/forge/uninstalled", json={}, headers={"authorization": "Bearer not-a-valid-fit"}
     )
@@ -63,7 +61,7 @@ def test_t19_a1_fit_non_valido_risponde_401_e_non_cancella_nulla(client, pg, pop
     assert tenant_rows(pg, populated.tenant_b) == populated.before_b
 
 
-def test_t19_a1_senza_authorization_risponde_401_e_non_cancella_nulla(client, pg, populated):
+def test_t19_a1_without_authorization_returns_401_and_deletes_nothing(client, pg, populated):
     response = client.post("/forge/uninstalled", json={})
 
     assert response.status_code == 401

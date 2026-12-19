@@ -24,7 +24,7 @@ class FakeModels:
 
     def __call__(self, question):
         self.calls.append(question)
-        return f"risposta:{question}", self.cost
+        return f"answer:{question}", self.cost
 
 
 def _grid():
@@ -40,14 +40,14 @@ def _read_env(path):
     return values
 
 
-def test_T11_A1_ogni_domanda_distinta_si_chiede_una_sola_volta(tune, tmp_path):
+def test_T11_A1_each_distinct_question_asked_once(tune, tmp_path):
     models = FakeModels()
     questions = ["q1", "q2", "q1", "q3", "q2", "q1"]
     evaluations = []
 
     def evaluate(thresholds, answers):
         evaluations.append(thresholds)
-        assert answers["q1"] == "risposta:q1"
+        assert answers["q1"] == "answer:q1"
         return 0.5
 
     tune.tune(questions, models, evaluate, tmp_path / "thresholds.env", max_usd=10.0, grid=_grid())
@@ -55,7 +55,7 @@ def test_T11_A1_ogni_domanda_distinta_si_chiede_una_sola_volta(tune, tmp_path):
     assert len(evaluations) == 3**4
 
 
-def test_T11_A1_la_griglia_non_richiama_i_modelli(tune, tmp_path):
+def test_T11_A1_grid_does_not_call_models_again(tune, tmp_path):
     models = FakeModels()
     seen = []
 
@@ -67,7 +67,7 @@ def test_T11_A1_la_griglia_non_richiama_i_modelli(tune, tmp_path):
     assert set(seen) == {2}
 
 
-def test_T11_A1_produce_il_file_di_soglie_con_il_punteggio_migliore(tune, tmp_path):
+def test_T11_A1_produces_thresholds_file_with_best_score(tune, tmp_path):
     models = FakeModels()
     target = {
         "TILE_ASSIGN_HIGH": 0.6,
@@ -89,7 +89,7 @@ def test_T11_A1_produce_il_file_di_soglie_con_il_punteggio_migliore(tune, tmp_pa
         assert best[name] == pytest.approx(target[name])
 
 
-def test_T11_A1_la_griglia_predefinita_ha_passi_di_0_05(tune):
+def test_T11_A1_default_grid_has_0_05_steps(tune):
     grid = tune.default_grid()
     assert set(grid) == set(NAMES)
     for values in grid.values():
@@ -98,7 +98,7 @@ def test_T11_A1_la_griglia_predefinita_ha_passi_di_0_05(tune):
         assert set(steps) == {0.05}
 
 
-def test_T11_A1_si_ferma_se_la_spesa_supera_il_limite(tune, tmp_path):
+def test_T11_A1_stops_when_spend_exceeds_limit(tune, tmp_path):
     models = FakeModels(cost=0.6)
     out = tmp_path / "thresholds.env"
     evaluated = []
@@ -114,5 +114,5 @@ def test_T11_A1_si_ferma_se_la_spesa_supera_il_limite(tune, tmp_path):
     assert not out.exists()
 
 
-def test_T11_A1_il_limite_di_spesa_e_un_errore_di_runtime(tune):
+def test_T11_A1_spending_limit_is_a_runtime_error(tune):
     assert issubclass(tune.SpendLimitExceeded, RuntimeError)

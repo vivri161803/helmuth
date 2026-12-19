@@ -52,9 +52,7 @@ def _insert_edge(pg: Any, from_ref: str, to_ref: str, relation: str) -> None:
     )
 
 
-def test_T9_A1_nuova_versione_che_contraddice_apre_una_transizione_provvisoria(
-    stack, confluence, pg
-):
+def test_T9_A1_new_contradicting_version_opens_provisional_transition(stack, confluence, pg):
     _linked_page(stack, confluence)
     stack.activate()
     assert stack.board()["pending_count"] == 0
@@ -76,7 +74,7 @@ def test_T9_A1_nuova_versione_che_contraddice_apre_una_transizione_provvisoria(
     assert stack.board()["pending_count"] == 1
 
 
-def test_T9_A1_la_prova_rimanda_alla_pagina_e_alla_versione(stack, confluence, pg):
+def test_T9_A1_evidence_links_to_page_and_version(stack, confluence, pg):
     _linked_page(stack, confluence)
     stack.activate()
     confluence.add_version(PAGE, ADOPT_BODY)
@@ -96,9 +94,7 @@ def test_T9_A1_la_prova_rimanda_alla_pagina_e_alla_versione(stack, confluence, p
     assert [row["version"] for row in cited] == ["2"]
 
 
-def test_T9_A1_il_link_remoto_della_issue_entra_in_link_map_come_arco_issue_page(
-    stack, confluence, pg
-):
+def test_T9_A1_issue_remote_link_enters_link_map_as_issue_page_edge(stack, confluence, pg):
     _linked_page(stack, confluence)
 
     stack.activate()
@@ -116,7 +112,7 @@ def test_T9_A1_il_link_remoto_della_issue_entra_in_link_map_come_arco_issue_page
     ]
 
 
-def test_T9_A1_pagina_collegata_solo_in_link_map_entra_nel_perimetro(stack, confluence, pg):
+def test_T9_A1_page_linked_only_in_link_map_enters_scope(stack, confluence, pg):
     stack.jira.add_issue("HELM-1", "Data layer notes")
     confluence.add_page(PAGE, "Data layer working notes", OLD_BODY, BEFORE_TIME_ZERO)
     stack.activate()
@@ -130,9 +126,7 @@ def test_T9_A1_pagina_collegata_solo_in_link_map_entra_nel_perimetro(stack, conf
     assert evidence[0]["ref"].startswith(f"confluence:page:{PAGE}")
 
 
-def test_T9_A1_pagina_indicata_come_fonte_di_una_tile_entra_nel_perimetro(
-    tile_stack, confluence, pg
-):
+def test_T9_A1_page_given_as_tile_source_enters_scope(tile_stack, confluence, pg):
     confluence.add_page("5002", "Tile source page", OLD_BODY, BEFORE_TIME_ZERO)
     tile_stack.activate()
     confluence.add_version("5002", ADOPT_BODY)
@@ -144,7 +138,7 @@ def test_T9_A1_pagina_indicata_come_fonte_di_una_tile_entra_nel_perimetro(
     assert evidence[0]["ref"].startswith("confluence:page:5002")
 
 
-def test_T9_A1_una_pagina_fuori_dal_perimetro_non_viene_letta(stack, confluence, pg):
+def test_T9_A1_page_outside_scope_is_not_read(stack, confluence, pg):
     _linked_page(stack, confluence)
     confluence.add_page("5003", "Unrelated page", OLD_BODY, BEFORE_TIME_ZERO)
     stack.activate()
@@ -160,7 +154,7 @@ def test_T9_A1_una_pagina_fuori_dal_perimetro_non_viene_letta(stack, confluence,
     assert confluence.requests_for("5003") == []
 
 
-def test_T9_A1_versioni_paginate_e_corpo_letto_per_versione_senza_cql(stack, confluence, pg):
+def test_T9_A1_paged_versions_and_body_read_per_version_without_cql(stack, confluence, pg):
     _linked_page(stack, confluence)
     stack.activate()
     confluence.page_size = 1
@@ -184,7 +178,7 @@ def test_T9_A1_versioni_paginate_e_corpo_letto_per_versione_senza_cql(stack, con
     assert len(_only_proposal(pg)["payload"]["evidence"]) == 1
 
 
-def test_T9_A1_la_data_simulata_della_versione_viene_dall_elenco_delle_date(stack, confluence, pg):
+def test_T9_A1_simulated_version_date_comes_from_date_list(stack, confluence, pg):
     _linked_page(stack, confluence)
     stack.activate()
     confluence.add_version(PAGE, ADOPT_BODY)
@@ -199,7 +193,7 @@ def test_T9_A1_la_data_simulata_della_versione_viene_dall_elenco_delle_date(stac
     assert _only_proposal(pg)["payload"]["evidence"][0]["occurred_at"].startswith("2025-02-05")
 
 
-def test_T9_A1_il_testo_per_il_giudice_contiene_solo_i_paragrafi_nuovi(stack, confluence, pg):
+def test_T9_A1_judge_text_contains_only_new_paragraphs(stack, confluence, pg):
     confluence.add_page(
         PAGE,
         "Data layer working notes",
@@ -224,7 +218,7 @@ def test_T9_A1_il_testo_per_il_giudice_contiene_solo_i_paragrafi_nuovi(stack, co
     assert "Dashboard colours stay unchanged" not in prompts
 
 
-def test_T9_A1_un_secondo_aggiorna_non_ripete_la_transizione(stack, confluence, pg):
+def test_T9_A1_second_refresh_does_not_repeat_transition(stack, confluence, pg):
     _linked_page(stack, confluence)
     stack.activate()
     confluence.add_version(PAGE, ADOPT_BODY)
@@ -240,9 +234,7 @@ def test_T9_A1_un_secondo_aggiorna_non_ripete_la_transizione(stack, confluence, 
     assert len(_events(pg, "transition_proposed")) == 1
 
 
-def test_T9_A2_modifica_umana_alla_pagina_di_specifica_non_produce_drift(
-    spec_stack, confluence, pg
-):
+def test_T9_A2_human_edit_to_spec_page_produces_no_drift(spec_stack, confluence, pg):
     first, *later = [dt.datetime.fromisoformat(d.replace("Z", "+00:00")) for d in SPEC_DATES]
     confluence.add_page(PAGE_ID, "Architecture decisions", OLD_BODY, first)
     for moment in later:
@@ -265,9 +257,7 @@ def test_T9_A2_modifica_umana_alla_pagina_di_specifica_non_produce_drift(
     assert _page_versions(pg, PAGE_ID) == []
 
 
-def test_T9_A2_la_stessa_frase_su_una_pagina_di_lavoro_collegata_produce_drift(
-    spec_stack, confluence, pg
-):
+def test_T9_A2_same_sentence_on_linked_work_page_produces_drift(spec_stack, confluence, pg):
     confluence.add_page(
         PAGE_ID, "Architecture decisions", OLD_BODY, dt.datetime(2026, 3, 1, 10, tzinfo=dt.UTC)
     )
@@ -287,9 +277,7 @@ def test_T9_A2_la_stessa_frase_su_una_pagina_di_lavoro_collegata_produce_drift(
     assert _page_versions(pg, PAGE_ID) == []
 
 
-def test_T9_A2_la_versione_della_pagina_di_specifica_non_viene_nemmeno_letta(
-    spec_stack, confluence, jira
-):
+def test_T9_A2_spec_page_version_is_not_even_read(spec_stack, confluence, jira):
     confluence.add_page(
         PAGE_ID, "Architecture decisions", OLD_BODY, dt.datetime(2026, 3, 1, 10, tzinfo=dt.UTC)
     )

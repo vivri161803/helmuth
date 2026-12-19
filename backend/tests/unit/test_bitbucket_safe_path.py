@@ -3,15 +3,15 @@ import pytest
 from helmuth.ingest.bitbucket import UnsafePath, safe_path
 
 
-def test_percorso_normale_resta_uguale():
+def test_normal_path_stays_the_same():
     assert safe_path("src/payments/charge.py") == "src/payments/charge.py"
 
 
-def test_barre_iniziali_e_finali_e_segmenti_vuoti_tolti():
+def test_leading_trailing_slashes_and_empty_segments_removed():
     assert safe_path("/src//payments/") == "src/payments"
 
 
-def test_caratteri_speciali_codificati_per_segmento():
+def test_special_characters_encoded_per_segment():
     assert safe_path("docs/a b%2Fc.md") == "docs/a%20b%252Fc.md"
 
 

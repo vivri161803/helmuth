@@ -102,7 +102,7 @@ def _parse(value: str) -> dt.datetime:
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def test_T10_A1_issue_done_che_introduce_redis_crea_una_decisione_emerged_nuova(stack, pg):
+def test_T10_A1_done_issue_introducing_redis_creates_new_emerged_decision(stack, pg):
     stack.activate()
     before = len(_events(pg, "decision_created"))
 
@@ -122,7 +122,7 @@ def test_T10_A1_issue_done_che_introduce_redis_crea_una_decisione_emerged_nuova(
     assert shown["id"] == str(created[0]["decision_id"])
 
 
-def test_T10_A1_la_pedina_nuova_sta_nella_tile_assegnata_da_tile_assign(stack):
+def test_T10_A1_new_pawn_is_in_tile_assigned_by_tile_assign(stack):
     stack.activate()
     _add_redis(stack)
 
@@ -131,7 +131,7 @@ def test_T10_A1_la_pedina_nuova_sta_nella_tile_assegnata_da_tile_assign(stack):
     assert _redis_decision(stack)["tile_id"] == _tile_id(stack, "Non-functional")
 
 
-def test_T10_A1_la_creazione_e_seguita_da_transition_proposed_da_null_a_new(stack, pg):
+def test_T10_A1_creation_followed_by_transition_proposed_from_null_to_new(stack, pg):
     stack.activate()
     _add_redis(stack)
 
@@ -150,7 +150,7 @@ def test_T10_A1_la_creazione_e_seguita_da_transition_proposed_da_null_a_new(stac
     assert str(proposed[0]["id"]) == _redis_decision(stack)["open_transition_id"]
 
 
-def test_T10_A1_il_contatore_da_confermare_aumenta_di_uno(stack):
+def test_T10_A1_to_confirm_counter_increases_by_one(stack):
     stack.activate()
     assert stack.board()["pending_count"] == 0
     _add_redis(stack)
@@ -165,7 +165,7 @@ def test_T10_A1_il_contatore_da_confermare_aumenta_di_uno(stack):
     assert items[0]["decision_id"] == _redis_decision(stack)["id"]
 
 
-def test_T10_A1_il_giudice_riceve_la_domanda_di_conferma_con_la_regola_won_t_do(stack):
+def test_T10_A1_judge_receives_confirmation_question_with_wont_do_rule(stack):
     stack.activate()
     _add_redis(stack)
 
@@ -175,7 +175,7 @@ def test_T10_A1_il_giudice_riceve_la_domanda_di_conferma_con_la_regola_won_t_do(
     assert "Won't Do" in stack.models.confirm_prompts[0]
 
 
-def test_T10_A2_la_stessa_idea_solo_in_un_commento_non_crea_decisioni_nuove(stack, pg):
+def test_T10_A2_same_idea_only_in_a_comment_creates_no_new_decisions(stack, pg):
     stack.activate()
     before = len(_events(pg, "decision_created"))
     stack.jira.add_issue(REDIS_ISSUE, "Cache idea")
@@ -189,7 +189,7 @@ def test_T10_A2_la_stessa_idea_solo_in_un_commento_non_crea_decisioni_nuove(stac
     assert stack.board()["pending_count"] == 0
 
 
-def test_T10_A2_la_stessa_idea_in_una_issue_non_chiusa_non_crea_decisioni_nuove(stack, pg):
+def test_T10_A2_same_idea_in_open_issue_creates_no_new_decisions(stack, pg):
     stack.activate()
     stack.jira.add_issue(REDIS_ISSUE, "Add Redis cache", REDIS_DESCRIPTION)
 
@@ -199,7 +199,7 @@ def test_T10_A2_la_stessa_idea_in_una_issue_non_chiusa_non_crea_decisioni_nuove(
     assert stack.board()["pending_count"] == 0
 
 
-def test_T10_A2_issue_chiusa_won_t_do_non_crea_decisioni_nuove(stack, pg):
+def test_T10_A2_issue_closed_wont_do_creates_no_new_decisions(stack, pg):
     stack.activate()
     stack.jira.add_issue(
         REDIS_ISSUE,
@@ -219,7 +219,7 @@ def test_T10_A2_issue_chiusa_won_t_do_non_crea_decisioni_nuove(stack, pg):
     assert all("Won't Do" in prompt for prompt in stack.models.confirm_prompts)
 
 
-def test_T10_A3_un_cambiamento_che_contraddice_postgres_produce_solo_la_transizione(stack, pg):
+def test_T10_A3_change_contradicting_postgres_produces_only_the_transition(stack, pg):
     stack.activate()
     before = len(_events(pg, "decision_created"))
     stack.jira.add_issue(
@@ -242,7 +242,7 @@ def test_T10_A3_un_cambiamento_che_contraddice_postgres_produce_solo_la_transizi
     assert len(stack.board()["decisions"]) == 1
 
 
-def test_T10_A3_il_giudice_non_viene_interpellato_per_una_decisione_con_verdetto_non_neutrale(
+def test_T10_A3_judge_not_asked_for_decision_with_non_neutral_verdict(
     stack,
 ):
     stack.activate()
@@ -259,7 +259,7 @@ def test_T10_A3_il_giudice_non_viene_interpellato_per_una_decisione_con_verdetto
     assert stack.models.confirm_prompts == []
 
 
-def test_T10_A4_la_data_del_primo_contatto_e_la_piu_vecchia_tra_pr_e_commit(stack, pg):
+def test_T10_A4_first_contact_date_is_oldest_of_pr_and_commit(stack, pg):
     stack.activate()
     assert stack.postgres()["first_contact_at"] is None
     _challenge_postgres(stack)
@@ -278,7 +278,7 @@ def test_T10_A4_la_data_del_primo_contatto_e_la_piu_vecchia_tra_pr_e_commit(stac
     assert _parse(stack.postgres()["first_contact_at"]) == moment(2025, 2, 1)
 
 
-def test_T10_A4_il_primo_contatto_e_un_fatto_con_la_data(stack, pg):
+def test_T10_A4_first_contact_is_a_fact_with_the_date(stack, pg):
     stack.activate()
     _challenge_postgres(stack)
     _link(pg, "jira:issue:HELM-1", "bitbucket:pr:7", "issue_pr")
@@ -292,7 +292,7 @@ def test_T10_A4_il_primo_contatto_e_un_fatto_con_la_data(stack, pg):
     assert _parse(facts[0]["payload"]["date"]) == moment(2025, 3, 10)
 
 
-def test_T10_A4_senza_pr_o_commit_collegati_il_primo_contatto_resta_vuoto(stack, pg):
+def test_T10_A4_without_linked_pr_or_commit_first_contact_stays_empty(stack, pg):
     stack.activate()
     _challenge_postgres(stack)
     _link(pg, "jira:issue:HELM-9", "bitbucket:pr:99", "issue_pr")
@@ -328,7 +328,7 @@ def _dismiss(stack: Stack, item: dict[str, Any]) -> Any:
     )
 
 
-def test_T10_A5_la_correzione_senza_stato_toglie_la_pedina_dalla_board(stack, pg):
+def test_T10_A5_correction_without_state_removes_pawn_from_board(stack, pg):
     item = _emerged_pending(stack)
     decision_id = _redis_decision(stack)["id"]
 
@@ -345,7 +345,7 @@ def test_T10_A5_la_correzione_senza_stato_toglie_la_pedina_dalla_board(stack, pg
     assert reviewed[0]["payload"]["corrected_state"] is None
 
 
-def test_T10_A5_la_pedina_rimossa_resta_nella_cronologia(stack):
+def test_T10_A5_removed_pawn_stays_in_history(stack):
     item = _emerged_pending(stack)
     decision_id = _redis_decision(stack)["id"]
     assert _dismiss(stack, item).status_code == 200

@@ -58,9 +58,7 @@ def _wait_reassign(pg):
     raise AssertionError("reassign_tiles did not finish")
 
 
-def test_t16_a5_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo_la_revisione(
-    stack, pg
-):
+def test_t16_a5_open_transition_in_deleted_tile_gets_proposal_after_review(stack, pg):
     item = _challenged(stack)
     board = stack.board()
     q, r = _free_point(board)
@@ -99,7 +97,7 @@ def test_t16_a5_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo
     assert row["needs_reassign"] is False
 
 
-def test_t16_a5_la_pedina_con_transizione_aperta_resta_ferma_finche_non_e_rivista(stack, pg):
+def test_t16_a5_pawn_with_open_transition_stays_until_reviewed(stack, pg):
     item = _challenged(stack)
     decision = stack.postgres()
     q, r = _free_point(stack.board())

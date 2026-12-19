@@ -85,7 +85,7 @@ describe('DemoSetup', () => {
     cleanup();
   });
 
-  it('T6-A1 il wizard offre il progetto demo, elenca gli spazi e chiama setup/demo con progetto e spazio', async () => {
+  it('T6-A1 the wizard offers the demo project, lists the spaces and calls setup/demo with project and space', async () => {
     installBackend({
       board: NO_BOARD,
       boardAfterStart: { status: 'none', board_project_key: null, job: job('running') },
@@ -101,7 +101,7 @@ describe('DemoSetup', () => {
     expect(calls('/api/setup/board')).toHaveLength(0);
   });
 
-  it('T6-A1 dopo l avvio mostra l avanzamento del caricamento invece del wizard', async () => {
+  it('T6-A1 after starting shows the loading progress instead of the wizard', async () => {
     installBackend({
       board: NO_BOARD,
       boardAfterStart: { status: 'none', board_project_key: null, job: job('running') },
@@ -114,7 +114,7 @@ describe('DemoSetup', () => {
     expect(screen.queryByRole('button', { name: /repository/i })).toBeNull();
   });
 
-  it('T6-A2 un ricaricamento con un caricamento in corso mostra l avanzamento e non il wizard', async () => {
+  it('T6-A2 a reload with a load in progress shows the progress and not the wizard', async () => {
     installBackend({
       board: { status: 'none', board_project_key: null, job: job('running') },
       progress: 55,
@@ -128,7 +128,7 @@ describe('DemoSetup', () => {
     expect(calls('/api/setup/demo')).toHaveLength(0);
   });
 
-  it('T6-A2 un caricamento in coda mostra l avanzamento e non il wizard', async () => {
+  it('T6-A2 a queued load shows the progress and not the wizard', async () => {
     installBackend({ board: { status: 'none', board_project_key: null, job: job('queued') } });
     render(<App />);
 
@@ -136,7 +136,7 @@ describe('DemoSetup', () => {
     expect(screen.queryByRole('button', { name: /repository/i })).toBeNull();
   });
 
-  it('T6-A3 il limite giornaliero raggiunto viene spiegato all utente', async () => {
+  it('T6-A3 the daily limit reached is explained to the user', async () => {
     installBackend({
       board: NO_BOARD,
       start: {
@@ -156,7 +156,7 @@ describe('DemoSetup', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('T6-A3 dopo un caricamento fallito il wizard permette un nuovo tentativo', async () => {
+  it('T6-A3 after a failed load the wizard allows a new attempt', async () => {
     installBackend({
       board: { status: 'none', board_project_key: null, job: job('failed', 'upstream_error') },
     });
@@ -166,7 +166,7 @@ describe('DemoSetup', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('T6-A4 senza permesso di creare issue il wizard spiega come dare accesso all app o usare un altro progetto', async () => {
+  it('T6-A4 without permission to create issues the wizard explains how to give the app access or use another project', async () => {
     installBackend({
       board: {
         status: 'none',

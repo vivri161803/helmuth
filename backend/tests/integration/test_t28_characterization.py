@@ -48,7 +48,7 @@ def _with_engine[T](pg: Any, action: Callable[[AsyncEngine], Awaitable[T]]) -> T
     return asyncio.run(run())
 
 
-def test_caratterizzazione_recover_orphans_rimette_in_coda_solo_i_job_fermi_da_troppo(pg):
+def test_characterization_recover_orphans_requeues_only_long_stalled_jobs(pg):
     tenant = _tenant(pg)
     now = dt.datetime.now(dt.UTC)
     stale = _running_job(pg, tenant, now - dt.timedelta(minutes=10))
@@ -67,7 +67,7 @@ def test_caratterizzazione_recover_orphans_rimette_in_coda_solo_i_job_fermi_da_t
     assert _status(pg, owned) == "running"
 
 
-def test_caratterizzazione_enqueue_riusa_il_job_attivo_dello_stesso_tipo(pg):
+def test_characterization_enqueue_reuses_active_job_of_same_kind(pg):
     tenant = uuid.UUID(_tenant(pg))
 
     async def twice(engine: AsyncEngine) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
@@ -107,9 +107,7 @@ def _check(pg: Any, tenant_id: str) -> None:
     _with_engine(pg, run)
 
 
-def test_caratterizzazione_il_tetto_del_sito_letto_dalla_configurazione_ferma_i_modelli(
-    pg, monkeypatch
-):
+def test_characterization_site_cap_read_from_config_stops_models(pg, monkeypatch):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "1.5")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "100")
     today = dt.datetime.now(dt.UTC).date()
@@ -123,7 +121,7 @@ def test_caratterizzazione_il_tetto_del_sito_letto_dalla_configurazione_ferma_i_
     _check(pg, below)
 
 
-def test_caratterizzazione_il_tetto_globale_e_la_spesa_di_ieri(pg, monkeypatch):
+def test_characterization_global_cap_and_yesterdays_spend(pg, monkeypatch):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "100")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "4")
     today = dt.datetime.now(dt.UTC).date()

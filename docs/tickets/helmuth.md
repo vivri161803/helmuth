@@ -1,1168 +1,1169 @@
-# Ticket — Helmuth
+# Tickets — Helmuth
 
-Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 dal commit 7537274)
-Criteri approvati: sì (2026-12-09); T22 sì (2026-12-10); T23 sì (2026-12-11); T24, T25, T26 e T16 rivisto: sì (2026-12-11); T27 sì (2026-12-11); T28 e T29 sì (2026-12-12)
-Comando test: `cd backend && uv run pytest` · `cd forge-app && npm test`
+Design doc: docs/designs/helmuth.md (commit e0c7ffe; D27 from commit 7537274)
+Criteria approved: yes (2026-12-09); T22 yes (2026-12-10); T23 yes (2026-12-11); T24, T25, T26 and revised T16: yes (2026-12-11); T27 yes (2026-12-11); T28 and T29 yes (2026-12-12)
+Test command: `cd backend && uv run pytest` · `cd forge-app && npm test`
 Branch: feat/helmuth
 
-Stati: `todo` · `in-corso` · `attesa-umano` · `fatto` · `bloccato`
+States: `todo` · `in-progress` · `awaiting-human` · `done` · `blocked`
 
-Riferimenti: «Piano, file N» rimanda al file N di «Target Files to Create/Modify» nel design doc; «Piano, fase N» all'«Ordine di costruzione».
+References: "Plan, file N" points to file N of "Target Files to Create/Modify" in the design doc; "Plan, phase N" to the "Build order".
 
 ---
 
-## T0 · Fondamenta del progetto e verifiche del giorno 1   [fatto]
-Tipo: setup
-Fonte: Decisioni (D10, D14, D15, D25); Piano, introduzione, file 2–5, 16, 18; Piano, fase 1
-Dipende da: —
-Codice esistente toccato: `.gitignore`
-Esecutore: claude
-Obiettivo: Il repository ha le cartelle `forge-app/`, `backend/`, `demo/`, `eval/`, `fixtures/` con strumenti di build, test e lint funzionanti. Un'app Forge minima, installata sul sito di sviluppo, raggiunge il backend su Fly. Gli esiti delle verifiche del giorno 1 sono scritti nel Registro di questo ticket e decidono D14, D15, D25 e gli interruttori di configurazione.
-Accettazione:
-- T0-A1 — Dato il repository appena clonato, quando si lanciano i comandi di build, test e lint del Verification Plan, allora terminano senza errori (con zero test, dove non ce ne sono ancora).
-- T0-A2 — Dato il backend deployato su Fly con il database Neon, quando la pagina Helmuth del progetto Jira di sviluppo chiama `GET /health` con `invokeRemote`, allora riceve 200 e il backend ha verificato il token di invocazione Forge (FIT).
-- T0-A3 — Dato l'elenco delle verifiche della fase 1 del piano, quando ognuna è stata provata, allora il Registro riporta per ciascuna l'esito (funziona / non funziona / alternativa scelta), e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED` sono fissati di conseguenza.
-Fuori scope: tabelle del database, logica di dominio, interfaccia oltre alla pagina di prova.
-Registro:
+## T0 · Project foundations and day 1 checks   [done]
+Type: setup
+Source: Decisions (D10, D14, D15, D25); Plan, introduction, files 2–5, 16, 18; Plan, phase 1
+Depends on: —
+Existing code touched: `.gitignore`
+Executor: claude
+Goal: The repository has the folders `forge-app/`, `backend/`, `demo/`, `eval/`, `fixtures/` with working build, test and lint tools. A minimal Forge app, installed on the development site, reaches the backend on Fly. The results of the day 1 checks are written in this ticket's Log and decide D14, D15, D25 and the configuration switches.
+Acceptance:
+- T0-A1 — Given the freshly cloned repository, when the build, test and lint commands of the Verification Plan are run, then they finish without errors (with zero tests, where there are none yet).
+- T0-A2 — Given the backend deployed on Fly with the Neon database, when the Helmuth page of the development Jira project calls `GET /health` with `invokeRemote`, then it receives 200 and the backend has verified the Forge invocation token (FIT).
+- T0-A3 — Given the list of checks of the plan's phase 1, when each has been tried, then the Log reports the result for each (works / doesn't work / alternative chosen), and the values of `PURGE_INACTIVE_ENABLED` and `CONFLUENCE_WRITE_ENABLED` are set accordingly.
+Out of scope: database tables, domain logic, interface beyond the test page.
+Log:
 - base: aa8447e
-- Ambiente: Forge CLI e flyctl non installati, nessun login Atlassian/Fly; demone Docker spento. A2 e A3 richiedono gli account dell'utente.
-- test congelati: 5c0da79 — backend/tests/conftest.py, backend/tests/unit/test_fit.py, backend/tests/unit/test_health.py, backend/tests/unit/test_scaffold.py
-- Non testabili in automatico: A2 end-to-end (sito Atlassian reale, Fly, Neon) e A3 (verifiche manuali del giorno 1); coperte da test solo le parti del backend di A2 (`/health`, `verify_fit`).
-- esecutore: claude — commit 219f041
-- Verificato in locale: `uv run pytest tests/unit` (32 passati), `ruff check`, `mypy helmuth`, `export_openapi` senza differenze, `npm run build`, `npm test` (zero test), `npm run lint`, `check:api`, `docker build` e `/health` nel container (200 senza FIT, 401 `invalid_fit` con FIT non valido).
-- Non verificabile qui: `forge lint` (chiede `forge login`); la copertura del Verification Plan si potrà misurare solo quando esisteranno i moduli che elenca.
-- Scelte locali: `GET /health` risponde 200 senza autenticazione (Fly, uptime) e, se arriva l'header `authorization`, verifica il FIT e risponde `fit: valid` oppure 401 `invalid_fit`: così A2 si prova sul sito. `release_command = "alembic upgrade head"` non è ancora in `fly.toml` perché Alembic e le tabelle sono fuori scope: entra con la prima migrazione (T1). TypeScript fissato alla serie 5 per compatibilità con typescript-eslint. `manifest.yml` ha un id app segnaposto finché non si esegue `forge register`.
-- review: correttezza e conformità. IMPORTANTI corretti nel giro di fix (commit 176d915): `.pyc` tolti dall'indice, cartella `tests/integration` che esce con 0 senza test, test di `/health` con FIT valido e non valido (`test_health_fit.py`).
-- Verifica del fix: il nuovo `tests/integration/conftest.py` ha lo stesso nome di modulo di `tests/conftest.py`, quindi `uv run pytest` lanciato su tutta la cartella `tests` (anche con `--cov`) si ferma con un errore di import in `test_fit.py`. `tests/unit` e `tests/integration` lanciati separatamente passano. Secondo giro non ammesso.
-- MINORI: il JWKS si riscarica a ogni `kid` sconosciuto, senza un intervallo minimo; una risposta JWKS non JSON produce un 500 invece di `invalid_fit`.
-- Nota: durante la verifica un revisore ha eseguito per errore `git checkout 219f041` e poi è tornato su `feat/helmuth`; stato controllato, nessun file cambiato.
+- Environment: Forge CLI and flyctl not installed, no Atlassian/Fly login; Docker daemon off. A2 and A3 require the user's accounts.
+- frozen tests: 5c0da79 — backend/tests/conftest.py, backend/tests/unit/test_fit.py, backend/tests/unit/test_health.py, backend/tests/unit/test_scaffold.py
+- Not testable automatically: A2 end-to-end (real Atlassian site, Fly, Neon) and A3 (manual day 1 checks); only the backend parts of A2 (`/health`, `verify_fit`) are covered by tests.
+- executor: claude — commit 219f041
+- Verified locally: `uv run pytest tests/unit` (32 passed), `ruff check`, `mypy helmuth`, `export_openapi` with no differences, `npm run build`, `npm test` (zero tests), `npm run lint`, `check:api`, `docker build` and `/health` in the container (200 without FIT, 401 `invalid_fit` with an invalid FIT).
+- Not verifiable here: `forge lint` (asks for `forge login`); the Verification Plan coverage can be measured only once the modules it lists exist.
+- Local choices: `GET /health` answers 200 without authentication (Fly, uptime) and, if the `authorization` header arrives, verifies the FIT and answers `fit: valid` or 401 `invalid_fit`: this way A2 is tested on the site. `release_command = "alembic upgrade head"` is not in `fly.toml` yet because Alembic and the tables are out of scope: it comes with the first migration (T1). TypeScript pinned to the 5 series for compatibility with typescript-eslint. `manifest.yml` has a placeholder app id until `forge register` is run.
+- review: correctness and compliance. IMPORTANT findings fixed in the fix round (commit 176d915): `.pyc` files removed from the index, `tests/integration` folder exiting with 0 without tests, `/health` tests with valid and invalid FIT (`test_health_fit.py`).
+- Fix verification: the new `tests/integration/conftest.py` has the same module name as `tests/conftest.py`, so `uv run pytest` run on the whole `tests` folder (also with `--cov`) stops with an import error in `test_fit.py`. `tests/unit` and `tests/integration` run separately pass. Second round not allowed.
+- MINOR: the JWKS is downloaded again on every unknown `kid`, without a minimum interval; a non-JSON JWKS response produces a 500 instead of `invalid_fit`.
+- Note: during verification a reviewer ran `git checkout 219f041` by mistake and then went back to `feat/helmuth`; state checked, no file changed.
 
-- **Chiusura (2026-12-09):** sha finale 0214405. Review: correttezza e conformità, un giro di fix (176d915) più la correzione autorizzata dall'utente (885f10b); verifica delle modifiche successive alla review: correttezza OK, conformità OK dopo le decisioni dell'utente su D2 e D4. A1, A2 e A3 soddisfatti. Deviazioni: D1, D2, D4 accettate; D3 aperta (non riguarda T0, riguarda T13, T15, T17, T18). Design doc aggiornato il 2026-12-09 con D1, D2, gli esiti del giorno 1 e Q12 per D3 (aperta).
-- MINORI: JWKS riscaricato a ogni `kid` sconosciuto senza intervallo minimo; risposta JWKS non JSON che produce 500; `.gitignore` esclude `.github/` (se servirà la CI va rivisto).
-- Promemoria fuori dal codice: la pagina «Helmuth probe …» creata dalle prove è nello spazio personale Confluence dell'utente, da cancellare a mano.
+- **Closure (2026-12-09):** final sha 0214405. Review: correctness and compliance, one fix round (176d915) plus the correction authorized by the user (885f10b); verification of the changes after the review: correctness OK, compliance OK after the user's decisions on D2 and D4. A1, A2 and A3 satisfied. Deviations: D1, D2, D4 accepted; D3 open (doesn't concern T0, concerns T13, T15, T17, T18). Design doc updated on 2026-12-09 with D1, D2, the day 1 results and Q12 for D3 (open).
+- MINOR: JWKS downloaded again on every unknown `kid` without a minimum interval; non-JSON JWKS response producing a 500; `.gitignore` excludes `.github/` (to revisit if CI is needed).
+- Reminder outside the code: the "Helmuth probe …" page created by the tests is in the user's personal Confluence space, to delete by hand.
 
-**Storico, risolto:**
-1. ~~*Errore sul comando `pytest` completo.*~~ Risolto su decisione dell'utente (2026-12-09): `backend/tests/integration/__init__.py`, commit 885f10b. Il revisore di conformità, in modalità verifica, conferma che `pytest`, `pytest --cov` (91%), `tests/unit` e `tests/integration` escono con 0 e che i test congelati sono intatti.
-- Neon (2026-12-09): progetto `restless-smoke-92370268` collegato con `neon init --no-config` da `backend/` (niente `neon.ts`: il backend è Python). Regione aws-eu-central-1, Postgres 18, pgvector disponibile, connessione provata dal backend. Un solo branch, `production`. `backend/.env.local` (scritto da Neon) e `backend/.env` (con `DATABASE_URL` sull'endpoint diretto, schema `postgresql+psycopg`, DI19) sono esclusi da git. Plugin Neon installato in Claude Code (scope utente).
-- Forge (2026-12-09): login fatto dall'utente; Developer Space `codegeist_hackathon` creato dall'utente; `forge register Helmuth` riuscito (termini accettati su autorizzazione dell'utente), id `ari:cloud:ecosystem::app/5c0757b0-719c-4ec6-a5cb-ce59e4f7b53b`, ambienti development, staging e production. Q11: il nome è libero. `FORGE_APP_ID` in `backend/.env`. `forge lint` pulito dopo aver aggiunto `storage.inScopeEUD: true` al remote: il lint lo richiede quando `operations` contiene `storage`; vale `true` perché il backend salva contenuti di Jira e Confluence e id di account (nessuna data residency, coerente con i Non-Goals su «Runs on Atlassian»). Il design non nomina il campo: da aggiungere al file 3.
-- Nota per T17: `uv.lock` ha `mcp` 2.x, dove `FastMCP` è stato rinominato `MCPServer` (`mcp.server.mcpserver`) con altre API cambiate; il file 36 del design cita `FastMCP`. Da decidere in T17: adattare il file 36 alla 2.x oppure fissare `mcp<2`.
-- Memoria misurata: il processo con tutte le dipendenze importate occupa circa 134 MB (RSS, prima di qualsiasi job).
-- Fly (2026-12-09): app `helmuth-dev` (org personal, `fra`) creata, segreti `DATABASE_URL` e `FORGE_APP_ID` caricati da `backend/.env`, deploy con `--ha=false` riuscito. `https://helmuth-dev.fly.dev/health` risponde 200 senza token e 401 `invalid_fit` con un token finto. Configurazione secondo la deviazione D1.
-- Forge sul sito (2026-12-09): `forge deploy -e development` riuscito; `forge install` su gr161803.atlassian.net per Jira e per Confluence, su autorizzazione dell'utente.
-- **T0-A2 dimostrato** (2026-12-09): la pagina Helmuth del progetto Jira «My Kanban Space» mostra «Helmuth backend: ok, invocation token valid» (screenshot dell'utente). Nei log di Fly c'è la richiesta `GET /health` da 185.166.141.119 (Atlassian) con 200.
-- Verifiche della fase 1 (A3), esiti finora:
-  1. `invokeRemote` dalla pagina di progetto arriva al backend con FIT valido: **funziona**.
-  2. `invokeRemote` con `path` completo e endpoint senza `route.path`: **funziona** (la UI passa `/health`). Forma del payload delle action Rovo: da verificare.
-  3. Il modulo `confluence:spacePage` si installa (installazione su Confluence riuscita); lettura e scrittura di pagine con il token di sistema: da verificare.
-  4. `baseUrl` per ambiente: non serve per ora (D1: `helmuth-prod` arriva in T21); la doc dei remotes ammette solo una stringa o una mappa per regione, quindi il ripiego previsto (copia del manifest generata dallo script `deploy`) è il candidato. Da verificare in T21.
-  Restano da provare: Teamwork Graph (D14), token del repository Bitbucket (D15) e sua disponibilità sul piano gratuito, evento di disinstallazione verso il remote, parametro di OpenRouter che esclude i provider che conservano i dati, endpoint di reporting dei dati personali, modello per `JUDGE_MODEL` con schema JSON stretto e `data_collection: deny`, timeout di Forge Remote, scope delle proprietà di pagina Confluence, formato dell'URL della pagina di progetto e parametro `decision`.
-- Link alla board (2026-12-09): l'URL della pagina di progetto è `https://gr161803.atlassian.net/jira/software/projects/KAN/apps/<app_uuid>/<environment_id>`, come nel design. Lettura del parametro `decision`: da verificare.
-- Bitbucket, D15 (2026-12-09), token di accesso al repository creato dall'utente sul piano gratuito (quindi il token esiste sul piano gratuito): repository 200, commit 200, diff e diffstat dei commit 200, file (`/src`, con redirect) 200, scrittura rifiutata 403. Pull request 403: il token ha solo lo scope `repository`, l'API chiede anche `pullrequest`. In attesa di un token con lettura delle pull request.
-- OpenRouter (2026-12-09), chiavi inserite dall'utente in `backend/.env`; spesa delle prove sotto 0,01 USD.
-  - `provider.data_collection: "deny"` esiste e funziona; serve anche `require_parameters: true`, altrimenti un fornitore senza output strutturato può ricevere la richiesta e ignorare lo schema.
-  - Con `deny` più schema stretto: **funzionano** `google/gemini-3.1-flash-lite` (Google, 2,3 s, verdetto giusto, circa 0,0003 USD), `mistralai/mistral-small-2603` (Mistral, 1,9 s, ha risposto `abandons` invece di `contradicts`), `deepseek/deepseek-v4.1-flash` (10,5 s, giusto) e `qwen/qwen3.7-plus` (29 s, sbagliato); questi ultimi due sono modelli che ragionano e con `max_tokens` basso restituiscono contenuto vuoto. **Non disponibili** con `deny`: `anthropic/claude-haiku-5.5` e `openai/gpt-6-luna` (404 nessun endpoint; senza `deny` rispondono), perché OpenRouter considera i loro fornitori come conservatori dei dati.
-  - Embedding: il nome del modello su OpenRouter è `openai/text-embedding-3-small` (corretto in `.env.example`, `config.py` e `.env`); con `deny` risponde 1536 dimensioni.
-  - Le risposte portano `usage.cost` in USD: il tetto di spesa (DI20) può usarlo al posto dei prezzi in configurazione. Da decidere nel ticket del budget (T2).
-  - `JUDGE_MODEL`: candidato `google/gemini-3.1-flash-lite`; la scelta definitiva si misura con la valutazione (T11).
-- Bitbucket, secondo token (2026-12-09): 401, il valore copiato non era il token. Terzo token (scope `repository` e `pullrequest`, prefisso `ATCTT`): repository, commit, file e elenco delle PR 200, scrittura 403. Il repository non ha ancora PR: commenti, commit e diff delle PR restano da provare. Una prima chiamata è andata in timeout a 20 secondi e ha risposto al tentativo successivo: i client di download devono avere timeout ampi e nuovi tentativi (file 24).
-- `JUDGE_MODEL=google/gemini-3.1-flash-lite` in `backend/.env`, scelta dell'utente (2026-12-09), da confermare con la valutazione (T11).
-- **Esiti finali delle verifiche della fase 1 (T0-A3), 2026-12-09.** Rotte di prova temporanee (`/probe/*`, pagina `Probe.tsx`) usate sul sito e poi tolte (commit cf29f9e).
-  1. `invokeRemote` dalla pagina di progetto con FIT valido: **funziona**.
-  2. Teamwork Graph (D14): **raggiungibile, traversata non verificata.** Dalla pagina, `requestTeamworkGraph` di `@forge/bridge` con il token dell'utente risponde; la query di prova è rifiutata perché serve un nome di operazione nella forma `azienda_operazione` (es. `query helmuth_echo { … }`). Documentazione: API in Preview, chiamabile da `requestTeamworkGraph` di `@forge/bridge` o da `api.asUser()`, query curate o Cypher persistite (Cypher libero non disponibile alle app nuove); la chiamata da un remote con il token utente non è documentata. **Alternativa scelta** come da D14: `link_map` dagli identificativi nei payload e dai link remoti; documenti di spec indicati a mano; la prova sul Teamwork Graph si rifà in T20. Scope `read:graph:issue:jira` e `read:graph:page:confluence` già nel manifest.
-  3. Token del repository Bitbucket (D15): **funziona** per repository, commit, diff, diffstat, file ed elenco, commit, diffstat e diff delle PR; scrittura rifiutata. Servono gli scope `repository` e `pullrequest` (il wizard deve dirlo). Commenti delle PR: endpoint 200, ma la PR di prova non ha commenti pubblicati (`comment_count: 0`): contenuto **rinviato a T9** (deviazione D4, accettata). Token disponibile sul piano gratuito: **sì**.
-  4. `baseUrl` per ambiente: la documentazione dei remotes ammette solo una stringa o una mappa per regione; **alternativa scelta**: copia del manifest generata dallo script `deploy` per la produzione, in T21.
-  5. Evento di disinstallazione: **non esiste** (documentazione: nessun evento dopo la disinstallazione, FRGE-1246; `avi:forge:uninstalled:app` non è un evento reale, lo schema del manifest non controlla i nomi). **Alternativa**: modulo `preUninstall` con `endpoint`, provato disinstallando e reinstallando su Jira: il backend riceve `POST /forge/uninstalled` con FIT valido, `app.installation.id`, corpo `{}`, senza utente. Vedi deviazione D2.
-  6. Token di sistema e Confluence (D25): **funziona** lettura degli spazi, creazione, lettura e aggiornamento di una pagina, scrittura e lettura della proprietà `helmuth.demo_date`. La cancellazione è rifiutata (manca lo scope di cancellazione; non serve all'app). La pagina «Helmuth probe …» è rimasta nello spazio personale dell'utente. La base delle API Confluence è `https://api.atlassian.com/ex/confluence/<cloudId>`: il FIT di una pagina Jira ha solo il contesto `jira`, e il token di sistema dell'installazione Jira funziona anche su Confluence.
-  7. Parametro di OpenRouter `provider.data_collection: deny` (con `require_parameters: true`): **funziona**.
-  8. Reporting dei dati personali: `POST https://api.atlassian.com/app/report-accounts/` con il token di sistema → 401 (manca lo scope `report:personal-data`); con il token dell'utente → 204, **funziona**. Alternativa già prevista dal file 35c: reporting con il token dell'utente nel replay.
-  9. `invokeRemote` con `path` completo: **funziona**. Forma del payload delle action Rovo: **rinviata a T15** (deviazione D4, accettata).
-  10. Modello per `JUDGE_MODEL` con schema stretto e `deny`: **`google/gemini-3.1-flash-lite`**, scelto dall'utente.
-  11. Timeout di Forge Remote: documentato a 25 secondi per i moduli UI, 5 secondi per eventi e trigger. Misurato dalla pagina: 10 secondi **risponde** (10,5 s); 20 secondi **non funziona**: il backend risponde 200 dopo 20 s, ma la pagina non riceve la risposta e resta appesa (errore «Failed to fetch» dopo oltre 6 minuti, al deploy successivo). Vedi deviazione D3. 24 e 27 secondi non misurati (rotte già tolte, 404).
-  12. Token di accesso al repository sul piano gratuito di Bitbucket: **disponibile**.
-  13. Scope delle proprietà di pagina Confluence: **bastano** `read:content.property:confluence` e `write:content.property:confluence`.
-  14. Formato dell'URL della pagina di progetto: **confermato**. Parametro `decision`: **funziona**: `view.getContext()` restituisce `extension.location` con l'URL completo, compreso `?decision=prova`; la pagina lo legge da lì (nel FIT non c'è).
-  - **Interruttori fissati:** `PURGE_INACTIVE_ENABLED=false` (l'avviso `preUninstall` arriva al backend), `CONFLUENCE_WRITE_ENABLED=true` (il token di sistema scrive le pagine). Sono già i valori di `.env.example`.
-  - Riepilogo della pagina di prova copiato dall'utente in chat (2026-12-09), da cui gli esiti 2, 11 e 14.
-  - **Da riportare nel design doc:** il FIT contiene `context.siteUrl`, quindi `tenants.site_url` non richiede `serverInfo`; il FIT contiene `app.installation.id`, la chiave che la documentazione consiglia; base URL di Confluence dal `cloudId`; `storage.inScopeEUD: true` nel remote; nome del modello di embedding `openai/text-embedding-3-small`; le risposte di OpenRouter portano `usage.cost`; `mcp` 2.x ha rinominato `FastMCP` (file 36); D1 su Fly; D2 su `preUninstall`; D3 sul timeout; lettura di `decision` da `extension.location`; Teamwork Graph che richiede un nome di operazione `azienda_operazione`.
-2. *Parte manuale di A2 e A3* (servono i tuoi account): installare la Forge CLI (`npm i -g @forge/cli`) e fare `forge login`; `forge register` per l'id reale dell'app (controlla anche il nome, Q11); app Fly `helmuth-dev` a `fra` e database Neon; `FORGE_APP_ID` nei segreti Fly; `forge deploy` e `forge install` sul sito di sviluppo; aprire la pagina Helmuth e controllare che mostri «invocation token valid». Poi le 14 verifiche della fase 1 del piano, con l'esito di ciascuna in questo Registro, e i valori di `PURGE_INACTIVE_ENABLED` e `CONFLUENCE_WRITE_ENABLED`. Opzioni: (a) le fai tu e mi riporti gli esiti; (b) colleghi gli account in questa sessione e le faccio io con te.
+**History, resolved:**
+1. ~~*Error on the full `pytest` command.*~~ Resolved by the user's decision (2026-12-09): `backend/tests/integration/__init__.py`, commit 885f10b. The compliance reviewer, in verification mode, confirms that `pytest`, `pytest --cov` (91%), `tests/unit` and `tests/integration` exit with 0 and that the frozen tests are intact.
+- Neon (2026-12-09): project `restless-smoke-92370268` linked with `neon init --no-config` from `backend/` (no `neon.ts`: the backend is Python). Region aws-eu-central-1, Postgres 18, pgvector available, connection tested from the backend. A single branch, `production`. `backend/.env.local` (written by Neon) and `backend/.env` (with `DATABASE_URL` on the direct endpoint, `postgresql+psycopg` scheme, DI19) are excluded from git. Neon plugin installed in Claude Code (user scope).
+- Forge (2026-12-09): login done by the user; Developer Space `codegeist_hackathon` created by the user; `forge register Helmuth` succeeded (terms accepted with the user's authorization), id `ari:cloud:ecosystem::app/5c0757b0-719c-4ec6-a5cb-ce59e4f7b53b`, environments development, staging and production. Q11: the name is free. `FORGE_APP_ID` in `backend/.env`. `forge lint` clean after adding `storage.inScopeEUD: true` to the remote: lint requires it when `operations` contains `storage`; it is `true` because the backend stores Jira and Confluence content and account ids (no data residency, consistent with the Non-Goals on "Runs on Atlassian"). The design doesn't name the field: to add to file 3.
+- Note for T17: `uv.lock` has `mcp` 2.x, where `FastMCP` was renamed `MCPServer` (`mcp.server.mcpserver`) with other APIs changed; file 36 of the design cites `FastMCP`. To decide in T17: adapt file 36 to 2.x or pin `mcp<2`.
+- Measured memory: the process with all dependencies imported takes about 134 MB (RSS, before any job).
+- Fly (2026-12-09): app `helmuth-dev` (org personal, `fra`) created, secrets `DATABASE_URL` and `FORGE_APP_ID` loaded from `backend/.env`, deploy with `--ha=false` succeeded. `https://helmuth-dev.fly.dev/health` answers 200 without a token and 401 `invalid_fit` with a fake token. Configuration according to deviation D1.
+- Forge on the site (2026-12-09): `forge deploy -e development` succeeded; `forge install` on gr161803.atlassian.net for Jira and for Confluence, with the user's authorization.
+- **T0-A2 demonstrated** (2026-12-09): the Helmuth page of the Jira project "My Kanban Space" shows "Helmuth backend: ok, invocation token valid" (user's screenshot). The Fly logs have the `GET /health` request from 185.166.141.119 (Atlassian) with 200.
+- Phase 1 checks (A3), results so far:
+  1. `invokeRemote` from the project page reaches the backend with a valid FIT: **works**.
+  2. `invokeRemote` with a full `path` and an endpoint without `route.path`: **works** (the UI passes `/health`). Shape of the Rovo action payload: to verify.
+  3. The `confluence:spacePage` module installs (installation on Confluence succeeded); reading and writing pages with the system token: to verify.
+  4. Per-environment `baseUrl`: not needed for now (D1: `helmuth-prod` comes in T21); the remotes docs allow only a string or a per-region map, so the planned fallback (manifest copy generated by the `deploy` script) is the candidate. To verify in T21.
+  Still to try: Teamwork Graph (D14), Bitbucket repository token (D15) and its availability on the free plan, uninstall event to the remote, OpenRouter parameter excluding providers that retain data, personal data reporting endpoint, model for `JUDGE_MODEL` with strict JSON schema and `data_collection: deny`, Forge Remote timeout, scopes for Confluence page properties, project page URL format and `decision` parameter.
+- Link to the board (2026-12-09): the project page URL is `https://gr161803.atlassian.net/jira/software/projects/KAN/apps/<app_uuid>/<environment_id>`, as in the design. Reading the `decision` parameter: to verify.
+- Bitbucket, D15 (2026-12-09), repository access token created by the user on the free plan (so the token exists on the free plan): repository 200, commits 200, commit diff and diffstat 200, files (`/src`, with redirect) 200, write rejected 403. Pull requests 403: the token has only the `repository` scope, the API also asks for `pullrequest`. Waiting for a token with pull request read access.
+- OpenRouter (2026-12-09), keys entered by the user in `backend/.env`; test spend under 0.01 USD.
+  - `provider.data_collection: "deny"` exists and works; `require_parameters: true` is also needed, otherwise a provider without structured output can receive the request and ignore the schema.
+  - With `deny` plus strict schema: **work** `google/gemini-3.1-flash-lite` (Google, 2.3 s, right verdict, about 0.0003 USD), `mistralai/mistral-small-2603` (Mistral, 1.9 s, answered `abandons` instead of `contradicts`), `deepseek/deepseek-v4.1-flash` (10.5 s, right) and `qwen/qwen3.7-plus` (29 s, wrong); the last two are reasoning models and with a low `max_tokens` return empty content. **Not available** with `deny`: `anthropic/claude-haiku-5.5` and `openai/gpt-6-luna` (404 no endpoint; without `deny` they answer), because OpenRouter considers their providers as retaining data.
+  - Embeddings: the model name on OpenRouter is `openai/text-embedding-3-small` (fixed in `.env.example`, `config.py` and `.env`); with `deny` it answers with 1536 dimensions.
+  - Responses carry `usage.cost` in USD: the spending cap (DI20) can use it instead of the configured prices. To decide in the budget ticket (T2).
+  - `JUDGE_MODEL`: candidate `google/gemini-3.1-flash-lite`; the final choice is measured with the evaluation (T11).
+- Bitbucket, second token (2026-12-09): 401, the copied value wasn't the token. Third token (scopes `repository` and `pullrequest`, prefix `ATCTT`): repository, commits, files and PR list 200, write 403. The repository has no PRs yet: PR comments, commits and diffs remain to try. A first call timed out at 20 seconds and answered on the next attempt: the download clients must have generous timeouts and retries (file 24).
+- `JUDGE_MODEL=google/gemini-3.1-flash-lite` in `backend/.env`, user's choice (2026-12-09), to confirm with the evaluation (T11).
+- **Final results of the phase 1 checks (T0-A3), 2026-12-09.** Temporary test routes (`/probe/*`, page `Probe.tsx`) used on the site and then removed (commit cf29f9e).
+  1. `invokeRemote` from the project page with a valid FIT: **works**.
+  2. Teamwork Graph (D14): **reachable, traversal not verified.** From the page, `requestTeamworkGraph` of `@forge/bridge` with the user's token answers; the test query is rejected because an operation name in the form `company_operation` is required (e.g. `query helmuth_echo { … }`). Documentation: API in Preview, callable from `requestTeamworkGraph` of `@forge/bridge` or from `api.asUser()`, curated queries or persisted Cypher (free Cypher not available to new apps); calling from a remote with the user token is not documented. **Alternative chosen** as per D14: `link_map` from the payload identifiers and from the remote links; spec documents given by hand; the Teamwork Graph test is redone in T20. Scopes `read:graph:issue:jira` and `read:graph:page:confluence` already in the manifest.
+  3. Bitbucket repository token (D15): **works** for repository, commits, diff, diffstat, files and PR list, commits, diffstat and diff; write rejected. The `repository` and `pullrequest` scopes are needed (the wizard must say so). PR comments: endpoint 200, but the test PR has no published comments (`comment_count: 0`): content **deferred to T9** (deviation D4, accepted). Token available on the free plan: **yes**.
+  4. Per-environment `baseUrl`: the remotes documentation allows only a string or a per-region map; **alternative chosen**: manifest copy generated by the `deploy` script for production, in T21.
+  5. Uninstall event: **doesn't exist** (documentation: no event after uninstallation, FRGE-1246; `avi:forge:uninstalled:app` is not a real event, the manifest schema doesn't check the names). **Alternative**: `preUninstall` module with `endpoint`, tested by uninstalling and reinstalling on Jira: the backend receives `POST /forge/uninstalled` with a valid FIT, `app.installation.id`, body `{}`, without a user. See deviation D2.
+  6. System token and Confluence (D25): **works** reading spaces, creating, reading and updating a page, writing and reading the `helmuth.demo_date` property. Deletion is rejected (the delete scope is missing; the app doesn't need it). The "Helmuth probe …" page remained in the user's personal space. The Confluence API base is `https://api.atlassian.com/ex/confluence/<cloudId>`: the FIT of a Jira page has only the `jira` context, and the Jira installation's system token also works on Confluence.
+  7. OpenRouter parameter `provider.data_collection: deny` (with `require_parameters: true`): **works**.
+  8. Personal data reporting: `POST https://api.atlassian.com/app/report-accounts/` with the system token → 401 (the `report:personal-data` scope is missing); with the user's token → 204, **works**. Alternative already planned in file 35c: reporting with the user's token in the replay.
+  9. `invokeRemote` with a full `path`: **works**. Shape of the Rovo action payload: **deferred to T15** (deviation D4, accepted).
+  10. Model for `JUDGE_MODEL` with strict schema and `deny`: **`google/gemini-3.1-flash-lite`**, chosen by the user.
+  11. Forge Remote timeout: documented at 25 seconds for UI modules, 5 seconds for events and triggers. Measured from the page: 10 seconds **answers** (10.5 s); 20 seconds **doesn't work**: the backend answers 200 after 20 s, but the page doesn't receive the response and hangs ("Failed to fetch" error after more than 6 minutes, at the next deploy). See deviation D3. 24 and 27 seconds not measured (routes already removed, 404).
+  12. Repository access token on Bitbucket's free plan: **available**.
+  13. Scopes for Confluence page properties: `read:content.property:confluence` and `write:content.property:confluence` **are enough**.
+  14. Project page URL format: **confirmed**. `decision` parameter: **works**: `view.getContext()` returns `extension.location` with the full URL, including `?decision=prova`; the page reads it from there (it isn't in the FIT).
+  - **Switches set:** `PURGE_INACTIVE_ENABLED=false` (the `preUninstall` notice reaches the backend), `CONFLUENCE_WRITE_ENABLED=true` (the system token writes pages). They are already the values in `.env.example`.
+  - Summary of the test page copied by the user into the chat (2026-12-09), from which results 2, 11 and 14 come.
+  - **To bring into the design doc:** the FIT contains `context.siteUrl`, so `tenants.site_url` doesn't need `serverInfo`; the FIT contains `app.installation.id`, the key the documentation recommends; Confluence base URL from the `cloudId`; `storage.inScopeEUD: true` in the remote; embedding model name `openai/text-embedding-3-small`; OpenRouter responses carry `usage.cost`; `mcp` 2.x renamed `FastMCP` (file 36); D1 on Fly; D2 on `preUninstall`; D3 on the timeout; reading `decision` from `extension.location`; Teamwork Graph requiring a `company_operation` operation name.
+2. *Manual part of A2 and A3* (your accounts are needed): install the Forge CLI (`npm i -g @forge/cli`) and run `forge login`; `forge register` for the real app id (also check the name, Q11); Fly app `helmuth-dev` in `fra` and Neon database; `FORGE_APP_ID` in the Fly secrets; `forge deploy` and `forge install` on the development site; open the Helmuth page and check that it shows "invocation token valid". Then the 14 checks of the plan's phase 1, with the result of each in this Log, and the values of `PURGE_INACTIVE_ENABLED` and `CONFLUENCE_WRITE_ENABLED`. Options: (a) you do them and report the results to me; (b) you connect the accounts in this session and I do them with you.
 
-## T1 · Collegare un repository e vedere la board con le 7 tile   [fatto]
-Tipo: tracer bullet
-Fonte: CUJ 1 (prima parte); Decisioni (D6, D9, D19); Piano, «Event store: tipi di fatto», «API del backend» (errori, `GET /api/board`, `setup/repository/verify`, `setup/board`), file 6, 7, 8, 11, 17, 19–23, 27 (tile proposte), 35, 37, 39; Non-Functional Requirements (sicurezza)
-Dipende da: T0
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Da una pagina di progetto Jira senza board, l'utente incolla URL e token di un repository Bitbucket, l'app li verifica e crea la board con le 7 tile proposte. La pagina mostra la griglia esagonale con le 7 tile vuote. Il percorso attraversa tutti gli strati: interfaccia, Forge Remote, FIT e tenant, API, event store, proiezione, database.
-Accettazione:
-- T1-A1 — Dato un sito senza board, quando l'utente apre Helmuth nel progetto, allora vede il wizard di configurazione.
-- T1-A2 — Dato un URL e un token che non leggono il repository, quando l'utente li verifica, allora l'app mostra che il token non è valido e non salva nulla.
-- T1-A3 — Dato un URL e un token validi, quando l'utente crea la board, allora la pagina mostra la board in bozza con le 7 tile proposte nelle loro posizioni, e il token non compare mai in nessuna risposta del backend.
-- T1-A4 — Dato un sito che ha già una board, quando qualcuno prova a crearne un'altra o apre Helmuth da un altro progetto, allora la seconda board viene rifiutata e l'altro progetto mostra il rimando al progetto della board.
-- T1-A5 — Dati due siti diversi, quando ciascuno legge la propria board, allora nessuno dei due vede board, eventi o token dell'altro.
-Fuori scope: estrazione delle decisioni, modifica delle tile nel wizard, documenti di specifica suggeriti, progetto demo.
-Registro:
-- Pagina Confluence «Helmuth probe …» delle prove di T0: cancellata dall'utente (confermato il 2026-12-09).
-- Preflight: Antigravity disponibile (agy 1.5.27, prova riuscita; la risposta ripete il JSON più volte, vale il primo oggetto).
+## T1 · Link a repository and see the board with the 7 tiles   [done]
+Type: tracer bullet
+Source: CUJ 1 (first part); Decisions (D6, D9, D19); Plan, "Event store: fact types", "Backend API" (errors, `GET /api/board`, `setup/repository/verify`, `setup/board`), files 6, 7, 8, 11, 17, 19–23, 27 (proposed tiles), 35, 37, 39; Non-Functional Requirements (security)
+Depends on: T0
+Existing code touched: none
+Executor: claude
+Goal: From a Jira project page without a board, the user pastes the URL and token of a Bitbucket repository, the app verifies them and creates the board with the 7 proposed tiles. The page shows the hex grid with the 7 empty tiles. The path crosses all layers: interface, Forge Remote, FIT and tenant, API, event store, projection, database.
+Acceptance:
+- T1-A1 — Given a site without a board, when the user opens Helmuth in the project, then they see the setup wizard.
+- T1-A2 — Given a URL and a token that don't read the repository, when the user verifies them, then the app shows that the token is invalid and saves nothing.
+- T1-A3 — Given a valid URL and token, when the user creates the board, then the page shows the draft board with the 7 proposed tiles in their positions, and the token never appears in any backend response.
+- T1-A4 — Given a site that already has a board, when someone tries to create another or opens Helmuth from another project, then the second board is rejected and the other project shows the pointer to the board's project.
+- T1-A5 — Given two different sites, when each reads its own board, then neither sees the other's boards, events or tokens.
+Out of scope: extracting decisions, editing tiles in the wizard, suggested specification documents, demo project.
+Log:
+- Confluence page "Helmuth probe …" from the T0 tests: deleted by the user (confirmed on 2026-12-09).
+- Preflight: Antigravity available (agy 1.5.27, test succeeded; the answer repeats the JSON several times, the first object counts).
 - base: 43fe5bf
-- test congelati: 4e99f34 — backend/tests/integration/conftest.py, backend/tests/integration/data.py, backend/tests/integration/test_setup_repository.py, backend/tests/integration/test_tenancy.py, forge-app/static/board/src/setup/SetupWizard.test.tsx. Prima del congelamento ho tolto dalla fixture `fake_bitbucket` la sostituzione di `httpx.Client` sincrono: intercettava anche il `TestClient` di FastAPI e avrebbe fatto fallire i test anche con il codice giusto (il backend è tutto asincrono, DI8).
-- Interrotto su richiesta dell'utente (riavvio della sessione) dopo il Passo 3. Si riprende dal Passo 4A: implementazione. Le integrazioni richiedono Docker acceso.
-- Ripresa (2026-12-09): preflight rifatto, Antigravity disponibile (prova riuscita, `git status` invariato).
-- Passo 4A: codice scritto (migrazione `0001_initial` con tutte le tabelle del file 17, `db/`, `domain/models.py`, `projection.py`, `default_tiles.py`, `eventstore.py`, `crypto.py`, `tenancy.py` con `require_context`, `ingest/bitbucket.py`, `services/setup.py`, `services/board_read.py`, router `board.py` e `setup.py`, gestori di 422 e 500; pagina con `SetupWizard`, `HexBoard`, client tipizzato). Non ancora committato: due test congelati sono sbagliati, deviazione D5.
-- Con le due correzioni di D5 applicate in prova e poi annullate: backend 44 passati, frontend 5 passati; `ruff`, `mypy`, `eslint`, `build` e `check:api` puliti. File di test congelati intatti (`git diff 4e99f34` vuoto).
-- D5 accettata dall'utente: test corretti nel commit 11b3da9. **Test congelati ora: 11b3da9** (stessi file).
-- esecutore: claude — commit bc4de8f
-- Scelte locali: le 7 tile proposte stanno anche in `src/setup/defaultTiles.ts`, perché il test congelato del wizard non prevede una chiamata che le legga dal backend (il design le vuole condivise con `default_tiles.py`); `POST /api/baseline/extract` dopo la creazione non si chiama ancora (T2); file 8 e 39 (proiezione della timeline e casi condivisi) rinviati ai ticket della timeline e delle pedine.
-- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 44 test backend e 5 frontend passati, test congelati intatti rispetto a 11b3da9, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti. Immagine Docker costruita con `alembic.ini` e la migrazione `0001`.
-- MINORI: (1) le 7 tile sono in due copie (`domain/default_tiles.py` e `src/setup/defaultTiles.ts`) senza un test che le leghi: da sistemare in T2 o T6, con un endpoint che le serva o un controllo di coerenza; (2) `eventstore._load_state` filtra `boards` e `tiles` solo per `board_id` (protetto dall'`UPDATE … WHERE tenant_id` precedente, ma la regola vuole `tenant_id` in ogni query); (3) con 409 `board_exists` il wizard mostra l'errore ma non ricarica la pagina, quindi il rimando all'altro progetto compare solo dopo un ricaricamento; (4) un URL del repository con query string viene rifiutato come non valido.
-- **Chiusura (2026-12-09):** sha finale bc4de8f. A1–A5 soddisfatti. Deviazione D5 accettata (correzione di due test congelati).
+- frozen tests: 4e99f34 — backend/tests/integration/conftest.py, backend/tests/integration/data.py, backend/tests/integration/test_setup_repository.py, backend/tests/integration/test_tenancy.py, forge-app/static/board/src/setup/SetupWizard.test.tsx. Before freezing I removed from the `fake_bitbucket` fixture the replacement of the synchronous `httpx.Client`: it also intercepted FastAPI's `TestClient` and would have made the tests fail even with the right code (the backend is fully asynchronous, DI8).
+- Interrupted at the user's request (session restart) after Step 3. Resuming from Step 4A: implementation. The integration tests require Docker running.
+- Resumed (2026-12-09): preflight redone, Antigravity available (test succeeded, `git status` unchanged).
+- Step 4A: code written (migration `0001_initial` with all the tables of file 17, `db/`, `domain/models.py`, `projection.py`, `default_tiles.py`, `eventstore.py`, `crypto.py`, `tenancy.py` with `require_context`, `ingest/bitbucket.py`, `services/setup.py`, `services/board_read.py`, routers `board.py` and `setup.py`, 422 and 500 handlers; page with `SetupWizard`, `HexBoard`, typed client). Not committed yet: two frozen tests are wrong, deviation D5.
+- With the two D5 corrections applied as a trial and then reverted: backend 44 passed, frontend 5 passed; `ruff`, `mypy`, `eslint`, `build` and `check:api` clean. Frozen test files intact (`git diff 4e99f34` empty).
+- D5 accepted by the user: tests corrected in commit 11b3da9. **Frozen tests now: 11b3da9** (same files).
+- executor: claude — commit bc4de8f
+- Local choices: the 7 proposed tiles also live in `src/setup/defaultTiles.ts`, because the wizard's frozen test doesn't expect a call that reads them from the backend (the design wants them shared with `default_tiles.py`); `POST /api/baseline/extract` after creation isn't called yet (T2); files 8 and 39 (timeline projection and shared cases) deferred to the timeline and pawn tickets.
+- review: correctness and compliance, both OK, no BLOCKING or IMPORTANT, no comments flagged; no fix round. Reviewers: 44 backend and 5 frontend tests passed, frozen tests intact against 11b3da9, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean. Docker image built with `alembic.ini` and migration `0001`.
+- MINOR: (1) the 7 tiles exist in two copies (`domain/default_tiles.py` and `src/setup/defaultTiles.ts`) without a test tying them: to fix in T2 or T6, with an endpoint that serves them or a consistency check; (2) `eventstore._load_state` filters `boards` and `tiles` only by `board_id` (protected by the preceding `UPDATE … WHERE tenant_id`, but the rule wants `tenant_id` in every query); (3) with 409 `board_exists` the wizard shows the error but doesn't reload the page, so the pointer to the other project appears only after a reload; (4) a repository URL with a query string is rejected as invalid.
+- **Closure (2026-12-09):** final sha bc4de8f. A1–A5 satisfied. Deviation D5 accepted (correction of two frozen tests).
 
-## T2 · Estrarre le decisioni dai documenti di specifica   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 1; G2; Technical Plan, «Flusso della pipeline A (baseline)», «Livello modelli»; Riferimento di dominio, «Pipeline A», «Schema della decisione»; Decisioni (D3, D16, D18, D20); Piano, file 12 (sola lettura), 24, 25, 28 (Confluence e file del repository), 30, 32; Non-Functional Requirements (privacy, costi)
-Dipende da: T1
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Su una board in bozza, l'utente avvia l'estrazione dai documenti di specifica (pagine Confluence e README o `docs/**` del repository). Un job in background estrae le decisioni, verifica le citazioni, assegna le tile e toglie i doppioni. La board in bozza mostra ogni decisione con la sua citazione, nella tile assegnata oppure in «Altro». Ogni chiamata ai modelli passa dal tetto di spesa.
-Accettazione:
-- T2-A1 — Dato una board in bozza con una pagina Confluence e il README come documenti di specifica, quando l'utente avvia l'estrazione, allora vede l'avanzamento del job e, alla fine, le decisioni in bozza, ciascuna con la citazione evidenziata nel suo paragrafo e nella tile assegnata o in «Altro».
-- T2-A2 — Dato un modello che restituisce una citazione assente dal documento, quando l'estrazione la verifica, allora quella decisione non compare nella bozza.
-- T2-A3 — Dato un tenant che ha già speso il suo tetto giornaliero, quando avvia l'estrazione, allora l'app risponde che il tetto di spesa è raggiunto e non chiama i modelli.
-- T2-A4 — Dato un'estrazione fallita (modello non disponibile o tetto raggiunto a metà), quando l'utente preme «Riprova l'estrazione», allora l'estrazione riparte da capo senza decisioni doppie.
-Fuori scope: revisione e conferma della baseline, replay, Teamwork Graph.
-Registro:
+## T2 · Extract the decisions from the specification documents   [done]
+Type: vertical slice
+Source: CUJ 1; G2; Technical Plan, "Pipeline A flow (baseline)", "Model layer"; Domain reference, "Pipeline A", "Decision schema"; Decisions (D3, D16, D18, D20); Plan, files 12 (read-only), 24, 25, 28 (Confluence and repository files), 30, 32; Non-Functional Requirements (privacy, costs)
+Depends on: T1
+Existing code touched: none
+Executor: claude
+Goal: On a draft board, the user starts the extraction from the specification documents (Confluence pages and the repository's README or `docs/**`). A background job extracts the decisions, checks the quotes, assigns the tiles and removes duplicates. The draft board shows each decision with its quote, in the assigned tile or in "Other". Every model call goes through the spending cap.
+Acceptance:
+- T2-A1 — Given a draft board with a Confluence page and the README as specification documents, when the user starts the extraction, then they see the job's progress and, at the end, the draft decisions, each with its quote highlighted in its paragraph and in the assigned tile or in "Other".
+- T2-A2 — Given a model that returns a quote missing from the document, when extraction checks it, then that decision doesn't appear in the draft.
+- T2-A3 — Given a tenant that has already spent its daily cap, when it starts the extraction, then the app answers that the spending cap is reached and doesn't call the models.
+- T2-A4 — Given a failed extraction (model unavailable or cap reached halfway), when the user presses "Retry extraction", then the extraction restarts from scratch without duplicate decisions.
+Out of scope: baseline review and confirmation, replay, Teamwork Graph.
+Log:
 - base: 9177b5e
-- test congelati: 89b7c3f — backend/tests/integration/baseline/__init__.py, backend/tests/integration/baseline/conftest.py, backend/tests/integration/baseline/test_extract.py, forge-app/static/board/src/review/BaselineReview.test.tsx. Interfacce fissate dai test: `helmuth.models.judge.call(schema, prompt)` e `helmuth.models.embeddings.embed(texts)` chiamati come attributi del modulo; `ModelUnavailable` e `BudgetExceeded` istanziabili senza argomenti; worker avviato nel `lifespan`; citazione evidenziata con `<mark>` nel testo del chunk.
-- esecutore: claude — commit 8473eef. Suite: backend 63 passati, frontend 8 passati; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
-- Scelte locali: (1) costo delle chiamate: si usa `usage.cost` restituito da OpenRouter quando c'è, altrimenti i prezzi in configurazione (la decisione rinviata a T2 dal Registro di T0); (2) il giudice e gli embedding addebitano la spesa al tenant del job tramite un contesto (`budget.scope`), perché la firma `judge.call(schema, prompt)` fissata dai test non porta il tenant; (3) oltre ai documenti indicati, il job aggiunge come documenti di specifica i README della radice e i file `.md`, `.markdown`, `.txt`, `.rst` sotto `docs/` (al massimo 50), come chiede «Pipeline A»; (4) i file del repository si leggono dal commit in testa al ramo principale, che dà anche `version_date` (se Bitbucket non lo dice, `HEAD` senza data); (5) i chunk senza testo, cioè quelli con il solo titolo, non si salvano; (6) la pagina mostra la bozza raggruppata per tile più «Other», con la citazione in `<mark>`; il pulsante è «Extract decisions», oppure «Retry extraction» dopo un job fallito.
-- Nota sui test congelati: in `BaselineReview.test.tsx` gli offset della citazione Kafka sono sbagliati (32 invece di 30). La pagina usa `quote_start`/`quote_end` solo se il testo in quel punto coincide con `quote`, altrimenti cerca la citazione nel chunk. Con i dati veri del backend le due vie danno lo stesso risultato.
-- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 63 test backend e 8 frontend passati, test congelati intatti rispetto a 89b7c3f, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
-- MINORI: (1) la registrazione del job `build_baseline` dipende da un import in `main.py` tenuto vivo con `JOB_MODULES`: meglio una registrazione esplicita; (2) i `repo_file` cancellati dal repository restano in `spec_documents` e producono solo un avviso; (3) con `MODEL_CONCURRENCY` > 1 il tetto si può superare di poco, perché il controllo avviene prima di ogni chiamata; (4) il wizard ignora un errore all'avvio dell'estrazione dopo la creazione (per esempio il 429 del tetto): l'utente lo vede solo premendo «Extract decisions»; (5) `run.report` aggiorna `jobs` dopo ogni documento e ogni chunk, mentre il file 24 dice «al massimo ogni 30 secondi»; (6) un `repo_file` saltato perché manca il token del repository non lascia un avviso.
-- **Chiusura (2026-12-09):** sha finale 8473eef. A1–A4 soddisfatti.
+- frozen tests: 89b7c3f — backend/tests/integration/baseline/__init__.py, backend/tests/integration/baseline/conftest.py, backend/tests/integration/baseline/test_extract.py, forge-app/static/board/src/review/BaselineReview.test.tsx. Interfaces fixed by the tests: `helmuth.models.judge.call(schema, prompt)` and `helmuth.models.embeddings.embed(texts)` called as module attributes; `ModelUnavailable` and `BudgetExceeded` instantiable without arguments; worker started in the `lifespan`; quote highlighted with `<mark>` in the chunk text.
+- executor: claude — commit 8473eef. Suite: backend 63 passed, frontend 8 passed; `ruff`, `mypy`, `eslint`, `build`, `check:api` clean.
+- Local choices: (1) cost of the calls: `usage.cost` returned by OpenRouter is used when present, otherwise the configured prices (the decision deferred to T2 by the T0 Log); (2) judge and embeddings charge the spend to the job's tenant through a context (`budget.scope`), because the `judge.call(schema, prompt)` signature fixed by the tests doesn't carry the tenant; (3) besides the given documents, the job adds as specification documents the root READMEs and the `.md`, `.markdown`, `.txt`, `.rst` files under `docs/` (at most 50), as "Pipeline A" asks; (4) repository files are read from the commit at the head of the main branch, which also gives `version_date` (if Bitbucket doesn't say, `HEAD` without a date); (5) chunks without text, i.e. those with only the heading, are not saved; (6) the page shows the draft grouped by tile plus "Other", with the quote in `<mark>`; the button is "Extract decisions", or "Retry extraction" after a failed job.
+- Note on the frozen tests: in `BaselineReview.test.tsx` the offsets of the Kafka quote are wrong (32 instead of 30). The page uses `quote_start`/`quote_end` only if the text at that point matches `quote`, otherwise it searches for the quote in the chunk. With the backend's real data the two paths give the same result.
+- review: correctness and compliance, both OK, no BLOCKING or IMPORTANT, no comments flagged; no fix round. Reviewers: 63 backend and 8 frontend tests passed, frozen tests intact against 89b7c3f, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean.
+- MINOR: (1) registration of the `build_baseline` job depends on an import in `main.py` kept alive with `JOB_MODULES`: explicit registration would be better; (2) `repo_file`s deleted from the repository stay in `spec_documents` and produce only a warning; (3) with `MODEL_CONCURRENCY` > 1 the cap can be slightly exceeded, because the check happens before each call; (4) the wizard ignores an error when starting the extraction after creation (for example the cap's 429): the user only sees it by pressing "Extract decisions"; (5) `run.report` updates `jobs` after every document and every chunk, while file 24 says "at most every 30 seconds"; (6) a `repo_file` skipped because the repository token is missing leaves no warning.
+- **Closure (2026-12-09):** final sha 8473eef. A1–A4 satisfied.
 
-## T3 · Rivedere e confermare la baseline   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 1; G2; Decisioni (D20); Piano, `POST /api/baseline/review`, file 12, file 35 (servizio `baseline.py`), DI2, DI42
-Dipende da: T2
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Sulla board in bozza l'utente accetta, scarta o sposta ogni decisione, poi conferma. Le decisioni accettate diventano la baseline, la board diventa attiva e il tempo zero è la data della versione più recente dei documenti.
-Accettazione:
-- T3-A1 — Dato una bozza con decisioni, quando l'utente scarta una decisione, ne sposta un'altra in un'altra tile e conferma, allora la board attiva contiene solo le decisioni non scartate, ciascuna nella tile scelta.
-- T3-A2 — Dato una bozza con decisioni che l'utente non ha rivisto, quando preme «Conferma baseline», allora l'app avvisa quante saranno accettate e, dopo la conferma, le include nella baseline.
-- T3-A3 — Dato una board già attiva, quando qualcuno prova a rivedere di nuovo la baseline, allora l'operazione viene rifiutata.
-- T3-A4 — Dato la baseline confermata, quando si legge la board, allora la timeline ha un primo passo datato al tempo zero (la versione più recente dei documenti di specifica).
-Fuori scope: primo replay dopo la conferma (T7), aspetto grafico definitivo delle pedine (T4).
-Registro:
+## T3 · Review and confirm the baseline   [done]
+Type: vertical slice
+Source: CUJ 1; G2; Decisions (D20); Plan, `POST /api/baseline/review`, file 12, file 35 (service `baseline.py`), DI2, DI42
+Depends on: T2
+Existing code touched: none
+Executor: agy
+Goal: On the draft board the user accepts, discards or moves each decision, then confirms. The accepted decisions become the baseline, the board becomes active and time zero is the date of the most recent version of the documents.
+Acceptance:
+- T3-A1 — Given a draft with decisions, when the user discards a decision, moves another to another tile and confirms, then the active board contains only the non-discarded decisions, each in the chosen tile.
+- T3-A2 — Given a draft with decisions the user hasn't reviewed, when they press "Confirm baseline", then the app warns how many will be accepted and, after confirmation, includes them in the baseline.
+- T3-A3 — Given an already active board, when someone tries to review the baseline again, then the operation is rejected.
+- T3-A4 — Given the confirmed baseline, when the board is read, then the timeline has a first step dated at time zero (the most recent version of the specification documents).
+Out of scope: first replay after confirmation (T7), final graphic look of the pawns (T4).
+Log:
 - base: 750b80b
-- test congelati: 19a7f8b — backend/tests/integration/baseline/test_review.py, forge-app/static/board/src/review/BaselineConfirm.test.tsx. Prima del congelamento due test della UI si contraddicevano (un clic su «Confirm baseline» con bozze non riviste doveva sia inviare sia mostrare l'avviso): corretti dall'agente prima del commit. Regola: con bozze non riviste il primo clic mostra «N not reviewed will be accepted» e serve una seconda conferma; senza, il clic invia subito.
-- agy: tentativo 1 avviato
-- agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, esito FATTO; verifica fallita: `eslint` con un errore in `Tile.tsx` (react-hooks/immutability), suite 172 verdi
-- agy: tentativo 2 avviato
-- agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, esito FATTO; verifica superata: suite frontend 172 verdi, `tsc`, `eslint`, build; test congelati e caratterizzazione invariati; nessun commento; solo file di produzione toccati (più `BoardGuide.tsx` e `layout.ts` nuovi).
-- esecutore: agy (tentativi 2) — commit 9cb9a58
-- Anteprima in Chrome headless con 7 tile e 37 decisioni: crescita (Architecture 3 esagoni, Data model 2), meteo, «+», zoom e Fit, panchina, timeline e guida come nel design. Difetto visto: le etichette di alcune tile finiscono sotto le tile vicine e restano tagliate.
-- review: correttezza OK (1 MINORE); conformità DA SISTEMARE: 1 IMPORTANTE (la guida dice sempre «7 tiles»), 6 MINORI. Aggiunto dal master come IMPORTANTE il difetto delle etichette coperte (impedisce A5).
-- giro di fix affidato ad Antigravity (tentativo 3, stessa conversation)
-- agy: tentativo 3, status SUCCESS, esito FATTO; verifica superata (172 verdi, `tsc`, `eslint`, build, test congelati invariati); fix in a514c0d: la guida usa il numero di tile vive, etichette in uno strato sopra tile e pedine (confermato nell'anteprima).
-- verifica del fix: correttezza OK, conformità OK; nessun rilievo aperto.
-- MINORI: (1) `layoutTiles` non gestisce due tile con lo stesso punto d'origine (il backend lo impedisce); (2) la guida descrive anche controlli in basso e modalità modifica, che arrivano con T16 e T26; (3) «to confirm» prende il massimo fra pedine provvisorie visibili e `pending_count`; (4) il contatore «N to confirm» è passato dal banner alla testata (il piano dei file lo metteva nel banner); (5) il bordo terracotta sulla tile con più drift è sostituito dal meteo; (6) `HEX_SHAPE` esportato e `sprites/marks.ts` non più usati; (7) «Fit» non scende sotto la scala 0.3; (8) l'ombra della tile sollevata non copre più pedine ed etichetta; (9) nessun test sul numero dinamico della guida.
-- Da fare a mano: A5, confronto con il design sul sito con screenshot.
-- **Chiusura (2026-12-11):** sha finale a514c0d. A1–A4 coperti dai test; A5 manuale.
-- agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, esito FATTO
-- Verifica del master: HEAD invariato, solo file di produzione, backend 69 passati, frontend 13 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
-- esecutore: agy (tentativi 1) — commit d5df67b
-- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix. Revisori: 69 test backend e 13 frontend passati, test congelati intatti rispetto a 19a7f8b, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
-- MINORI: (1) se `boards.time_zero` è nullo (conferma senza estrazione o senza documenti datati) la conferma usa l'ora corrente invece di rifiutare: per D20 andrebbe un 409 `invalid_state`; (2) `POST /api/baseline/review` non rifiuta la conferma mentre un `build_baseline` è in coda o in corso (la UI nasconde il pulsante, l'API no); (3) `layout.slot_capacity` non è ancora usata (servirà in T4); (4) `decisions[]` di `GET /api/board` non porta `created_at`, `tenant_id`, `board_id` (il design dice «le colonne tranne `embedding`»); (5) i test della revisione stanno in `BaselineConfirm.test.tsx` invece che in `BaselineReview.test.tsx` (file 15), perché quest'ultimo era già congelato da T2; (6) «Accept» su una bozza già spostata non cambia nulla (lo spostamento vale già come accettazione).
-- **Chiusura (2026-12-09):** sha finale d5df67b. A1–A4 soddisfatti.
+- frozen tests: 19a7f8b — backend/tests/integration/baseline/test_review.py, forge-app/static/board/src/review/BaselineConfirm.test.tsx. Before freezing, two UI tests contradicted each other (a click on "Confirm baseline" with unreviewed drafts had to both send and show the warning): fixed by the agent before the commit. Rule: with unreviewed drafts the first click shows "N not reviewed will be accepted" and a second confirmation is needed; without them, the click sends at once.
+- agy: attempt 1 started
+- agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, outcome DONE; verification failed: `eslint` with an error in `Tile.tsx` (react-hooks/immutability), suite 172 green
+- agy: attempt 2 started
+- agy: conversation fd3ac8aa-39c3-4ce2-9d43-32166ea225b4, status SUCCESS, outcome DONE; verification passed: frontend suite 172 green, `tsc`, `eslint`, build; frozen and characterization tests unchanged; no comments; only production files touched (plus new `BoardGuide.tsx` and `layout.ts`).
+- executor: agy (2 attempts) — commit 9cb9a58
+- Preview in headless Chrome with 7 tiles and 37 decisions: growth (Architecture 3 hexagons, Data model 2), weather, "+", zoom and Fit, bench, timeline and guide as in the design. Defect seen: the labels of some tiles end up under neighbouring tiles and stay cut off.
+- review: correctness OK (1 MINOR); compliance NEEDS FIXING: 1 IMPORTANT (the guide always says "7 tiles"), 6 MINOR. The master added as IMPORTANT the covered-labels defect (it prevents A5).
+- fix round given to Antigravity (attempt 3, same conversation)
+- agy: attempt 3, status SUCCESS, outcome DONE; verification passed (172 green, `tsc`, `eslint`, build, frozen tests unchanged); fix in a514c0d: the guide uses the number of live tiles, labels in a layer above tiles and pawns (confirmed in the preview).
+- fix verification: correctness OK, compliance OK; no open finding.
+- MINOR: (1) `layoutTiles` doesn't handle two tiles with the same origin (the backend prevents it); (2) the guide also describes bottom controls and edit mode, which come with T16 and T26; (3) "to confirm" takes the maximum between visible provisional pawns and `pending_count`; (4) the "N to confirm" counter moved from the banner to the header (the file plan put it in the banner); (5) the terracotta border on the tile with the most drift is replaced by the weather; (6) `HEX_SHAPE` exported and `sprites/marks.ts` no longer used; (7) "Fit" doesn't go below scale 0.3; (8) the lifted tile's shadow no longer covers pawns and label; (9) no test on the guide's dynamic number.
+- To do by hand: A5, comparison with the design on the site with screenshots.
+- **Closure (2026-12-11):** final sha a514c0d. A1–A4 covered by tests; A5 manual.
+- agy: conversation df00b14c-411f-4122-a80d-a72e9d6937aa, status SUCCESS, outcome DONE
+- Master's verification: HEAD unchanged, only production files, backend 69 passed, frontend 13 passed, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean, frozen tests intact, no comments.
+- executor: agy (1 attempt) — commit d5df67b
+- review: correctness and compliance, both OK, no BLOCKING or IMPORTANT, no comments flagged; no fix round. Reviewers: 69 backend and 13 frontend tests passed, frozen tests intact against 19a7f8b, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean.
+- MINOR: (1) if `boards.time_zero` is null (confirmation without extraction or without dated documents) confirmation uses the current time instead of rejecting: per D20 it should be a 409 `invalid_state`; (2) `POST /api/baseline/review` doesn't reject the confirmation while a `build_baseline` is queued or running (the UI hides the button, the API doesn't); (3) `layout.slot_capacity` isn't used yet (it will be needed in T4); (4) `decisions[]` of `GET /api/board` doesn't carry `created_at`, `tenant_id`, `board_id` (the design says "the columns except `embedding`"); (5) the review tests live in `BaselineConfirm.test.tsx` instead of `BaselineReview.test.tsx` (file 15), because the latter was already frozen by T2; (6) "Accept" on an already moved draft changes nothing (the move already counts as acceptance).
+- **Closure (2026-12-09):** final sha d5df67b. A1–A4 satisfied.
 
-## T4 · Board esagonale con pedine, stati e spostamento manuale   [fatto]
-Tipo: fetta verticale
-Fonte: G5; CUJ 8 (spostamento); Riferimento di dominio, «Board e UX»; Decisioni (D19); Piano, file 9, 10, 13 (parte di lettura), 15 (`Pawn`, `HexBoard`), 22 (`layout`), `POST /api/decisions/{id}/move`, `GET /api/decisions/{id}/history`; DI17
-Dipende da: T3
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: La board attiva mostra le tile come biomi a pixel e le decisioni come pedine negli slot, con l'aspetto che dice lo stato. Il pannello della pedina mostra testo nella spec, testo attuale e cronologia con le prove. Trascinare una pedina in un'altra tile la sposta subito e salva un esempio etichettato.
-Accettazione:
-- T4-A1 — Dato una board attiva, quando l'utente la apre, allora vede tutte le decisioni su un solo schermo, ciascuna in uno slot della sua tile, senza sovrapposizioni, e quelle in «Altro» sulla panchina.
-- T4-A2 — Dato una decisione in ciascuno degli stati (confermata, contestata, sostituita, abbandonata, nuova), quando la board la disegna, allora l'aspetto della pedina corrisponde alla tabella degli stati di «Board e UX».
-- T4-A3 — Dato una pedina, quando l'utente la trascina in un'altra tile (o la sposta da tastiera), allora la pedina resta nella nuova tile anche ricaricando la pagina, senza lasciare rovine, e lo spostamento compare nella sua cronologia.
-- T4-A4 — Dato una tile con più di 5 pedine, quando la board la disegna, allora la griglia della tile passa a 10 slot e lo slot di ogni pedina già presente non cambia.
-Fuori scope: conferma e correzione delle transizioni (T8), riallineamento (T12, T13), timeline (T14).
-Registro:
+## T4 · Hex board with pawns, states and manual moves   [done]
+Type: vertical slice
+Source: G5; CUJ 8 (move); Domain reference, "Board and UX"; Decisions (D19); Plan, files 9, 10, 13 (read part), 15 (`Pawn`, `HexBoard`), 22 (`layout`), `POST /api/decisions/{id}/move`, `GET /api/decisions/{id}/history`; DI17
+Depends on: T3
+Existing code touched: none
+Executor: agy
+Goal: The active board shows the tiles as pixel biomes and the decisions as pawns in the slots, with a look that tells the state. The pawn panel shows spec text, current text and history with the evidence. Dragging a pawn to another tile moves it at once and saves a labelled example.
+Acceptance:
+- T4-A1 — Given an active board, when the user opens it, then they see all the decisions on a single screen, each in a slot of its tile, without overlaps, and those in "Other" on the bench.
+- T4-A2 — Given a decision in each of the states (confirmed, challenged, superseded, abandoned, new), when the board draws it, then the pawn's look matches the states table of "Board and UX".
+- T4-A3 — Given a pawn, when the user drags it to another tile (or moves it from the keyboard), then the pawn stays in the new tile even on reload, without leaving ruins, and the move appears in its history.
+- T4-A4 — Given a tile with more than 5 pawns, when the board draws it, then the tile's grid goes to 10 slots and the slot of every pawn already there doesn't change.
+Out of scope: confirming and correcting transitions (T8), realignment (T12, T13), timeline (T14).
+Log:
 - base: 88fb8cc
-- test congelati: 529fe32 — backend/tests/integration/baseline/test_move.py, backend/tests/unit/test_layout_slots.py, forge-app/static/board/src/board/HexBoard.test.tsx, forge-app/static/board/src/board/Pawn.test.tsx, forge-app/static/board/src/board/boardFixture.ts, forge-app/static/board/src/panel/PawnPanel.test.tsx. Attributi della UI fissati dai test: pedina `data-testid=pawn` con `data-state`, `data-accent`, `data-provisional`, `data-ruin`, `data-tile-id`, `data-slot`; rovina d'origine `data-testid=ruin`; tile `.hex-tile` con `data-tile-id` e `data-slot-count`; panchina `data-testid=bench` («Other»); pannello `role=dialog` con combobox «Move».
-- agy: tentativo 1 avviato
-- agy: conversation 8b45b929-5017-4f05-aff7-1e49349c0986, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D6.
-- D6 accettata dall'utente: test corretto nel commit 9fbd617. **Test congelati ora: 9fbd617** (stessi file).
-- agy: tentativo 2 avviato
-- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito DEVIAZIONE: codice scritto, test verdi, lint e build bloccati dall'import inutilizzato nei test (D7, accettata) e da un errore di lint suo in `PawnPanel.tsx` (non dichiarato).
-- agy: tentativo 3 avviato (correzioni richieste: lint di `PawnPanel.tsx`)
-- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito FATTO.
-- Verifica del master: HEAD invariato, solo file di produzione, backend 81 passati, frontend 34 passati, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti rispetto a 7c2da9c, nessun commento né `eslint-disable`.
-- esecutore: agy (tentativi 3: il primo fermato da D6, il secondo da D7 più un errore di lint suo) — commit cabe0c6
-- review: correttezza OK; conformità DA SISTEMARE con 3 IMPORTANTI: (1) il pixel d'accento non lampeggia; (2) spostamento e cronologia in `services/decisions.py` invece di `services/tiles.py`, `services/drift.py` (`get_decision_history`) e `board_read.py`, con prove senza `source`/`url`/`excerpt` e senza `board_url`; (3) `decision_moved` non spegne `needs_reassign`. Giro di fix affidato ad Antigravity (rilievi nel task).
-- agy: tentativo 4 avviato (rilievi della review)
-- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, esito FATTO. Verifica del master: backend 83 passati, frontend 34, lint/build/`check:api` puliti, test congelati intatti, nessun commento. Commit ffdbbc7 (`fix(T4): review`).
-- Verifica del fix: correttezza OK (tre rilievi risolti). Conformità: tre rilievi risolti, ma un IMPORTANTE nuovo: `board_read.read_decision_history` restituisce sempre `pending: []`, mentre prima leggeva le anteprime `pending` da `realign_previews` e il design (file 35) chiede di unirle. Causa: l'istruzione del master nel task («`pending` (lista vuota per ora)»). Secondo giro non ammesso.
-- **Aperto per l'utente:** oggi non cambia nulla, perché le anteprime nascono solo con T12 e T13. Ma quando arriveranno, il pannello non le mostrerà e nessun test se ne accorgerà. Opzioni: (a) accettare così e rimettere la query in T12; (b) autorizzare la correzione adesso (una query su `realign_previews` filtrata per tenant e decisione, più un test); (c) rimandare a un ticket nuovo.
-- Decisione dell'utente (2026-12-09): correggere ora. Il master ha rimesso la query su `realign_previews` (tenant, decisione, `status = pending`, ordinata per `created_at`) e aggiunto `backend/tests/integration/baseline/test_history_pending.py`; commit f208682. Backend 84 passati, frontend 34.
-- Verifica sul punto aperto: correttezza OK, conformità OK (query filtrata per tenant e decisione, solo `pending`; il test lo verifica davvero).
-- MINORI: (1) `move_decision` legge la decisione prima del lock sulla board: con due spostamenti concorrenti `from_tile` può essere vecchio; (2) spostare nella stessa tile (o in «Altro» se è già lì) scrive comunque `decision_moved` e un esempio etichettato (la UI lo evita, l'API no); (3) `move` non rifiuta decisioni con `dismissed_at`; (4) in panchina le pedine usano set e colore fissi; (5) il test delle anteprime non prova l'isolamento tra tenant (il filtro c'è nel codice).
-- **Chiusura (2026-12-09):** sha finale f208682. A1–A4 soddisfatti. Deviazioni D6 e D7 accettate (due correzioni ai test congelati).
+- frozen tests: 529fe32 — backend/tests/integration/baseline/test_move.py, backend/tests/unit/test_layout_slots.py, forge-app/static/board/src/board/HexBoard.test.tsx, forge-app/static/board/src/board/Pawn.test.tsx, forge-app/static/board/src/board/boardFixture.ts, forge-app/static/board/src/panel/PawnPanel.test.tsx. UI attributes fixed by the tests: pawn `data-testid=pawn` with `data-state`, `data-accent`, `data-provisional`, `data-ruin`, `data-tile-id`, `data-slot`; origin ruin `data-testid=ruin`; tile `.hex-tile` with `data-tile-id` and `data-slot-count`; bench `data-testid=bench` ("Other"); panel `role=dialog` with a "Move" combobox.
+- agy: attempt 1 started
+- agy: conversation 8b45b929-5017-4f05-aff7-1e49349c0986, status SUCCESS, outcome DEVIATION (no file touched). Reason verified by the master: well-founded, see D6.
+- D6 accepted by the user: test corrected in commit 9fbd617. **Frozen tests now: 9fbd617** (same files).
+- agy: attempt 2 started
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, outcome DEVIATION: code written, tests green, lint and build blocked by the unused import in the tests (D7, accepted) and by a lint error of its own in `PawnPanel.tsx` (not declared).
+- agy: attempt 3 started (fixes requested: lint of `PawnPanel.tsx`)
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, outcome DONE.
+- Master's verification: HEAD unchanged, only production files, backend 81 passed, frontend 34 passed, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean, frozen tests intact against 7c2da9c, no comments or `eslint-disable`.
+- executor: agy (3 attempts: the first stopped by D6, the second by D7 plus a lint error of its own) — commit cabe0c6
+- review: correctness OK; compliance NEEDS FIXING with 3 IMPORTANT: (1) the accent pixel doesn't blink; (2) move and history in `services/decisions.py` instead of `services/tiles.py`, `services/drift.py` (`get_decision_history`) and `board_read.py`, with evidence without `source`/`url`/`excerpt` and without `board_url`; (3) `decision_moved` doesn't clear `needs_reassign`. Fix round given to Antigravity (findings in the task).
+- agy: attempt 4 started (review findings)
+- agy: conversation 39f2e76b-1054-4f73-80fa-83cd78fc5dfc, status SUCCESS, outcome DONE. Master's verification: backend 83 passed, frontend 34, lint/build/`check:api` clean, frozen tests intact, no comments. Commit ffdbbc7 (`fix(T4): review`).
+- Fix verification: correctness OK (three findings resolved). Compliance: three findings resolved, but a new IMPORTANT: `board_read.read_decision_history` always returns `pending: []`, while before it read the `pending` previews from `realign_previews` and the design (file 35) asks to join them. Cause: the master's instruction in the task ("`pending` (empty list for now)"). Second round not allowed.
+- **Open for the user:** today nothing changes, because previews are only born with T12 and T13. But when they arrive, the panel won't show them and no test will notice. Options: (a) accept as is and put the query back in T12; (b) authorize the fix now (a query on `realign_previews` filtered by tenant and decision, plus a test); (c) defer to a new ticket.
+- User's decision (2026-12-09): fix now. The master put back the query on `realign_previews` (tenant, decision, `status = pending`, ordered by `created_at`) and added `backend/tests/integration/baseline/test_history_pending.py`; commit f208682. Backend 84 passed, frontend 34.
+- Verification of the open point: correctness OK, compliance OK (query filtered by tenant and decision, only `pending`; the test really checks it).
+- MINOR: (1) `move_decision` reads the decision before locking the board: with two concurrent moves `from_tile` can be stale; (2) moving within the same tile (or to "Other" if it's already there) still writes `decision_moved` and a labelled example (the UI avoids it, the API doesn't); (3) `move` doesn't reject decisions with `dismissed_at`; (4) on the bench pawns use a fixed set and colour; (5) the previews test doesn't check tenant isolation (the filter is in the code).
+- **Closure (2026-12-09):** final sha f208682. A1–A4 satisfied. Deviations D6 and D7 accepted (two corrections to frozen tests).
 
-## T5 · Scenario del progetto demo   [fatto]
-Tipo: fetta verticale
-Fonte: G1, G3; Decisioni (D17, D22); Riferimento di dominio, «Valutazione»; Piano, file 40, DI37
-Dipende da: T0
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Esiste `scenario.yaml`, la verità nota del progetto demo: la spec con 25–35 decisioni annotate, 30–40 issue con commenti e cambi di stato, 3–5 pagine di lavoro con più versioni, 10–15 PR con commit e diff riassunti, 10–15 drift piantati e il 30% di rumore. Tutto è in inglese, con date simulate distribuite su 8 settimane, e diviso tra parte di taratura e parte di misura.
-Accettazione:
-- T5-A1 — Dato lo scenario, quando un controllo automatico lo valida, allora ogni decisione annotata ha una citazione presente nel testo della spec, ogni drift piantato rimanda a eventi esistenti, e ogni segnaposto di issue (`{{I12}}`) corrisponde a una issue dello scenario.
-- T5-A2 — Dato lo scenario, quando si contano gli elementi, allora le quantità rientrano negli intervalli del piano, ogni tipo di drift (contestazione, sostituzione, abbandono, decisione nuova, cambio di tile) compare sia nella parte di taratura sia in quella di misura, e almeno un drift si prova solo con una pagina di lavoro.
-- T5-A3 — Dato lo scenario, quando si controllano le date, allora tutti gli eventi cadono nelle 8 settimane dopo la data della spec, nell'ordine della storia.
-Fuori scope: caricamento sul sito (T6), valutazione (T11).
-Registro:
+## T5 · Demo project scenario   [done]
+Type: vertical slice
+Source: G1, G3; Decisions (D17, D22); Domain reference, "Evaluation"; Plan, file 40, DI37
+Depends on: T0
+Existing code touched: none
+Executor: claude
+Goal: `scenario.yaml` exists, the demo project's known ground truth: the spec with 25–35 annotated decisions, 30–40 issues with comments and status changes, 3–5 work pages with several versions, 10–15 PRs with commits and summarized diffs, 10–15 planted drifts and 30% noise. Everything is in English, with simulated dates spread over 8 weeks, and split between tuning and test parts.
+Acceptance:
+- T5-A1 — Given the scenario, when an automatic check validates it, then every annotated decision has a quote present in the spec text, every planted drift points to existing events, and every issue placeholder (`{{I12}}`) matches an issue of the scenario.
+- T5-A2 — Given the scenario, when the elements are counted, then the quantities fall within the plan's ranges, every drift kind (challenge, replacement, abandonment, new decision, tile change) appears in both the tuning and the test part, and at least one drift is proven only by a work page.
+- T5-A3 — Given the scenario, when the dates are checked, then all events fall within the 8 weeks after the spec date, in story order.
+Out of scope: loading on the site (T6), evaluation (T11).
+Log:
 - base: 4f4e15b
-- test congelati: c140dda — backend/tests/unit/test_scenario.py. Formato fissato dai test: chiavi del file 40; riferimenti agli eventi `issue:I12`, `status:I12:n`, `comment:I12:c1`, `page:P1:vn`, `pr:PR3`, `pr_comment:PR3:c1`, `commit:<hash>`; etichette `challenged`, `superseded`, `abandoned`, `new`, `tile_change`; rumore tra 25% e 35% degli eventi; quota `tune` tra 55% e 75%.
-- esecutore: claude — commit 3f40e33. Scenario «Ledgerly» (fatturazione): 30 decisioni, 34 issue, 4 pagine di lavoro, 12 PR, 13 drift (DR7 provato solo dalla pagina P2), rumore circa 30%. Generato con uno script temporaneo fuori dal repository; nel repository c'è solo il YAML. Suite backend verde.
-- review: correttezza DA SISTEMARE (1 BLOCCANTE: DR13 non era un cambio di tile; 3 IMPORTANTI: DR7 provato da una pagina pubblicata non può essere `challenged`, DR3 e DR11 con un'alternativa nel testo); conformità DA SISTEMARE (UP017 nel test congelato, nessuna issue `wont_do`, più DR13 e DR3). D8 accettata dall'utente (commit 47c5c7a).
-- Giro di fix (e29c419): DR13 ora su D11 (fatture modificabili per 24 ore, tile Functional scope); DR7 `superseded` con decisione presa nella pagina P2 v2 (log a 7 giorni); descrizioni di I8 e I20 senza alternative; I19 c1 proposta esplicita; prove di DR1 completate (P1 v2, I4 c2, I5, commento della PR2); issue I35 «Migrate invoices to MongoDB» chiusa `wont_do` (né rumore né prova). Rumore 26,8%. Backend 108 passati, `ruff` pulito.
-- Verifica del fix: conformità OK; correttezza con un residuo su DR3 (il commento di I8 citava i job «dentro ogni servizio», leggibile come alternativa). Decisione dell'utente: togliere la frase; fatto nel commit 44f5cc8, verificato OK.
-- MINORI: il classificatore della tile potrebbe lasciare il nuovo testo di DR13 in Data model, da controllare in T11. Lo script che genera lo scenario non è nel repository: le modifiche future si fanno direttamente sul YAML.
-- **Chiusura (2026-12-09):** sha finale 44f5cc8. A1–A3 soddisfatti. Deviazione D8 accettata.
+- frozen tests: c140dda — backend/tests/unit/test_scenario.py. Format fixed by the tests: keys of file 40; event references `issue:I12`, `status:I12:n`, `comment:I12:c1`, `page:P1:vn`, `pr:PR3`, `pr_comment:PR3:c1`, `commit:<hash>`; labels `challenged`, `superseded`, `abandoned`, `new`, `tile_change`; noise between 25% and 35% of events; `tune` share between 55% and 75%.
+- executor: claude — commit 3f40e33. Scenario "Ledgerly" (invoicing): 30 decisions, 34 issues, 4 work pages, 12 PRs, 13 drifts (DR7 proven only by page P2), noise about 30%. Generated with a temporary script outside the repository; the repository has only the YAML. Backend suite green.
+- review: correctness NEEDS FIXING (1 BLOCKING: DR13 wasn't a tile change; 3 IMPORTANT: DR7 proven by a published page can't be `challenged`, DR3 and DR11 with an alternative in the text); compliance NEEDS FIXING (UP017 in the frozen test, no `wont_do` issue, plus DR13 and DR3). D8 accepted by the user (commit 47c5c7a).
+- Fix round (e29c419): DR13 now on D11 (invoices editable for 24 hours, Functional scope tile); DR7 `superseded` with a decision taken in page P2 v2 (7-day log); descriptions of I8 and I20 without alternatives; I19 c1 explicit proposal; DR1 evidence completed (P1 v2, I4 c2, I5, PR2 comment); issue I35 "Migrate invoices to MongoDB" closed `wont_do` (neither noise nor evidence). Noise 26.8%. Backend 108 passed, `ruff` clean.
+- Fix verification: compliance OK; correctness with a residue on DR3 (the I8 comment mentioned jobs "inside each service", readable as an alternative). User's decision: remove the sentence; done in commit 44f5cc8, verified OK.
+- MINOR: the tile classifier might leave DR13's new text in Data model, to check in T11. The script that generates the scenario isn't in the repository: future changes are made directly on the YAML.
+- **Closure (2026-12-09):** final sha 44f5cc8. A1–A3 satisfied. Deviation D8 accepted.
 
-## T6 · «Carica progetto demo»   [fatto]
-Tipo: fetta verticale
-Fonte: G1; CUJ 7; Decisioni (D17, D18, D25); Piano, `POST /api/setup/demo`, `GET /api/setup/confluence-spaces`, file 11 (percorso demo), 27, 28 (scritture Jira e Confluence, `adf.py`), DI15, DI21, DI29, DI40
-Dipende da: T3, T5
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Su un sito pulito, l'utente sceglie uno spazio Confluence e preme «Carica progetto demo». L'app crea le issue con commenti e stati nel progetto, poi la pagina di spec e le pagine di lavoro, carica lo storico Bitbucket preparato, crea la board con le 7 tile e avvia l'estrazione. L'utente arriva alla baseline da rivedere senza configurare nulla.
-Accettazione:
-- T6-A1 — Dato un progetto Jira vuoto e uno spazio Confluence, quando l'utente preme «Carica progetto demo», allora alla fine trova le issue con commenti e stati, la pagina di spec e le pagine di lavoro con i riferimenti alle chiavi reali delle issue, e la board in bozza con le decisioni estratte.
-- T6-A2 — Dato un caricamento in corso, quando l'utente ricarica la pagina, allora vede l'avanzamento del caricamento e non il wizard da capo.
-- T6-A3 — Dato un caricamento riuscito oggi, quando l'utente (anche dopo aver cancellato la board) prova a caricare di nuovo, allora l'app risponde che il limite di un caricamento al giorno è raggiunto; dato un caricamento fallito prima della creazione della board, il nuovo tentativo è permesso.
-- T6-A4 — Dato un progetto in cui l'app non ha il permesso di creare issue, quando l'utente preme il pulsante, allora il caricamento si ferma subito e il wizard spiega come dare accesso all'app o usare un altro progetto.
-- T6-A5 — Dato un workflow senza lo stato «Won't Do», quando lo scenario chiede di chiudere una issue come Won't Do, allora la issue finisce in Done con risoluzione o etichetta «Won't Do», e i casi non raggiungibili compaiono tra gli avvisi del caricamento.
-Fuori scope: primo replay (T7), sito di sviluppo con repository vero (T20).
-Registro:
+## T6 · "Load demo project"   [done]
+Type: vertical slice
+Source: G1; CUJ 7; Decisions (D17, D18, D25); Plan, `POST /api/setup/demo`, `GET /api/setup/confluence-spaces`, files 11 (demo path), 27, 28 (Jira and Confluence writes, `adf.py`), DI15, DI21, DI29, DI40
+Depends on: T3, T5
+Existing code touched: none
+Executor: claude
+Goal: On a clean site, the user chooses a Confluence space and presses "Load demo project". The app creates the issues with comments and statuses in the project, then the spec page and the work pages, loads the prepared Bitbucket history, creates the board with the 7 tiles and starts the extraction. The user reaches the baseline to review without configuring anything.
+Acceptance:
+- T6-A1 — Given an empty Jira project and a Confluence space, when the user presses "Load demo project", then at the end they find the issues with comments and statuses, the spec page and the work pages with references to the issues' real keys, and the draft board with the extracted decisions.
+- T6-A2 — Given a load in progress, when the user reloads the page, then they see the loading progress and not the wizard from the start.
+- T6-A3 — Given a load that succeeded today, when the user (even after deleting the board) tries to load again, then the app answers that the limit of one load per day is reached; given a load that failed before the board was created, a new attempt is allowed.
+- T6-A4 — Given a project where the app has no permission to create issues, when the user presses the button, then loading stops at once and the wizard explains how to give the app access or use another project.
+- T6-A5 — Given a workflow without the "Won't Do" status, when the scenario asks to close an issue as Won't Do, then the issue ends up in Done with a "Won't Do" resolution or label, and the unreachable cases appear among the load's warnings.
+Out of scope: first replay (T7), development site with a real repository (T20).
+Log:
 - base: 504d9d0
-- test congelati: 69cf3f4 — backend/tests/integration/demo/__init__.py, backend/tests/integration/demo/conftest.py (Jira e Confluence finti), backend/tests/integration/demo/test_load_demo.py, forge-app/static/board/src/setup/DemoSetup.test.tsx.
-- review: correttezza DA SISTEMARE (IMPORTANTE: per «done» si prendeva la prima transizione di categoria Done, che poteva essere «Won't Do»); conformità DA SISTEMARE (IMPORTANTE: transizioni lette senza `expand=transitions.fields`, quindi la risoluzione «Won't Do» non si trovava mai; IMPORTANTE: formato di `helmuth.demo_version_dates` diverso dal design, deviazione D9 accettata dall'utente, design doc aggiornato).
-- Giro di fix (1df6397): transizione verso lo stato «Done» per nome, mai verso uno stato «Won't Do»; `expand=transitions.fields`.
-- esecutore: claude — commit 0fa3bab. Backend 129 passati, frontend 41; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
-- Scelte locali: (1) archi `person_*` degli autori non scritti: lo scenario non ha autori e l'account dell'app non è noto al backend; (2) URL del link remoto `<site_url>/wiki/pages/viewpage.action?pageId=<id>`; (3) testo delle pagine convertito in formato storage (titoli `#` → `<h1>`…, paragrafi → `<p>`); (4) `dependency_diff` solo per file di dipendenze o di configurazione, con il commit più recente della PR; (5) per la board demo `build_baseline` prende il README dallo scenario e la data della pagina di spec dalla proprietà `helmuth.demo_date`, così `time_zero` è la data simulata (D17); (6) `JobProgress` spostato in `src/jobs/` e usato sia per l'estrazione sia per il caricamento demo; (7) un permesso mancante diverso da `CREATE_ISSUES` finisce tra gli avvisi invece di fermare il job.
-- Verifica del fix: correttezza OK, conformità OK.
-- MINORI: (1) se l'accodamento di `build_baseline` fallisce dopo il commit della board, la board resta in bozza senza estrazione (si può avviare con «Extract decisions»); (2) se una transizione manca, le successive della stessa issue non si tentano (c'è l'avviso); (3) dopo un caricamento fallito a metà, le issue e le pagine già create restano e un nuovo tentativo le duplica (il wizard lo dice); (4) un segnaposto verso una issue non ancora creata resterebbe letterale nella descrizione (lo scenario attuale non ne ha); (5) con zero spazi Confluence il wizard mostra un elenco vuoto senza spiegazione.
-- **Chiusura (2026-12-09):** sha finale 700df97. A1–A5 soddisfatti. Deviazione D9 accettata, design doc aggiornato.
-- Correzione dopo la prova sul sito (2026-12-10): il caricamento demo si fermava al 58% con `upstream_error` sulla issue `wont_do`: nel progetto Kanban del sito la transizione verso Done non ha campi, e Jira rifiuta l'etichetta `wont-do` passata insieme alla transizione. Ora l'etichetta si aggiunge con una modifica della issue (`PUT /issue/{key}`) e poi si fa la transizione; test nuovo `tests/unit/test_demo_wont_do_label.py`, test congelati di T6 invariati. Diagnosi: `AtlassianError` riporta metodo e percorso, il worker scrive nei log la causa dei job falliti. Suite backend verde (290).
-- Seconda correzione dopo la prova sul demo site Forge (2026-12-10): `PUT` della pagina Confluence rifiutato con 409, perché la nuova versione era calcolata come 2, 3… invece di leggerla dalla pagina. Ora `ConfluenceClient.update_page` legge la versione attuale e usa la successiva; test nuovo `tests/unit/test_confluence_update_page_version.py`, test congelati di T6 invariati. Suite backend verde (291).
+- frozen tests: 69cf3f4 — backend/tests/integration/demo/__init__.py, backend/tests/integration/demo/conftest.py (fake Jira and Confluence), backend/tests/integration/demo/test_load_demo.py, forge-app/static/board/src/setup/DemoSetup.test.tsx.
+- review: correctness NEEDS FIXING (IMPORTANT: for "done" the first transition of the Done category was taken, which could be "Won't Do"); compliance NEEDS FIXING (IMPORTANT: transitions read without `expand=transitions.fields`, so the "Won't Do" resolution was never found; IMPORTANT: format of `helmuth.demo_version_dates` different from the design, deviation D9 accepted by the user, design doc updated).
+- Fix round (1df6397): transition to the "Done" status by name, never to a "Won't Do" status; `expand=transitions.fields`.
+- executor: claude — commit 0fa3bab. Backend 129 passed, frontend 41; `ruff`, `mypy`, `eslint`, `build`, `check:api` clean.
+- Local choices: (1) `person_*` edges of the authors not written: the scenario has no authors and the app's account isn't known to the backend; (2) remote link URL `<site_url>/wiki/pages/viewpage.action?pageId=<id>`; (3) page text converted to storage format (`#` headings → `<h1>`…, paragraphs → `<p>`); (4) `dependency_diff` only for dependency or configuration files, with the PR's most recent commit; (5) for the demo board `build_baseline` takes the README from the scenario and the spec page's date from the `helmuth.demo_date` property, so `time_zero` is the simulated date (D17); (6) `JobProgress` moved to `src/jobs/` and used for both extraction and demo loading; (7) a missing permission other than `CREATE_ISSUES` ends up among the warnings instead of stopping the job.
+- Fix verification: correctness OK, compliance OK.
+- MINOR: (1) if queueing `build_baseline` fails after the board's commit, the board stays in draft without extraction (it can be started with "Extract decisions"); (2) if a transition is missing, the following ones of the same issue aren't attempted (there is the warning); (3) after a load that failed halfway, the issues and pages already created remain and a new attempt duplicates them (the wizard says so); (4) a placeholder pointing to an issue not yet created would stay literal in the description (the current scenario has none); (5) with zero Confluence spaces the wizard shows an empty list without explanation.
+- **Closure (2026-12-09):** final sha 700df97. A1–A5 satisfied. Deviation D9 accepted, design doc updated.
+- Fix after the test on the site (2026-12-10): demo loading stopped at 58% with `upstream_error` on the `wont_do` issue: in the site's Kanban project the transition to Done has no fields, and Jira rejects the `wont-do` label passed together with the transition. Now the label is added with an issue edit (`PUT /issue/{key}`) and then the transition is made; new test `tests/unit/test_demo_wont_do_label.py`, T6 frozen tests unchanged. Diagnosis: `AtlassianError` reports method and path, the worker logs the cause of failed jobs. Backend suite green (290).
+- Second fix after the test on the Forge demo site (2026-12-10): the Confluence page `PUT` was rejected with 409, because the new version was computed as 2, 3… instead of reading it from the page. Now `ConfluenceClient.update_page` reads the current version and uses the next one; new test `tests/unit/test_confluence_update_page_version.py`, T6 frozen tests unchanged. Backend suite green (291).
 
-## T7 · «Aggiorna»: drift da Jira come transizioni provvisorie   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 2; G3, G4; Technical Plan, «Flusso della pipeline B (replay)»; Riferimento di dominio, «Pipeline B», «Classificazione della relazione», «Regole trasversali»; Decisioni (D1, D16, D20, D21); Piano, file 14 (banner), 22 (aggregazione, «Da verdetto a fatti»), 24 (ripartenza, errori dei modelli), 26 (Jira), 29, 31 (retrieval, classify, commitment), 33 (sola lettura), DI3, DI5, DI7, DI9, DI23, DI26, DI27, DI32–DI35, DI38, DI39, DI41
-Dipende da: T3
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Il replay parte alla conferma della baseline e a ogni «Aggiorna». Scarica gli eventi Jira nuovi (issue, commenti, cambi di stato), li raggruppa in cambiamenti, estrae le decisioni, le confronta con la board con il giudice e scrive transizioni provvisorie. Il banner mostra l'ultimo aggiornamento e il contatore «N da confermare».
-Accettazione:
-- T7-A1 — Dato una baseline con «PostgreSQL as primary database» e un commento Jira che propone MongoDB, quando l'utente preme «Aggiorna», allora la pedina diventa «contestata» con il segno «da confermare» e il contatore aumenta di uno.
-- T7-A2 — Dato la stessa decisione contestata, quando la issue viene poi chiusa come Won't Do e l'utente preme «Aggiorna», allora la stessa transizione riceve la nuova prova e la decisione torna confermata senza chiedere una conferma; se invece arriva una issue Done che adotta MongoDB, la transizione propone «sostituita».
-- T7-A3 — Dato eventi già elaborati, quando l'utente preme «Aggiorna» di nuovo, allora nessun evento produce fatti due volte; un secondo «Aggiorna» durante un job in corso restituisce il job in corso.
-- T7-A4 — Dato un replay interrotto (riavvio durante l'elaborazione o modello non disponibile), quando riparte o l'utente preme di nuovo «Aggiorna», allora riprende dal primo evento non elaborato; se l'interruzione era durante il download, la board chiede di premere di nuovo «Aggiorna».
-- T7-A5 — Dato commenti e cambi di stato precedenti al tempo zero, o issue create da Helmuth con il marcatore, quando il replay li legge, allora non producono transizioni.
-Fuori scope: Confluence e Bitbucket (T9), decisioni nuove e primo contatto (T10), conferma (T8).
-Registro:
+## T7 · "Refresh": drift from Jira as provisional transitions   [done]
+Type: vertical slice
+Source: CUJ 2; G3, G4; Technical Plan, "Pipeline B flow (replay)"; Domain reference, "Pipeline B", "Relation classification", "Cross-cutting rules"; Decisions (D1, D16, D20, D21); Plan, files 14 (banner), 22 (aggregation, "From verdict to facts"), 24 (restart, model errors), 26 (Jira), 29, 31 (retrieval, classify, commitment), 33 (read-only), DI3, DI5, DI7, DI9, DI23, DI26, DI27, DI32–DI35, DI38, DI39, DI41
+Depends on: T3
+Existing code touched: none
+Executor: claude
+Goal: Replay starts when the baseline is confirmed and at every "Refresh". It downloads the new Jira events (issues, comments, status changes), groups them into changes, extracts the decisions, compares them with the board with the judge and writes provisional transitions. The banner shows the last refresh and the "N to confirm" counter.
+Acceptance:
+- T7-A1 — Given a baseline with "PostgreSQL as primary database" and a Jira comment proposing MongoDB, when the user presses "Refresh", then the pawn becomes "challenged" with the "to confirm" mark and the counter increases by one.
+- T7-A2 — Given the same challenged decision, when the issue is then closed as Won't Do and the user presses "Refresh", then the same transition receives the new evidence and the decision goes back to confirmed without asking for a confirmation; if instead a Done issue adopting MongoDB arrives, the transition proposes "superseded".
+- T7-A3 — Given already processed events, when the user presses "Refresh" again, then no event produces facts twice; a second "Refresh" during a running job returns the running job.
+- T7-A4 — Given an interrupted replay (restart during processing or model unavailable), when it restarts or the user presses "Refresh" again, then it resumes from the first unprocessed event; if the interruption was during the download, the board asks to press "Refresh" again.
+- T7-A5 — Given comments and status changes before time zero, or issues created by Helmuth with the marker, when replay reads them, then they produce no transitions.
+Out of scope: Confluence and Bitbucket (T9), new decisions and first contact (T10), confirmation (T8).
+Log:
 - base: 229c4cb
-- test congelati: 559dc95 — backend/tests/integration/replay/__init__.py, backend/tests/integration/replay/conftest.py (Jira finto e giudice finto), backend/tests/integration/replay/test_refresh.py, forge-app/static/board/src/pending/PendingBanner.test.tsx. Schema del giudice fissato dai test: `verdicts: list[RelationVerdict]` con `candidate` (indice nell'ordine del prompt), `nli`, `adds_detail`, `proposes_alternative`, `new_statement`, `rationale`, `confidence`.
-- esecutore: claude — commit a1160c5. Backend 152 passati, frontend 47; `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti.
-- Scelte locali:
-  - (1) l'id della transizione è scelto da chi scrive il fatto `transition_proposed`, e l'event store lo usa come id dell'evento;
-  - (2) `evidence_added` porta il `to_state` ricalcolato con `aggregation.next_state` su tutte le prove della transizione aperta, così la proiezione resta pura;
-  - (3) in fase `process` i cambiamenti si elaborano in serie, estrazione compresa (il design la vorrebbe in parallelo): un errore del modello lascia scritti i cambiamenti precedenti;
-  - (4) a parità di istante gli eventi si ordinano per chiave della issue in ordine naturale e poi per tipo, in modo deterministico;
-  - (5) ogni riga di `raw_events` porta un'istantanea della issue (stato, categoria, risoluzione) al momento del download, e l'impegno usa l'istantanea più recente;
-  - (6) una prova per cambiamento, con tutti gli `raw_event_ids`;
-  - (7) gli eventi Confluence e Bitbucket (già presenti per la board demo) restano non elaborati fino a T9;
-  - (8) le decisioni nuove (tutti i candidati `unrelated`) si scartano fino a T10;
-  - (9) `transition_reviewed` gestisce per ora solo `confirmed` (lo stato provvisorio diventa definitivo); la correzione è di T8.
-- review: correttezza e conformità, entrambe OK, nessun BLOCCANTE o IMPORTANTE, nessun commento segnalato; nessun giro di fix.
-- MINORI: (1) `_new_tile` chiama embedding e giudice dentro la transazione che tiene il lock sulla board: da spostare prima del lock (utile con T8); (2) `_transition_history` e `_snapshots` rileggono tutta la storia della board: da filtrare per decisione o transizione; (3) l'impegno usa l'istantanea più recente della issue (scelta locale 5); (4) il messaggio del banner per `budget_exceeded` dice che il replay riprende domani da solo, ma serve premere di nuovo «Refresh»; (5) il revisore di conformità chiede un test UI per `restart_during_download`, che però esiste già (`it.each` in `PendingBanner.test.tsx`).
-- **Chiusura (2026-12-09):** sha finale a1160c5. A1–A5 soddisfatti.
+- frozen tests: 559dc95 — backend/tests/integration/replay/__init__.py, backend/tests/integration/replay/conftest.py (fake Jira and fake judge), backend/tests/integration/replay/test_refresh.py, forge-app/static/board/src/pending/PendingBanner.test.tsx. Judge schema fixed by the tests: `verdicts: list[RelationVerdict]` with `candidate` (index in the prompt's order), `nli`, `adds_detail`, `proposes_alternative`, `new_statement`, `rationale`, `confidence`.
+- executor: claude — commit a1160c5. Backend 152 passed, frontend 47; `ruff`, `mypy`, `eslint`, `build`, `check:api` clean.
+- Local choices:
+  - (1) the transition id is chosen by whoever writes the `transition_proposed` fact, and the event store uses it as the event id;
+  - (2) `evidence_added` carries the `to_state` recomputed with `aggregation.next_state` on all the open transition's evidence, so the projection stays pure;
+  - (3) in the `process` phase changes are processed serially, extraction included (the design wants it in parallel): a model error leaves the previous changes written;
+  - (4) at equal instants events are sorted by issue key in natural order and then by kind, deterministically;
+  - (5) every `raw_events` row carries a snapshot of the issue (status, category, resolution) at download time, and commitment uses the most recent snapshot;
+  - (6) one piece of evidence per change, with all the `raw_event_ids`;
+  - (7) Confluence and Bitbucket events (already present for the demo board) stay unprocessed until T9;
+  - (8) new decisions (all candidates `unrelated`) are discarded until T10;
+  - (9) `transition_reviewed` handles only `confirmed` for now (the provisional state becomes final); correction is T8's.
+- review: correctness and compliance, both OK, no BLOCKING or IMPORTANT, no comments flagged; no fix round.
+- MINOR: (1) `_new_tile` calls embeddings and judge inside the transaction that holds the board lock: to move before the lock (useful with T8); (2) `_transition_history` and `_snapshots` reread the board's whole history: to filter by decision or transition; (3) commitment uses the issue's most recent snapshot (local choice 5); (4) the banner message for `budget_exceeded` says the replay resumes tomorrow by itself, but pressing "Refresh" again is needed; (5) the compliance reviewer asks for a UI test for `restart_during_download`, which already exists (`it.each` in `PendingBanner.test.tsx`).
+- **Closure (2026-12-09):** final sha a1160c5. A1–A5 satisfied.
 
-## T8 · Confermare o correggere una transizione   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 3; G4; Riferimento di dominio, «Human in the loop»; Decisioni (D12); Piano, `POST /api/transitions/{id}/review`, `GET /api/transitions/pending`, file 13, 33 (`confirm_transition`), DI24, DI35
-Dipende da: T4, T7
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Dal pannello di una pedina provvisoria l'utente legge prove e verdetto, poi conferma o corregge (stato, testo o tile). La transizione diventa definitiva, il segno «da confermare» sparisce e le correzioni diventano esempi etichettati.
-Accettazione:
-- T8-A1 — Dato una pedina provvisoria, quando l'utente preme «Conferma», allora lo stato proposto diventa definitivo, il segno sparisce e il contatore diminuisce di uno.
-- T8-A2 — Dato una pedina provvisoria, quando l'utente sceglie «Correggi» e cambia stato, testo o tile, allora la pedina mostra la versione dell'utente (spostandosi senza rovina se cambia tile) e la correzione si salva come esempio etichettato.
-- T8-A3 — Dato un pannello aperto su una transizione, quando nel frattempo un aggiornamento le ha aggiunto prove, allora la conferma viene rifiutata e il pannello mostra la versione nuova da guardare di nuovo.
-- T8-A4 — Dato una decisione con una transizione più recente, quando l'utente prova a rivedere quella vecchia, allora l'operazione viene rifiutata.
-Fuori scope: riallineamento (T12, T13), riassegnazione dopo la cancellazione di una tile (T16).
-Registro:
+## T8 · Confirm or correct a transition   [done]
+Type: vertical slice
+Source: CUJ 3; G4; Domain reference, "Human in the loop"; Decisions (D12); Plan, `POST /api/transitions/{id}/review`, `GET /api/transitions/pending`, files 13, 33 (`confirm_transition`), DI24, DI35
+Depends on: T4, T7
+Existing code touched: none
+Executor: agy
+Goal: From a provisional pawn's panel the user reads evidence and verdict, then confirms or corrects (state, text or tile). The transition becomes final, the "to confirm" mark disappears and corrections become labelled examples.
+Acceptance:
+- T8-A1 — Given a provisional pawn, when the user presses "Confirm", then the proposed state becomes final, the mark disappears and the counter decreases by one.
+- T8-A2 — Given a provisional pawn, when the user chooses "Correct" and changes state, text or tile, then the pawn shows the user's version (moving without a ruin if it changes tile) and the correction is saved as a labelled example.
+- T8-A3 — Given a panel open on a transition, when in the meantime a refresh has added evidence to it, then the confirmation is rejected and the panel shows the new version to look at again.
+- T8-A4 — Given a decision with a more recent transition, when the user tries to review the old one, then the operation is rejected.
+Out of scope: realignment (T12, T13), reassignment after a tile is deleted (T16).
+Log:
 - base: dbaf6a4
-- test congelati: ef070dc — backend/tests/integration/replay/test_transitions.py, forge-app/static/board/src/panel/PawnReview.test.tsx. Scelte fissate dai test: solo le correzioni salvano esempi etichettati (`relation`, più `tile` se cambia la tile), la conferma no; `GET /api/transitions/pending` risponde `items[]`; il 409 `stale_seq` porta in `detail` lo stesso oggetto di `/pending`.
-- agy: tentativo 1 avviato
-- agy: conversation c46286ea-3ce4-44ba-946e-3a2dc1a846b8, status SUCCESS, esito DEVIAZIONE (nessun file toccato). Motivo verificato dal master: fondato, vedi D10.
-- D10 accettata: test corretto nel commit 6700485. **Test congelati ora: 6700485**.
-- agy: tentativo 2 avviato
-- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, esito FATTO. Verifica del master: HEAD invariato, solo file di produzione, backend 166 passati, frontend 54, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
-- esecutore: agy (tentativi 2: il primo fermato da D10) — commit e89ec39
-- review: correttezza DA SISTEMARE (IMPORTANTI: (a) una transizione già rivista si può rivedere di nuovo; (b) `tile_id` omesso nella correzione sposta la pedina in «Altro»); conformità DA SISTEMARE (IMPORTANTI: (c) campi in più in `transition_reviewed` non dichiarati, risolto con D11; (d) `expected_seq` confrontato con un valore diverso dal `last_seq` restituito in `detail`; MINORE: con `corrected` `state` e `tile_id` dovrebbero essere obbligatori).
-- Obiezione del master su (a): il design (riga `transition_reviewed`) permette esplicitamente di rivedere di nuovo una transizione già confermata se è l'ultima della decisione, per annullare una sostituzione confermata. Non si corregge; resta aperto per la verifica.
-- Giro di fix affidato ad Antigravity: (b) e il MINORE insieme (con `corrected` i campi `state` e `tile_id` obbligatori nel corpo, `null` ammesso = «Altro»), (d) `last_seq` unico per controllo e risposta, compresi i `transition_reviewed`.
-- agy: tentativo 3 avviato (rilievi della review)
-- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, esito FATTO. Verifica del master: backend 171 passati (5 nuovi in `test_review_body.py`), frontend 54, lint/build/`check:api` puliti, test congelati intatti, nessun commento. Commit 14509ce (`fix(T8): review`).
-- Verifica del fix: correttezza OK (obiezione del master accettata: la nuova revisione di una transizione già rivista è prevista dal design); conformità OK.
-- MINORI: i pulsanti del pannello sono in inglese («Confirm», «Correct»), coerenti con il resto dell'interfaccia; `mypy .` sui test segnala annotazioni mancanti (solo test, non in CI).
-- **Chiusura (2026-12-09):** sha finale 14509ce. A1–A4 soddisfatti. Deviazioni D10 e D11 accettate.
+- frozen tests: ef070dc — backend/tests/integration/replay/test_transitions.py, forge-app/static/board/src/panel/PawnReview.test.tsx. Choices fixed by the tests: only corrections save labelled examples (`relation`, plus `tile` if the tile changes), confirmation doesn't; `GET /api/transitions/pending` answers `items[]`; the 409 `stale_seq` carries in `detail` the same object as `/pending`.
+- agy: attempt 1 started
+- agy: conversation c46286ea-3ce4-44ba-946e-3a2dc1a846b8, status SUCCESS, outcome DEVIATION (no file touched). Reason verified by the master: well-founded, see D10.
+- D10 accepted: test corrected in commit 6700485. **Frozen tests now: 6700485**.
+- agy: attempt 2 started
+- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, outcome DONE. Master's verification: HEAD unchanged, only production files, backend 166 passed, frontend 54, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean, frozen tests intact, no comments.
+- executor: agy (2 attempts: the first stopped by D10) — commit e89ec39
+- review: correctness NEEDS FIXING (IMPORTANT: (a) an already reviewed transition can be reviewed again; (b) `tile_id` omitted in the correction moves the pawn to "Other"); compliance NEEDS FIXING (IMPORTANT: (c) extra fields in `transition_reviewed` not declared, resolved with D11; (d) `expected_seq` compared with a value different from the `last_seq` returned in `detail`; MINOR: with `corrected` `state` and `tile_id` should be required).
+- Master's objection on (a): the design (`transition_reviewed` row) explicitly allows reviewing an already confirmed transition again if it is the decision's last, to undo a confirmed replacement. Not fixed; left open for the verification.
+- Fix round given to Antigravity: (b) and the MINOR together (with `corrected` the `state` and `tile_id` fields required in the body, `null` allowed = "Other"), (d) a single `last_seq` for check and response, including the `transition_reviewed` facts.
+- agy: attempt 3 started (review findings)
+- agy: conversation cd13e767-4e06-4810-9ced-b58b91d87bd5, status SUCCESS, outcome DONE. Master's verification: backend 171 passed (5 new in `test_review_body.py`), frontend 54, lint/build/`check:api` clean, frozen tests intact, no comments. Commit 14509ce (`fix(T8): review`).
+- Fix verification: correctness OK (master's objection accepted: a new review of an already reviewed transition is planned by the design); compliance OK.
+- MINOR: the panel buttons are in English ("Confirm", "Correct"), consistent with the rest of the interface; `mypy .` on the tests reports missing annotations (tests only, not in CI).
+- **Closure (2026-12-09):** final sha 14509ce. A1–A4 satisfied. Deviations D10 and D11 accepted.
 
-## T9 · Confluence e Bitbucket nel replay   [fatto]
-Tipo: fetta verticale
-Fonte: G3; Decisioni (D6, D15, D21); Piano, file 26 (Confluence, Bitbucket), 28 (`bitbucket.py`, `payload_links.py`, versioni Confluence), 29 (riassunto dei diff), DI16
-Dipende da: T7
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: «Aggiorna» legge anche le nuove versioni delle pagine Confluence collegate alle issue (esclusi i documenti di specifica) e, con il token del repository, PR, commenti, commit e diff delle dipendenze e della configurazione. Gli eventi collegati tra fonti diverse formano un solo cambiamento. Per la board demo gli eventi Bitbucket vengono dai dati preparati.
-Accettazione:
-- T9-A1 — Dato una pagina di lavoro collegata a una issue, quando una sua nuova versione contraddice una decisione e l'utente preme «Aggiorna», allora la decisione riceve una transizione provvisoria con la prova che rimanda a quella versione.
-- T9-A2 — Dato una modifica umana alla pagina di specifica dopo la baseline, quando l'utente preme «Aggiorna», allora non nasce nessun drift.
-- T9-A3 — Dato una PR mergiata che cambia `package.json` e cita una issue già discussa, quando il replay la elabora, allora issue e PR formano un solo cambiamento, la prova riporta solo i pacchetti cambiati (mai il diff grezzo né valori di configurazione) e la PR conta come definitiva; una PR rifiutata conta come proposta.
-- T9-A4 — Dato una board demo, quando l'utente preme «Aggiorna», allora gli eventi Bitbucket preparati entrano con le loro date simulate senza chiamare Bitbucket.
-Fuori scope: Teamwork Graph (T20).
-Registro:
+## T9 · Confluence and Bitbucket in the replay   [done]
+Type: vertical slice
+Source: G3; Decisions (D6, D15, D21); Plan, files 26 (Confluence, Bitbucket), 28 (`bitbucket.py`, `payload_links.py`, Confluence versions), 29 (diff summary), DI16
+Depends on: T7
+Existing code touched: none
+Executor: claude
+Goal: "Refresh" also reads the new versions of the Confluence pages linked to the issues (excluding the specification documents) and, with the repository token, PRs, comments, commits and dependency and configuration diffs. Events linked across different sources form a single change. For the demo board the Bitbucket events come from the prepared data.
+Acceptance:
+- T9-A1 — Given a work page linked to an issue, when a new version of it contradicts a decision and the user presses "Refresh", then the decision gets a provisional transition with the evidence pointing to that version.
+- T9-A2 — Given a human edit to the specification page after the baseline, when the user presses "Refresh", then no drift is born.
+- T9-A3 — Given a merged PR that changes `package.json` and cites an issue already discussed, when replay processes it, then issue and PR form a single change, the evidence reports only the changed packages (never the raw diff nor configuration values) and the PR counts as final; a declined PR counts as a proposal.
+- T9-A4 — Given a demo board, when the user presses "Refresh", then the prepared Bitbucket events come in with their simulated dates without calling Bitbucket.
+Out of scope: Teamwork Graph (T20).
+Log:
 - base: 14509ce
-- Test scritti in anticipo (in `.egm/helmuth/next-tests/`) mentre Antigravity implementava T8, su decisione dell'utente («solo test in anticipo»).
-- test congelati: 7b6d46e — backend/tests/integration/sources/__init__.py, conftest.py (Confluence e Bitbucket finti), test_confluence.py, test_bitbucket.py, test_demo_replay.py. 25 rossi per funzionalità mancante, 3 verdi che controllano un «non fare nulla» (pagina di specifica e pagina fuori perimetro non lette).
-- Dal 2026-12-10 l'utente è assente fino al mattino e ha chiesto di applicare l'opzione consigliata a ogni scelta e di presentare le decisioni al rientro.
-- esecutore: claude — commit 65cd1c7. Backend 199 passati, frontend 54; `ruff`, `mypy` puliti.
-- Scelte locali:
-  - (1) il riassunto dei diff sta in `ingest/diff_summary.py` e non in `normalize.py` (file 29), per tenere separate normalizzazione e parsing dei manifest;
-  - (2) i collegamenti in `link_map` vengono da: link remoti delle issue (`GET /issue/{key}/remotelink`, 404 tollerato), chiavi delle issue nei titoli e nei rami delle PR e nei messaggi dei commit;
-  - (3) il perimetro Confluence è: pagine `issue_page` in `link_map`, più pagine fonte delle tile, meno i documenti di specifica. Le versioni già presenti in `raw_events` non si rileggono, e il paragrafo precedente viene dal payload della versione precedente (`blocks`);
-  - (4) una prova per cambiamento, con la fonte del primo evento; un cambiamento è impegnato se contiene una pagina pubblicata, una PR mergiata o una issue Done;
-  - (5) il raggruppamento attraversa gli archi anche quando l'oggetto intermedio (per esempio la issue) non ha eventi nel replay corrente;
-  - (6) i cursori di Jira e Bitbucket avanzano solo a download riuscito; per Confluence il cursore è l'elenco delle versioni già salvate.
-- review: correttezza DA SISTEMARE (IMPORTANTE: nessun arco tra una PR e il suo commit di merge, quindi uno squash senza chiave restava fuori dal cambiamento); conformità DA SISTEMARE (IMPORTANTI: un link remoto verso una pagina inesistente o di un altro sito bloccava «Aggiorna» con `upstream_error`; la riga `pull_request` usava la data di creazione invece di `updated_on`, perdendo i merge dopo `time_zero`). MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza.
-- Giro di fix (f68d863): pagine che rispondono 404 o 403 saltate; link remoti accettati solo dal `site_url` del tenant (quando è noto); `occurred_at` della PR = `demo_date`, altrimenti `updated_on`, altrimenti `created_on`; arco `pr_commit` tra PR e commit di merge (deviazione D12); URL della prova Confluence con `pageVersion`. Tre test nuovi in `backend/tests/integration/sources/test_review_fixes.py`. Test di sources, replay e demo: 94 passati.
-- Verifica del fix: correttezza OK, conformità OK.
-- MINORI: revisori delle PR non in `account_refs`; `commits_since` ignora in silenzio un codice inatteso; diff e diffstat riletti per i commit della finestra di sovrapposizione; `JSON_ENTRY` di `package.json` conta anche chiavi non di dipendenza; mancano test per il filtro dei link di altri siti, per il 403 e per `pageVersion`.
-- **Chiusura (2026-12-10):** sha finale 13674fb. A1–A4 soddisfatti. Deviazione D12 accettata dal master su autorizzazione dell'utente.
+- Tests written ahead (in `.egm/helmuth/next-tests/`) while Antigravity was implementing T8, by the user's decision ("tests ahead only").
+- frozen tests: 7b6d46e — backend/tests/integration/sources/__init__.py, conftest.py (fake Confluence and Bitbucket), test_confluence.py, test_bitbucket.py, test_demo_replay.py. 25 red for missing functionality, 3 green checking a "do nothing" (specification page and out-of-scope page not read).
+- From 2026-12-10 the user is away until the morning and asked to apply the recommended option at every choice and to present the decisions on their return.
+- executor: claude — commit 65cd1c7. Backend 199 passed, frontend 54; `ruff`, `mypy` clean.
+- Local choices:
+  - (1) the diff summary lives in `ingest/diff_summary.py` and not in `normalize.py` (file 29), to keep normalization and manifest parsing separate;
+  - (2) the `link_map` links come from: the issues' remote links (`GET /issue/{key}/remotelink`, 404 tolerated), issue keys in PR titles and branches and in commit messages;
+  - (3) the Confluence scope is: `issue_page` pages in `link_map`, plus tile source pages, minus the specification documents. Versions already in `raw_events` aren't reread, and the previous paragraph comes from the previous version's payload (`blocks`);
+  - (4) one piece of evidence per change, with the source of the first event; a change is committed if it contains a published page, a merged PR or a Done issue;
+  - (5) grouping crosses edges even when the intermediate object (for example the issue) has no events in the current replay;
+  - (6) the Jira and Bitbucket cursors advance only on a successful download; for Confluence the cursor is the list of already saved versions.
+- review: correctness NEEDS FIXING (IMPORTANT: no edge between a PR and its merge commit, so a squash without a key stayed out of the change); compliance NEEDS FIXING (IMPORTANT: a remote link to a missing page or to another site blocked "Refresh" with `upstream_error`; the `pull_request` row used the creation date instead of `updated_on`, losing merges after `time_zero`). MINOR: PR reviewers not in `account_refs`; `commits_since` silently ignores an unexpected code; diff and diffstat reread for the commits of the overlap window; `package.json`'s `JSON_ENTRY` also counts non-dependency keys.
+- Fix round (f68d863): pages answering 404 or 403 skipped; remote links accepted only from the tenant's `site_url` (when known); PR `occurred_at` = `demo_date`, otherwise `updated_on`, otherwise `created_on`; `pr_commit` edge between PR and merge commit (deviation D12); Confluence evidence URL with `pageVersion`. Three new tests in `backend/tests/integration/sources/test_review_fixes.py`. Sources, replay and demo tests: 94 passed.
+- Fix verification: correctness OK, compliance OK.
+- MINOR: PR reviewers not in `account_refs`; `commits_since` silently ignores an unexpected code; diff and diffstat reread for the commits of the overlap window; `package.json`'s `JSON_ENTRY` also counts non-dependency keys; tests missing for the other-site link filter, for the 403 and for `pageVersion`.
+- **Closure (2026-12-10):** final sha 13674fb. A1–A4 satisfied. Deviation D12 accepted by the master with the user's authorization.
 
-## T10 · Decisioni nuove e primo contatto   [fatto]
-Tipo: fetta verticale
-Fonte: G3; Riferimento di dominio, «Regole trasversali» (nessun legame forte), glossario (primo contatto); Decisioni (D24); Piano, file 22 (decisione nuova, precedenza), 31 (decisione nuova, `first_contact`)
-Dipende da: T9
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Una decisione che non corrisponde a nessuna della board diventa una pedina «nuova», ma solo se il cambiamento è definitivo e il giudice conferma che è una decisione adottata. Ogni decisione mostra il primo contatto con il codice (prima PR o commit collegati).
-Accettazione:
-- T10-A1 — Dato una issue chiusa in Done che introduce Redis come cache, senza decisioni simili sulla board, quando l'utente preme «Aggiorna», allora nella tile assegnata compare una pedina «nuova» da confermare.
-- T10-A2 — Dato la stessa idea solo proposta in un commento, oppure chiusa come Won't Do, quando il replay la elabora, allora non nasce nessuna pedina nuova.
-- T10-A3 — Dato un cambiamento che contraddice una decisione esistente, quando il replay lo elabora, allora produce la transizione su quella decisione e non anche una decisione nuova.
-- T10-A4 — Dato una decisione le cui prove citano issue collegate a PR o commit, quando l'utente apre il pannello, allora vede la data del primo contatto, cioè la più vecchia tra quelle PR e commit.
-- T10-A5 — Dato una pedina nuova, quando l'utente la corregge con «nessuno stato», allora sparisce dalla board e resta nella cronologia.
-Fuori scope: —
-Registro:
+## T10 · New decisions and first contact   [done]
+Type: vertical slice
+Source: G3; Domain reference, "Cross-cutting rules" (no strong tie), glossary (first contact); Decisions (D24); Plan, files 22 (new decision, precedence), 31 (new decision, `first_contact`)
+Depends on: T9
+Existing code touched: none
+Executor: agy
+Goal: A decision that matches none on the board becomes a "new" pawn, but only if the change is final and the judge confirms it is an adopted decision. Every decision shows its first contact with the code (first linked PR or commit).
+Acceptance:
+- T10-A1 — Given an issue closed as Done that introduces Redis as a cache, without similar decisions on the board, when the user presses "Refresh", then a "new" pawn to confirm appears in the assigned tile.
+- T10-A2 — Given the same idea only proposed in a comment, or closed as Won't Do, when replay processes it, then no new pawn is born.
+- T10-A3 — Given a change that contradicts an existing decision, when replay processes it, then it produces the transition on that decision and not also a new decision.
+- T10-A4 — Given a decision whose evidence cites issues linked to PRs or commits, when the user opens the panel, then they see the first contact date, i.e. the oldest of those PRs and commits.
+- T10-A5 — Given a new pawn, when the user corrects it with "no state", then it disappears from the board and stays in the history.
+Out of scope: —
+Log:
 - base: 0396a2f
-- Test scritti in anticipo (in `.egm/helmuth/next-tests/T10/`).
-- test congelati: bb49b9d — backend/tests/integration/newdecisions/__init__.py, backend/tests/integration/newdecisions/conftest.py, backend/tests/integration/newdecisions/test_new_decisions.py, forge-app/static/board/src/panel/FirstContact.test.tsx. 10 rossi per funzionalità mancante, 5 verdi di guardia (nessuna decisione nuova da commento, issue non chiusa o contraddizione; nessun primo contatto senza PR o commit); i 2 test del pannello sono di regressione (la riga «First contact» c'è già).
-- agy: tentativo 1 avviato
-- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo file di produzione, backend 217 passati, frontend 75, `ruff`, `mypy`, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
-- esecutore: agy (tentativi 1) — commit 56353b2
-- review: correttezza OK (MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia); conformità DA SISTEMARE (IMPORTANTE: sotto `NEW_DECISION_THRESHOLD` il replay salta la classificazione dei candidati, quindi una contraddizione con coseno basso non produce più la transizione; MINORE: `first_contact` porta `decision_id`, che la tabella dei fatti non elencava; corretto dal master nel design doc, stessa logica di D11).
-- agy: tentativo 2 avviato (rilievi della review)
-- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, esito DEVIAZIONE (nessun file toccato): con la classificazione sempre attiva, il giudice finto risponde `entail` a ogni candidato quando il testo contiene «Won't Do», e il test Won't Do di T10 fallirebbe. Motivo verificato dal master: fondato, vedi D13.
-- D13 accettata (commit fd707a9). Il giro di fix non prevede un altro tentativo di Antigravity: la correzione l'ha fatta il master. Il replay classifica sempre i candidati e valuta la decisione nuova solo se nessun verdetto è non neutrale, il coseno migliore è sotto soglia e il cambiamento è impegnato. Test nuovo `backend/tests/integration/newdecisions/test_low_similarity.py`. Commit cd2f49c (`fix(T10): review`).
-- esecutore aggiornato: agy (tentativi 1) più giro di fix del master.
-- Verifica del fix: correttezza OK, conformità OK (D13 cambia solo ciò che dichiara).
-- MINORI: due affermazioni quasi identiche nello stesso cambiamento possono creare due pedine nuove; il primo contatto non si aggiorna se poi compare una PR più vecchia; ora la classificazione costa una chiamata al giudice anche sotto soglia.
-- **Chiusura (2026-12-10):** sha finale cd2f49c. A1–A5 soddisfatti. Deviazione D13 accettata dal master su autorizzazione dell'utente.
+- Tests written ahead (in `.egm/helmuth/next-tests/T10/`).
+- frozen tests: bb49b9d — backend/tests/integration/newdecisions/__init__.py, backend/tests/integration/newdecisions/conftest.py, backend/tests/integration/newdecisions/test_new_decisions.py, forge-app/static/board/src/panel/FirstContact.test.tsx. 10 red for missing functionality, 5 green guards (no new decision from a comment, an open issue or a contradiction; no first contact without a PR or commit); the 2 panel tests are regression tests (the "First contact" row is already there).
+- agy: attempt 1 started
+- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, outcome DONE. Master's verification: no commit from Antigravity, only production files, backend 217 passed, frontend 75, `ruff`, `mypy`, `eslint`, `build`, `check:api` clean, frozen tests intact, no comments.
+- executor: agy (1 attempt) — commit 56353b2
+- review: correctness OK (MINOR: two nearly identical statements in the same change can create two new pawns; first contact isn't updated if an older PR shows up later); compliance NEEDS FIXING (IMPORTANT: below `NEW_DECISION_THRESHOLD` the replay skips the candidates' classification, so a contradiction with a low cosine no longer produces the transition; MINOR: `first_contact` carries `decision_id`, which the facts table didn't list; fixed by the master in the design doc, same logic as D11).
+- agy: attempt 2 started (review findings)
+- agy: conversation 6dbd89ff-37c8-4de2-b1d0-4d94606e8dae, status SUCCESS, outcome DEVIATION (no file touched): with classification always on, the fake judge answers `entail` to every candidate when the text contains "Won't Do", and T10's Won't Do test would fail. Reason verified by the master: well-founded, see D13.
+- D13 accepted (commit fd707a9). The fix round doesn't include another Antigravity attempt: the master made the fix. The replay always classifies the candidates and evaluates the new decision only if no verdict is non-neutral, the best cosine is below threshold and the change is committed. New test `backend/tests/integration/newdecisions/test_low_similarity.py`. Commit cd2f49c (`fix(T10): review`).
+- executor updated: agy (1 attempt) plus the master's fix round.
+- Fix verification: correctness OK, compliance OK (D13 changes only what it declares).
+- MINOR: two nearly identical statements in the same change can create two new pawns; first contact isn't updated if an older PR shows up later; classification now costs a judge call even below threshold.
+- **Closure (2026-12-10):** final sha cd2f49c. A1–A5 satisfied. Deviation D13 accepted by the master with the user's authorization.
 
-## T11 · Valutazione e taratura delle soglie   [fatto]
-Tipo: fetta verticale
-Fonte: G2, G3; Riferimento di dominio, «Valutazione»; Decisioni (D16, D22); Non-Functional Requirements (costi e latenza); Piano, file 42, DI14, DI31; Verification Plan (Valutazione)
-Dipende da: T10
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Due comandi tarano le soglie sulla parte di taratura e misurano la pipeline sulla parte di misura, con modelli veri e senza sito Atlassian. Il report dice se G2, G3 e gli obiettivi di costo e durata sono raggiunti, con i conteggi accanto alle percentuali.
-Accettazione:
-- T11-A1 — Dato lo scenario, quando si lancia `tune.py`, allora produce un file di soglie, chiama i modelli una sola volta per ogni domanda distinta e si ferma se la spesa supera il limite indicato.
-- T11-A2 — Dato le soglie tarate, quando si lancia `run_eval.py --split test`, allora il report riporta precision e recall dell'estrazione, recall@K, matrice di confusione delle relazioni, recall dei drift sulla parte di misura, falsi drift su tutto lo scenario, costo e durata del replay, ognuno con il suo conteggio.
-- T11-A3 — Dato il report, quando un valore è sotto la soglia di G2, G3 o degli obiettivi di costo e durata, allora il report lo segnala come non raggiunto.
-Fuori scope: cascata Jev e reranker (rinviati da D16).
-Registro:
+## T11 · Evaluation and threshold tuning   [done]
+Type: vertical slice
+Source: G2, G3; Domain reference, "Evaluation"; Decisions (D16, D22); Non-Functional Requirements (cost and latency); Plan, file 42, DI14, DI31; Verification Plan (Evaluation)
+Depends on: T10
+Existing code touched: none
+Executor: agy
+Goal: Two commands tune the thresholds on the tuning part and measure the pipeline on the test part, with real models and without an Atlassian site. The report says whether G2, G3 and the cost and duration targets are reached, with the counts next to the percentages.
+Acceptance:
+- T11-A1 — Given the scenario, when `tune.py` is run, then it produces a thresholds file, calls the models only once for each distinct question and stops if spending exceeds the given limit.
+- T11-A2 — Given the tuned thresholds, when `run_eval.py --split test` is run, then the report gives extraction precision and recall, recall@K, the relations' confusion matrix, drift recall on the test part, false drifts on the whole scenario, replay cost and duration, each with its count.
+- T11-A3 — Given the report, when a value is below the threshold of G2, G3 or the cost and duration targets, then the report flags it as not reached.
+Out of scope: Jev cascade and reranker (deferred by D16).
+Log:
 - base: cd2f49c
-- Test scritti in anticipo (in `.egm/helmuth/next-tests/T11/`).
-- test congelati: 6cba284 — backend/tests/unit/test_eval_metrics.py, backend/tests/unit/test_eval_tune.py, backend/tests/unit/test_eval_report.py. La misura reale con modelli veri, Postgres e `fake_ingest` non è coperta dai test automatici: va eseguita a mano (Verification Plan, Valutazione).
-- agy: tentativo 1 avviato
-- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo i quattro moduli nuovi in `eval/`, suite backend completa verde, `ruff` (anche su `eval/`), `mypy` puliti, test congelati intatti, nessun commento. Il `main()` di `run_eval.py` con modelli veri non è stato eseguito (costa): resta da lanciare a mano.
-- esecutore: agy (tentativi 1) — commit aea124d
+- Tests written ahead (in `.egm/helmuth/next-tests/T11/`).
+- frozen tests: 6cba284 — backend/tests/unit/test_eval_metrics.py, backend/tests/unit/test_eval_tune.py, backend/tests/unit/test_eval_report.py. The real measurement with real models, Postgres and `fake_ingest` isn't covered by the automatic tests: it has to be run by hand (Verification Plan, Evaluation).
+- agy: attempt 1 started
+- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, outcome DONE. Master's verification: no commit from Antigravity, only the four new modules in `eval/`, full backend suite green, `ruff` (also on `eval/`), `mypy` clean, frozen tests intact, no comments. The `main()` of `run_eval.py` with real models wasn't run (it costs): still to run by hand.
+- executor: agy (1 attempt) — commit aea124d
 - review:
-  - correttezza «OK» ma con 2 IMPORTANTI: il tetto giornaliero del tenant (3 USD) ferma la taratura prima di `--max-usd`; `run_eval.py` senza limite di spesa;
-  - conformità DA SISTEMARE, 5 IMPORTANTI: tetto del tenant; candidati della taratura diversi dalla baseline estratta e transizioni contate più volte; drift contato solo dalla relazione del primo `transition_proposed`; precision con tutte le estrazioni senza corrispondenza nello split `test`; ciclo del replay copiato invece della pipeline vera;
-  - MINORI: helper copiati da `load_demo`; obiettivo della tile come accuratezza e non F1; chiave della cache; soglie predefinite usate in silenzio; `tile_change` senza controllo di `new_tile_id`.
-- agy: tentativo 2 avviato (rilievi della review)
-- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, esito FATTO. Verifica del master: suite completa 250 passati (8 nuovi in `test_eval_review.py`), `ruff` e `mypy` puliti anche su `eval/`, test congelati intatti, nessun commento. Commit 55e4b63 (`fix(T11): review`).
-- verifica dopo il fix: correttezza OK (2 su 2 risolti), conformità OK (7 su 7 risolti); nessun nuovo BLOCCANTE o IMPORTANTE, nessun commento.
-- MINORI non corretti: `fake_ingest.py` usa membri privati di `load_demo`; nella taratura l'obiettivo della tile è l'accuratezza e non l'F1; la chiave della cache non coincide con quella delle registrazioni dei test.
-- Resta a mano: eseguire `eval/tune.py` e `eval/run_eval.py` con i modelli veri (costo stimato sotto i 10 USD) e registrare nel README i numeri di G2 e G3.
-- chiuso: sha finale 55e4b63.
+  - correctness "OK" but with 2 IMPORTANT: the tenant's daily cap (3 USD) stops tuning before `--max-usd`; `run_eval.py` without a spending limit;
+  - compliance NEEDS FIXING, 5 IMPORTANT: tenant cap; tuning candidates different from the extracted baseline and transitions counted several times; drift counted only from the relation of the first `transition_proposed`; precision with all the unmatched extractions in the `test` split; replay loop copied instead of the real pipeline;
+  - MINOR: helpers copied from `load_demo`; tile target as accuracy and not F1; cache key; default thresholds used silently; `tile_change` without a `new_tile_id` check.
+- agy: attempt 2 started (review findings)
+- agy: conversation aa33717b-7afe-4f89-b5dd-e1b5412443dc, status SUCCESS, outcome DONE. Master's verification: full suite 250 passed (8 new in `test_eval_review.py`), `ruff` and `mypy` clean also on `eval/`, frozen tests intact, no comments. Commit 55e4b63 (`fix(T11): review`).
+- verification after the fix: correctness OK (2 of 2 resolved), compliance OK (7 of 7 resolved); no new BLOCKING or IMPORTANT, no comments.
+- MINOR not fixed: `fake_ingest.py` uses private members of `load_demo`; in tuning the tile target is accuracy and not F1; the cache key doesn't match that of the test recordings.
+- Still by hand: run `eval/tune.py` and `eval/run_eval.py` with the real models (estimated cost under 10 USD) and record the G2 and G3 numbers in the README.
+- closed: final sha 55e4b63.
 
-## T12 · Riallineare: «Accetta» e «Apri ticket»   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 4; G6; Riferimento di dominio, «Human in the loop» (persone collegate); Decisioni (D7, D12, D19, D23); Piano, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, file 13 (`RealignPreview`), 34 (tabella delle azioni, `open_ticket`, `accept`), DI36
-Dipende da: T8, T10
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Su una decisione in drift con la transizione rivista, il pannello propone le azioni disponibili per il suo stato, con quella suggerita in evidenza. «Accetta» registra il motivo e toglie la decisione dal drift. «Apri ticket» mostra titolo, descrizione e assegnatario proposto, e dopo la conferma crea la issue con i permessi dell'utente.
-Accettazione:
-- T12-A1 — Dato una decisione sostituita e confermata, quando l'utente sceglie «Accetta» e scrive il motivo, allora la decisione torna confermata con il testo nuovo, esce dal drift e la cronologia mostra l'azione con il motivo; senza motivo l'azione non parte.
-- T12-A2 — Dato una decisione in drift, quando l'utente sceglie «Apri ticket», allora vede l'anteprima con titolo, descrizione e assegnatario proposto, e la issue nasce solo dopo la conferma esplicita, con il marcatore di Helmuth; la decisione resta in drift con il ticket nella cronologia.
-- T12-A3 — Dato un utente senza il permesso di creare issue nel progetto, quando conferma l'apertura del ticket, allora l'app mostra che Jira ha rifiutato la scrittura e non registra l'azione.
-- T12-A4 — Dato un'azione eseguita su una transizione, quando l'utente rivede poi quella transizione, allora il pannello mostra l'avviso che l'azione è stata fatta su un verdetto poi corretto, con il link da sistemare a mano.
-- T12-A5 — Dato una transizione ancora provvisoria, quando l'utente apre il pannello, allora le azioni di riallineamento non sono disponibili.
-Fuori scope: «Aggiorna la spec» (T13).
-Registro:
+## T12 · Realign: "Accept" and "Open ticket"   [done]
+Type: vertical slice
+Source: CUJ 4; G6; Domain reference, "Human in the loop" (linked people); Decisions (D7, D12, D19, D23); Plan, `POST /api/realign/preview`, `execute`, `GET /api/realign/{id}`, files 13 (`RealignPreview`), 34 (actions table, `open_ticket`, `accept`), DI36
+Depends on: T8, T10
+Existing code touched: none
+Executor: claude
+Goal: On a decision in drift with a reviewed transition, the panel offers the actions available for its state, with the suggested one highlighted. "Accept" records the reason and takes the decision out of drift. "Open ticket" shows title, description and proposed assignee, and after confirmation creates the issue with the user's permissions.
+Acceptance:
+- T12-A1 — Given a superseded and confirmed decision, when the user chooses "Accept" and writes the reason, then the decision goes back to confirmed with the new text, leaves the drift and the history shows the action with the reason; without a reason the action doesn't start.
+- T12-A2 — Given a decision in drift, when the user chooses "Open ticket", then they see the preview with title, description and proposed assignee, and the issue is created only after explicit confirmation, with Helmuth's marker; the decision stays in drift with the ticket in the history.
+- T12-A3 — Given a user without permission to create issues in the project, when they confirm opening the ticket, then the app shows that Jira rejected the write and doesn't record the action.
+- T12-A4 — Given an action executed on a transition, when the user later reviews that transition, then the panel shows the warning that the action was taken on a verdict later corrected, with the link to fix by hand.
+- T12-A5 — Given a still provisional transition, when the user opens the panel, then the realignment actions are not available.
+Out of scope: "Update the spec" (T13).
+Log:
 - base: 55e4b63
-- Test scritti in anticipo (in `.egm/helmuth/next-tests/T12/`); prima prova: 15 rossi per funzionalità mancante (404 su `/api/realign/*`), 1 verde di guardia (nessun `realignment_stale` senza azione eseguita); 6 rossi nella pagina.
-- test congelati: c8e59f1 — backend/tests/integration/realign/{__init__,conftest,test_realign}.py, forge-app/static/board/src/panel/RealignPreview.test.tsx.
-- Antigravity disponibile (prova del preflight superata).
-- esecutore: claude; feat 1d1c4e5. Scelte: `update_spec` risponde 409 `action_unavailable` fino a T13; anteprima di «Apri ticket» legge tipo di issue e assegnatari con il token dell'utente (in mancanza, quello di sistema); i fatti `realignment_*` della transizione contano per `last_seq`, così la revisione successiva usa il seq dell'ultimo fatto; `accepted_at` si azzera quando una revisione cambia lo stato (design, `decisions`); link della issue dal sito, altrimenti dal campo `self` della risposta di Jira.
-- review: correttezza DA SISTEMARE (1 IMPORTANTE: chiave della issue persa se il salvataggio di `external_done` fallisce, quindi un nuovo «Conferma» crea una seconda issue); conformità OK.
-- fix e49e917 (`fix(T12): review`): se il salvataggio fallisce dopo la creazione della issue, la chiave si riscrive in una transazione nuova. Suite verde (backend 266, frontend 83).
-- verifica: correttezza OK (rilievo risolto); conformità DA SISTEMARE: resta aperto un caso.
-- **Aperto (IMPORTANTE, conformità)** — Dopo che Jira ha creato la issue, l'app legge ancora l'indirizzo del sito dal database per costruire il link. Se proprio quella lettura fallisce, la chiave della issue non viene salvata e un nuovo «Conferma» creerebbe una seconda issue uguale su Jira. È raro (serve un guasto del database in quell'istante), ma è la stessa garanzia che il design chiede. Opzioni: (a) **consigliata**: spostare la lettura del link dopo il salvataggio della chiave (o usare il link restituito da Jira se la lettura fallisce), due righe, poi verifica dei revisori solo su questo punto; (b) accettare così; (c) rimandare a un nuovo ticket.
-- Rilievi MINORE (non corretti): `realignment_stale` duplicato se la stessa transizione si rivede due volte; anteprima di «Apri ticket» che legge Jira con il token dell'utente invece di quello di sistema (D23); messaggio generico per `update_spec` e `refresh_embeddings` non chiamato (da fare in T13); ripiego senza lock tra rollback e nuovo salvataggio e nessun test del ripiego.
-- Decisione dell'utente del 2026-12-10 sul rilievo aperto: opzione (a). Fix fb4711b: la chiave della issue si salva prima di leggere l'indirizzo del sito; il ripiego costruisce il link senza database (sito dal FIT, altrimenti link di Jira). Suite verde (backend 266). Verifica dei due revisori: OK, rilievo risolto.
-- Rilievi MINORE della verifica: nel ripiego, se il FIT non porta il sito, il link salvato è quello REST di Jira; se fallisce anche il ripiego la chiave si perde (doppio guasto del database).
-- chiuso: sha finale fb4711b. A1–A5 soddisfatti.
+- Tests written ahead (in `.egm/helmuth/next-tests/T12/`); first run: 15 red for missing functionality (404 on `/api/realign/*`), 1 green guard (no `realignment_stale` without an executed action); 6 red in the page.
+- frozen tests: c8e59f1 — backend/tests/integration/realign/{__init__,conftest,test_realign}.py, forge-app/static/board/src/panel/RealignPreview.test.tsx.
+- Antigravity available (preflight test passed).
+- executor: claude; feat 1d1c4e5. Choices: `update_spec` answers 409 `action_unavailable` until T13; the "Open ticket" preview reads issue type and assignees with the user's token (otherwise the system one); the transition's `realignment_*` facts count for `last_seq`, so the next review uses the seq of the last fact; `accepted_at` is reset when a review changes the state (design, `decisions`); issue link from the site, otherwise from the `self` field of Jira's response.
+- review: correctness NEEDS FIXING (1 IMPORTANT: issue key lost if saving `external_done` fails, so a new "Confirm" creates a second issue); compliance OK.
+- fix e49e917 (`fix(T12): review`): if saving fails after the issue is created, the key is rewritten in a new transaction. Suite green (backend 266, frontend 83).
+- verification: correctness OK (finding resolved); compliance NEEDS FIXING: one case stays open.
+- **Open (IMPORTANT, compliance)** — After Jira has created the issue, the app still reads the site address from the database to build the link. If exactly that read fails, the issue key isn't saved and a new "Confirm" would create a second identical issue on Jira. It's rare (it needs a database failure at that instant), but it's the same guarantee the design asks for. Options: (a) **recommended**: move the link read after saving the key (or use the link returned by Jira if the read fails), two lines, then reviewers' verification on this point only; (b) accept as is; (c) defer to a new ticket.
+- MINOR findings (not fixed): `realignment_stale` duplicated if the same transition is reviewed twice; "Open ticket" preview reading Jira with the user's token instead of the system one (D23); generic message for `update_spec` and `refresh_embeddings` not called (to do in T13); fallback without a lock between rollback and new save and no test of the fallback.
+- User's decision of 2026-12-10 on the open finding: option (a). Fix fb4711b: the issue key is saved before reading the site address; the fallback builds the link without the database (site from the FIT, otherwise Jira's link). Suite green (backend 266). Both reviewers' verification: OK, finding resolved.
+- MINOR findings of the verification: in the fallback, if the FIT doesn't carry the site, the saved link is Jira's REST one; if the fallback fails too the key is lost (double database failure).
+- closed: final sha fb4711b. A1–A5 satisfied.
 
-## T13 · Riallineare: «Aggiorna la spec»   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 4; G6; Decisioni (D21, D23, D25); Piano, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
-Dipende da: T12
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Per una decisione che viene da una pagina Confluence, l'utente vede il diff del paragrafo proposto (marcato come testo generato dal modello) e, dopo la conferma, l'app scrive la nuova versione della pagina con i suoi permessi. La decisione torna confermata e il testo nella spec si aggiorna senza generare drift.
-Accettazione:
-- T13-A1 — Dato una decisione sostituita da una pagina Confluence, quando l'utente chiede l'anteprima e conferma, allora la pagina ha una nuova versione con il paragrafo aggiornato, la decisione torna confermata con testo nella spec uguale al testo attuale, e il replay successivo non crea drift da quella modifica.
-- T13-A2 — Dato una pagina modificata da qualcuno dopo l'anteprima, quando l'utente conferma, allora l'app chiede una nuova anteprima e non scrive.
-- T13-A3 — Dato una decisione che viene da un file del repository, oppure Confluence in sola lettura, quando l'utente apre il pannello, allora «Aggiorna la spec» non è disponibile.
-- T13-A4 — Dato una scrittura riuscita su Confluence seguita da un errore del backend, quando l'utente riprova, allora l'app completa la registrazione senza scrivere di nuovo la pagina.
-- T13-A5 — Dato una decisione già aggiornata una volta, quando cambia di nuovo e l'utente aggiorna la spec, allora l'app ritrova il paragrafo scritto la volta prima.
-Fuori scope: aggiornamento di file del repository.
-Registro:
+## T13 · Realign: "Update the spec"   [done]
+Type: vertical slice
+Source: CUJ 4; G6; Decisions (D21, D23, D25); Plan, file 34 (`update_spec`, `external_done`), `baseline_updated`, DI12
+Depends on: T12
+Existing code touched: none
+Executor: claude
+Goal: For a decision that comes from a Confluence page, the user sees the diff of the proposed paragraph (marked as model-generated text) and, after confirmation, the app writes the page's new version with their permissions. The decision goes back to confirmed and the text in the spec is updated without generating drift.
+Acceptance:
+- T13-A1 — Given a decision superseded from a Confluence page, when the user asks for the preview and confirms, then the page has a new version with the updated paragraph, the decision goes back to confirmed with the spec text equal to the current text, and the next replay creates no drift from that edit.
+- T13-A2 — Given a page edited by someone after the preview, when the user confirms, then the app asks for a new preview and doesn't write.
+- T13-A3 — Given a decision that comes from a repository file, or a read-only Confluence, when the user opens the panel, then "Update the spec" is not available.
+- T13-A4 — Given a successful Confluence write followed by a backend error, when the user retries, then the app completes the recording without writing the page again.
+- T13-A5 — Given a decision already updated once, when it changes again and the user updates the spec, then the app finds the paragraph written the previous time.
+Out of scope: updating repository files.
+Log:
 - base: 265c26e
-- Antigravity non serve: T13 ha `Esecutore: claude`. Suite di partenza verde (backend 425, frontend 244).
-- test congelati: 3b48f5c — backend/tests/integration/realign/{conftest,test_update_spec}.py, forge-app/static/board/src/panel/RealignUpdateSpec.test.tsx. Prima prova: backend 10 rossi (409 `action_unavailable` su `update_spec`), 4 verdi di guardia su A3; frontend 3 rossi (manca «Update spec»), 1 verde (A3 con file del repository).
-- implementazione (esecutore: claude): `update_spec` in `services/realign.py` (anteprima con il giudice e il diff a parole; esecuzione che rilegge la pagina con il token dell'utente, 409 `stale_page_version` se la versione è cambiata, scrittura della versione successiva, `external_done` con la versione scritta, poi `baseline_updated` + `realignment_executed` nella stessa transazione); blocco `<p>`/`<li>`/`<td>` trovato con `quote_check.locate` in `ingest/storage.py`; nuovo fatto `BaselineUpdated` nella proiezione (aggiorna `spec_statement`, `quote`, versione in `source`); pannello con «Update the spec» (solo per decisioni da Confluence o `new`), diff e avviso «Model-generated text». Scelte: `external_version` diventa un intero (migrazione 0002, API e fatto), come chiedono i test; per `new` il paragrafo si aggiunge dopo il blocco del primo candidato del retrieval con fonte Confluence; `refresh_embeddings` non serve perché `statement` non cambia. Rigenerati `openapi.json` e `schema.ts` (mancavano anche due endpoint di T19).
-- Suite: frontend 248 verdi; backend 431 verdi e 6–8 test di T13 rossi a caso per D23 (dipende da quale delle due pedine uguali viene sostituita). Review non ancora fatta: si fa dopo la decisione su D23.
-- D23 accettata dall'utente; giudice finto corretto. Correzione del codice trovata con A5: `TransitionProposed` ed `EvidenceAdded` azzerano `accepted_at` quando cambiano lo stato della decisione (prima lo azzerava solo la revisione, che però trovava lo stato già cambiato dalla proposta), così una decisione accettata o aggiornata torna in drift al cambiamento successivo. A5 aspetta D24.
-- D24 accettata dall'utente; riga aggiunta al test A5. `tests/integration/realign`: 30 verdi.
-- review: correttezza OK con 2 IMPORTANTE; conformità DA SISTEMARE con 1 IMPORTANTE. IMPORTANTE: (1) con Confluence in sola lettura il pannello mostra comunque «Update the spec» e il blocco arriva solo dopo il clic (A3; entrambi i revisori); (2) un paragrafo con link, grassetti o macro li perde nella nuova versione, e l'anteprima non lo dice (correttezza; MINORE per la conformità). MINORE: per `new` si usa il primo candidato con fonte Confluence, non il primo candidato in assoluto (tabella del file 34 ambigua rispetto alla riga 1203); `refresh_embeddings` non esiste nel codice (precede T13).
-- fix (`fix(T13): review`): `board.spec_writable` nella risposta di `GET /api/board` (da `CONFLUENCE_WRITE_ENABLED`), passato al pannello, che con Confluence in sola lettura non mostra «Update the spec»; l'anteprima porta `drops_formatting` quando il paragrafo da sostituire contiene markup, e il pannello avvisa «This paragraph has links or formatting that the new text will not keep.». Test nuovi: `backend/tests/unit/test_t13_storage_blocks.py`, `forge-app/static/board/src/panel/RealignSpecWritable.test.tsx`. Suite verde: backend 466, frontend 250.
-- verifica: correttezza OK (rilievi risolti); conformità OK (rilievo risolto).
-- Design doc aggiornato con le scelte di T13: `board.spec_writable`, `drops_formatting` nell'anteprima, `external_version` intero.
-- Rilievi MINORE (non corretti): per `new` si usa il primo candidato con fonte Confluence, non il primo in assoluto; `refresh_embeddings` non esiste nel codice (precede T13; con `update_spec` lo `statement` non cambia).
-- chiuso: sha finale 7d04944. A1–A5 soddisfatti.
+- Antigravity not needed: T13 has `Executor: claude`. Starting suite green (backend 425, frontend 244).
+- frozen tests: 3b48f5c — backend/tests/integration/realign/{conftest,test_update_spec}.py, forge-app/static/board/src/panel/RealignUpdateSpec.test.tsx. First run: backend 10 red (409 `action_unavailable` on `update_spec`), 4 green guards on A3; frontend 3 red ("Update spec" missing), 1 green (A3 with a repository file).
+- implementation (executor: claude): `update_spec` in `services/realign.py` (preview with the judge and a word diff; execution that rereads the page with the user's token, 409 `stale_page_version` if the version changed, writing the next version, `external_done` with the written version, then `baseline_updated` + `realignment_executed` in the same transaction); `<p>`/`<li>`/`<td>` block found with `quote_check.locate` in `ingest/storage.py`; new `BaselineUpdated` fact in the projection (updates `spec_statement`, `quote`, version in `source`); panel with "Update the spec" (only for decisions from Confluence or `new`), diff and "Model-generated text" warning. Choices: `external_version` becomes an integer (migration 0002, API and fact), as the tests ask; for `new` the paragraph is added after the block of the first retrieval candidate with a Confluence source; `refresh_embeddings` isn't needed because `statement` doesn't change. Regenerated `openapi.json` and `schema.ts` (two T19 endpoints were also missing).
+- Suite: frontend 248 green; backend 431 green and 6–8 T13 tests red at random because of D23 (it depends on which of the two identical pawns gets replaced). Review not done yet: it happens after the decision on D23.
+- D23 accepted by the user; fake judge fixed. Code fix found with A5: `TransitionProposed` and `EvidenceAdded` reset `accepted_at` when they change the decision's state (before, only the review reset it, but it found the state already changed by the proposal), so an accepted or updated decision goes back into drift at the next change. A5 waits for D24.
+- D24 accepted by the user; line added to test A5. `tests/integration/realign`: 30 green.
+- review: correctness OK with 2 IMPORTANT; compliance NEEDS FIXING with 1 IMPORTANT. IMPORTANT: (1) with read-only Confluence the panel still shows "Update the spec" and the block comes only after the click (A3; both reviewers); (2) a paragraph with links, bold or macros loses them in the new version, and the preview doesn't say so (correctness; MINOR for compliance). MINOR: for `new` the first candidate with a Confluence source is used, not the first candidate overall (file 34's table ambiguous with respect to line 1203); `refresh_embeddings` doesn't exist in the code (predates T13).
+- fix (`fix(T13): review`): `board.spec_writable` in the `GET /api/board` response (from `CONFLUENCE_WRITE_ENABLED`), passed to the panel, which with read-only Confluence doesn't show "Update the spec"; the preview carries `drops_formatting` when the paragraph to replace contains markup, and the panel warns "This paragraph has links or formatting that the new text will not keep.". New tests: `backend/tests/unit/test_t13_storage_blocks.py`, `forge-app/static/board/src/panel/RealignSpecWritable.test.tsx`. Suite green: backend 466, frontend 250.
+- verification: correctness OK (findings resolved); compliance OK (finding resolved).
+- Design doc updated with T13's choices: `board.spec_writable`, `drops_formatting` in the preview, integer `external_version`.
+- MINOR findings (not fixed): for `new` the first candidate with a Confluence source is used, not the first overall; `refresh_embeddings` doesn't exist in the code (predates T13; with `update_spec` the `statement` doesn't change).
+- closed: final sha 7d04944. A1–A5 satisfied.
 
-## T14 · Timeline: rivedere la storia   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 5; G5; Decisioni (D9, D20); Piano, file 8, 14 (timeline), 15 (`Timeline`, `projection.test`), `GET /api/board` (`steps[]`), DI1, DI23, DI42
-Dipende da: T8
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Sotto la board uno slider a passi percorre tutti i fatti dal tempo zero a oggi, con barre per giorno e un pulsante play. La board mostra lo stato a ogni passo, comprese le tile poi cancellate, e si anima solo dove qualcosa cambia.
-Accettazione:
-- T14-A1 — Dato una board con transizioni, quando l'utente trascina lo slider indietro, allora la board mostra lo stato di quel passo, comprese le tile poi cancellate e le pedine non ancora nate assenti.
-- T14-A2 — Dato lo slider su un passo passato, quando l'utente prova a confermare, spostare o riallineare, allora la board non lo permette finché non si torna all'ultimo passo.
-- T14-A3 — Dato il play, quando parte, allora avanza di 2 passi al secondo e anima solo le pedine il cui stato cambia.
-- T14-A4 — Dato l'ultimo passo, quando si confronta con la board di oggi, allora i due stati coincidono.
-Fuori scope: —
-Registro:
+## T14 · Timeline: review the history   [done]
+Type: vertical slice
+Source: CUJ 5; G5; Decisions (D9, D20); Plan, files 8, 14 (timeline), 15 (`Timeline`, `projection.test`), `GET /api/board` (`steps[]`), DI1, DI23, DI42
+Depends on: T8
+Existing code touched: none
+Executor: agy
+Goal: Under the board a stepped slider goes through all the facts from time zero to today, with per-day bars and a play button. The board shows the state at each step, including tiles later deleted, and animates only where something changes.
+Acceptance:
+- T14-A1 — Given a board with transitions, when the user drags the slider back, then the board shows that step's state, including tiles later deleted and with pawns not yet born absent.
+- T14-A2 — Given the slider on a past step, when the user tries to confirm, move or realign, then the board doesn't allow it until you go back to the last step.
+- T14-A3 — Given play, when it starts, then it advances 2 steps per second and animates only the pawns whose state changes.
+- T14-A4 — Given the last step, when compared with today's board, then the two states match.
+Out of scope: —
+Log:
 - base: 65cd1c7
-- Test scritti in anticipo (in `.egm/helmuth/next-tests/T14/`). Prima del congelamento il master ha spostato il file condiviso in `fixtures/board_steps.json` nella radice del repository (file 39: «fixtures/», condiviso tra Python e TypeScript), e ha corretto di conseguenza il percorso negli import dei due test.
-- test congelati: 3731138 — fixtures/board_steps.json, forge-app/static/board/src/state/projection.test.ts, forge-app/static/board/src/timeline/Timeline.test.tsx.
-- agy: tentativo 1 avviato
-- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, esito FATTO. Verifica del master: nessun commit di Antigravity, solo file di produzione del frontend, frontend 72 passati, `eslint`, `build`, `check:api` puliti, test congelati intatti, nessun commento.
-- esecutore: agy (tentativi 1) — commit 7913cea
-- review: correttezza OK (MINORI: barre dei giorni non raggiungibili da tastiera; evidenziazione `data-changed` che resta dopo il play); conformità DA SISTEMARE (IMPORTANTE: se la board si ricarica durante il play, la riproduzione torna indietro da `playOrigin`; MINORI: `sameDecisionState` confronta un elenco fisso di campi; il ticket dice «Codice esistente toccato: nessuno», ma per la sola lettura e l'animazione cambiano App, Bench, HexBoard, Pawn, Tile, PawnPanel e PendingBanner, modifiche necessarie per A2 e A3; barre dei giorni senza tastiera).
-- agy: tentativo 2 avviato (rilievi della review)
-- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, esito FATTO. Verifica del master: frontend 73 passati (1 nuovo, `TimelineReload.test.tsx`), lint e build puliti, test congelati intatti, nessun commento. Commit 1528ae5 (`fix(T14): review`).
-- Verifica del fix: correttezza OK, conformità OK.
-- MINORI: barre dei giorni non raggiungibili da tastiera (sono `div` cliccabili); evidenziazione `data-changed` che resta dopo il play; `sameDecisionState` confronta un elenco fisso di campi; codice esistente toccato (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) per sola lettura e animazione, necessario per A2 e A3.
-- **Chiusura (2026-12-10):** sha finale 1528ae5. A1–A4 soddisfatti.
+- Tests written ahead (in `.egm/helmuth/next-tests/T14/`). Before freezing, the master moved the shared file to `fixtures/board_steps.json` at the repository root (file 39: "fixtures/", shared between Python and TypeScript), and fixed the path in the two tests' imports accordingly.
+- frozen tests: 3731138 — fixtures/board_steps.json, forge-app/static/board/src/state/projection.test.ts, forge-app/static/board/src/timeline/Timeline.test.tsx.
+- agy: attempt 1 started
+- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, outcome DONE. Master's verification: no commit from Antigravity, only frontend production files, frontend 72 passed, `eslint`, `build`, `check:api` clean, frozen tests intact, no comments.
+- executor: agy (1 attempt) — commit 7913cea
+- review: correctness OK (MINOR: day bars not reachable from the keyboard; `data-changed` highlight that stays after play); compliance NEEDS FIXING (IMPORTANT: if the board reloads during play, playback goes back to `playOrigin`; MINOR: `sameDecisionState` compares a fixed list of fields; the ticket says "Existing code touched: none", but for read-only and animation App, Bench, HexBoard, Pawn, Tile, PawnPanel and PendingBanner change, changes needed for A2 and A3; day bars without keyboard).
+- agy: attempt 2 started (review findings)
+- agy: conversation 02463434-d1d8-49d5-bbe9-fc72ae7e1806, status SUCCESS, outcome DONE. Master's verification: frontend 73 passed (1 new, `TimelineReload.test.tsx`), lint and build clean, frozen tests intact, no comments. Commit 1528ae5 (`fix(T14): review`).
+- Fix verification: correctness OK, compliance OK.
+- MINOR: day bars not reachable from the keyboard (they are clickable `div`s); `data-changed` highlight that stays after play; `sameDecisionState` compares a fixed list of fields; existing code touched (App, Bench, HexBoard, Pawn, Tile, PawnPanel, PendingBanner) for read-only and animation, needed for A2 and A3.
+- **Closure (2026-12-10):** final sha 1528ae5. A1–A4 satisfied.
 
-## T15 · Agente Rovo «Helmuth»   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 6; G7; Technical Plan, «Rovo e MCP»; Riferimento di dominio, «Agente Rovo e server MCP»; Decisioni (D7, D23); Piano, file 3 (moduli Rovo), 33, 35 (`rovo.py`), «Link alla board», DI6, DI43
-Dipende da: T10
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Sul sito c'è l'agente Rovo «Helmuth» con quattro action in sola lettura. Chiedendo «we want to move to MongoDB, does it conflict with the spec?» o «what changed since October?», l'agente risponde citando la decisione, la sezione della spec, lo stato e il link alla pedina.
-Accettazione:
-- T15-A1 — Dato la board demo, quando un utente chiede a Rovo se passare a MongoDB contraddice la spec, allora la risposta cita la decisione «PostgreSQL», la sua sezione e il link alla pedina.
-- T15-A2 — Dato la board demo, quando un utente chiede cosa è cambiato da una data, allora Rovo elenca i drift per tile e i cambiamenti principali dopo quella data.
-- T15-A3 — Dato una qualsiasi delle quattro action, quando Rovo la chiama, allora non viene scritto nessun fatto e nessuna transizione viene confermata.
-- T15-A4 — Dato un modello lento o il tetto di spesa raggiunto, quando Rovo chiama `check_against_spec`, allora riceve un errore chiaro entro il tempo limite di Forge.
-Fuori scope: server MCP (T17).
-Registro:
+## T15 · Rovo agent "Helmuth"   [done]
+Type: vertical slice
+Source: CUJ 6; G7; Technical Plan, "Rovo and MCP"; Domain reference, "Rovo agent and MCP server"; Decisions (D7, D23); Plan, files 3 (Rovo modules), 33, 35 (`rovo.py`), "Link to the board", DI6, DI43
+Depends on: T10
+Existing code touched: none
+Executor: claude
+Goal: The site has the Rovo agent "Helmuth" with four read-only actions. Asking "we want to move to MongoDB, does it conflict with the spec?" or "what changed since October?", the agent answers quoting the decision, the spec section, the state and the link to the pawn.
+Acceptance:
+- T15-A1 — Given the demo board, when a user asks Rovo whether moving to MongoDB contradicts the spec, then the answer quotes the "PostgreSQL" decision, its section and the link to the pawn.
+- T15-A2 — Given the demo board, when a user asks what changed since a date, then Rovo lists the drift per tile and the main changes after that date.
+- T15-A3 — Given any of the four actions, when Rovo calls it, then no fact is written and no transition is confirmed.
+- T15-A4 — Given a slow model or the spending cap reached, when Rovo calls `check_against_spec`, then it receives a clear error within Forge's time limit.
+Out of scope: MCP server (T17).
+Log:
 - base: 643a176
-- D4 (forma del payload Rovo): documentazione Forge (manifest-reference/modules/rovo-action) — l'endpoint remoto riceve gli input dell'action come chiavi di primo livello più `context` (`cloudId`, `moduleKey`, eventuale `jira`/`confluence`); verifica sul sito ancora da fare.
-- test congelati: 13bff37 — backend/tests/integration/rovo/{__init__,conftest,test_rovo_mcp}.py. Rossi per la ragione giusta: 404 su `/rovo/*`, `KeyError` sui moduli `rovo:action`/`rovo:agent` del manifest. Verifiche manuali sul sito (non automatizzabili): scelta dell'action e risposta del modello di Rovo (A1, A2), forma reale del payload (D4), errore di A4 visto da Rovo.
-- esecutore: claude; feat ae0f1d1: `/rovo/<action>`, `drift.get_drift_summary`, `drift.check_against_spec`, `llm.synchronous_calls` (un nuovo tentativo, 12 s), moduli `action`/`rovo:agent` nel manifest (D15). Test congelati dopo D14 e D15: efe2804. Scelte: `items` di `get_drift_summary` è l'oggetto della funzione (`tiles`, `changes`); `since` facoltativo (se manca, il tempo zero); board non attiva → 409 `invalid_state`; senza board → 404 `no_board`. Suite verde (backend 289, frontend 83), `forge lint` pulito.
-- review: correttezza OK (solo MINORE); conformità DA SISTEMARE (1 IMPORTANTE: `get_decision_history` di Rovo restituiva solo i fatti, senza l'oggetto `decision` del file 33).
-- fix d052add (`items` = oggetto intero: rompeva un test congelato, che si aspetta i fatti in `items`; commit fatto prima di leggere l'esito della suite) e 8008d4f (fatti in `items`, decisione nel campo `decision`). Suite backend verde (289).
-- verifica: correttezza OK; conformità: rilievo risolto, ma **BLOCCANTE nuovo**: il modello `DecisionHistoryResponse` di `api/rovo.py` ha lo stesso nome di quello di `api/decisions.py`; FastAPI rinomina entrambi gli schemi OpenAPI, `schema.ts` perde `DecisionHistoryResponse` e `tsc --noEmit` (quindi `npm run build` della board) fallisce. I test della pagina passano perché vitest non controlla i tipi.
-- ~~Aperto (BLOCCANTE)~~ risolto — La board non si compilava per un nome doppio introdotto dal fix. Opzioni: (a) **consigliata**: rinominare il modello Rovo in `RovoDecisionHistoryResponse`, rigenerare `openapi.json` e `schema.ts`, controllare `tsc --noEmit` e build, poi verifica dei revisori solo su questo punto; (b) altra correzione indicata dall'utente.
-- Rilievi MINORE: `items` di `get_drift_summary` è l'oggetto (`tiles`, `changes`) mentre le altre action hanno elenchi; `synchronous_calls` trasforma ogni `TimeoutError` del blocco in errore del modello (anche un timeout del database); `since` obbligatorio per Rovo nel manifest ma facoltativo nel backend; `_in_drift` di `drift.py` esclude le decisioni scartate ed è diverso da quello di `realign.py`; voce «Other» (`tile_id` nullo) in `tiles[]` per le decisioni senza tile, non prevista dal design.
-- Verifiche manuali sul sito ancora da fare: scelta dell'action e risposta di Rovo (A1, A2), forma del payload (D4), `siteUrl` nel FIT delle action (D14), errore di A4 visto da Rovo.
-- Decisione dell'utente del 2026-12-10: opzione (a). Fix 5a01167: modello Rovo rinominato in `RovoDecisionHistoryResponse`, `openapi.json` e `schema.ts` rigenerati; `tsc --noEmit`, build della board e `check:api` puliti; suite verde (backend 289, frontend 83); test congelati invariati da efe2804.
-- Verifica sul solo punto: correttezza OK, conformità OK; nessun rilievo nuovo.
-- **Chiusura (2026-12-10):** sha finale 5a01167. A1–A4 coperti dai test; restano le verifiche manuali sul sito elencate sopra.
-- Prova sul demo site Forge (2026-12-10; il sito di sviluppo gratuito non ha Rovo): A1 verificato, la risposta cita «PostgreSQL 16», la sezione «Data model» e il testo. Payload delle action (D4) e `siteUrl` (D14) funzionano. Il link alla pedina non apriva la board: il FIT porta l'ambiente come ARI (`ari:cloud:ecosystem::environment/<app>/<env>`), e il link ora usa solo l'ultimo segmento; test nuovo `tests/unit/test_board_url_environment.py`. Due agenti «Helmuth» in Rovo (installazione Jira e Confluence): da decidere.
-- Il link apriva la board senza il pannello: la lettura di `decision` da `extension.location` («Link alla board», verificata al giorno 1) non era in nessun ticket. Ora la pagina apre il pannello della decisione indicata; test nuovo `panel/DecisionLink.test.tsx`; frontend 86 test verdi, lint, tipi e build puliti.
-- A2 sul demo site: «what changed since October?» risponde 0 cambiamenti, perché lo scenario demo ha date fisse tra gennaio e febbraio 2026 e Rovo intende ottobre 2026. Rovo ha inventato un link alla board (`helmuth.app/board`), perché il riepilogo non ne porta uno. «Other» ha 12 decisioni in drift. Da decidere.
-- Verifica sul demo site dopo D16 (2026-12-10, nuova installazione): A1 e A2 verificati dall'utente. Il link apre la board con il pannello della decisione; «what changed since October?» elenca drift per tile e cambiamenti con il link vero della board. Resta da vedere solo l'errore di A4 in Rovo. Aperti: due agenti «Helmuth» (installazione Jira e Confluence), molte decisioni in «Other», stile della board diverso dal prototipo (`docs/designs/helmuth-prototipo.html`, mai citato nei ticket), `POST /forge/uninstalled` ancora 404 (T19).
-- Decisioni dell'utente del 2026-12-10: due agenti «Helmuth» in Rovo (installazione Jira e Confluence; leggono lo stesso tenant, quello dell'installazione Jira): si lasciano così e il README lo spiega (in T21). «Altro»: deviazione D17, accettata. Stile della board: ticket T22, criteri approvati.
+- D4 (Rovo payload shape): Forge documentation (manifest-reference/modules/rovo-action) — the remote endpoint receives the action's inputs as top-level keys plus `context` (`cloudId`, `moduleKey`, possibly `jira`/`confluence`); check on the site still to do.
+- frozen tests: 13bff37 — backend/tests/integration/rovo/{__init__,conftest,test_rovo_mcp}.py. Red for the right reason: 404 on `/rovo/*`, `KeyError` on the manifest's `rovo:action`/`rovo:agent` modules. Manual checks on the site (not automatable): Rovo's action choice and model answer (A1, A2), real payload shape (D4), A4's error as seen by Rovo.
+- executor: claude; feat ae0f1d1: `/rovo/<action>`, `drift.get_drift_summary`, `drift.check_against_spec`, `llm.synchronous_calls` (one retry, 12 s), `action`/`rovo:agent` modules in the manifest (D15). Frozen tests after D14 and D15: efe2804. Choices: `items` of `get_drift_summary` is the function's object (`tiles`, `changes`); `since` optional (if missing, time zero); board not active → 409 `invalid_state`; without a board → 404 `no_board`. Suite green (backend 289, frontend 83), `forge lint` clean.
+- review: correctness OK (MINOR only); compliance NEEDS FIXING (1 IMPORTANT: Rovo's `get_decision_history` returned only the facts, without file 33's `decision` object).
+- fix d052add (`items` = whole object: it broke a frozen test, which expects the facts in `items`; committed before reading the suite result) and 8008d4f (facts in `items`, decision in the `decision` field). Backend suite green (289).
+- verification: correctness OK; compliance: finding resolved, but **new BLOCKING**: the `DecisionHistoryResponse` model of `api/rovo.py` has the same name as the one in `api/decisions.py`; FastAPI renames both OpenAPI schemas, `schema.ts` loses `DecisionHistoryResponse` and `tsc --noEmit` (so the board's `npm run build`) fails. The page tests pass because vitest doesn't check types.
+- ~~Open (BLOCKING)~~ resolved — The board didn't compile because of a duplicate name introduced by the fix. Options: (a) **recommended**: rename the Rovo model to `RovoDecisionHistoryResponse`, regenerate `openapi.json` and `schema.ts`, check `tsc --noEmit` and build, then reviewers' verification on this point only; (b) another fix given by the user.
+- MINOR findings: `items` of `get_drift_summary` is the object (`tiles`, `changes`) while the other actions have lists; `synchronous_calls` turns every `TimeoutError` of the block into a model error (even a database timeout); `since` required for Rovo in the manifest but optional in the backend; `_in_drift` of `drift.py` excludes discarded decisions and differs from the one in `realign.py`; "Other" entry (null `tile_id`) in `tiles[]` for decisions without a tile, not planned by the design.
+- Manual checks on the site still to do: Rovo's action choice and answer (A1, A2), payload shape (D4), `siteUrl` in the actions' FIT (D14), A4's error as seen by Rovo.
+- User's decision of 2026-12-10: option (a). Fix 5a01167: Rovo model renamed to `RovoDecisionHistoryResponse`, `openapi.json` and `schema.ts` regenerated; `tsc --noEmit`, board build and `check:api` clean; suite green (backend 289, frontend 83); frozen tests unchanged since efe2804.
+- Verification on that point only: correctness OK, compliance OK; no new findings.
+- **Closure (2026-12-10):** final sha 5a01167. A1–A4 covered by tests; the manual checks on the site listed above remain.
+- Test on the Forge demo site (2026-12-10; the free development site has no Rovo): A1 verified, the answer quotes "PostgreSQL 16", the "Data model" section and the text. Action payload (D4) and `siteUrl` (D14) work. The link to the pawn didn't open the board: the FIT carries the environment as an ARI (`ari:cloud:ecosystem::environment/<app>/<env>`), and the link now uses only the last segment; new test `tests/unit/test_board_url_environment.py`. Two "Helmuth" agents in Rovo (Jira and Confluence installation): to decide.
+- The link opened the board without the panel: reading `decision` from `extension.location` ("Link to the board", verified on day 1) wasn't in any ticket. Now the page opens the panel of the given decision; new test `panel/DecisionLink.test.tsx`; frontend 86 tests green, lint, types and build clean.
+- A2 on the demo site: "what changed since October?" answers 0 changes, because the demo scenario has fixed dates between January and February 2026 and Rovo understands October 2026. Rovo invented a link to the board (`helmuth.app/board`), because the summary doesn't carry one. "Other" has 12 decisions in drift. To decide.
+- Check on the demo site after D16 (2026-12-10, new installation): A1 and A2 verified by the user. The link opens the board with the decision's panel; "what changed since October?" lists drift per tile and changes with the real board link. Only A4's error in Rovo remains to see. Open: two "Helmuth" agents (Jira and Confluence installation), many decisions in "Other", board style different from the prototype (`helmuth-prototype.html` (design mockup kept outside the repository), never cited in the tickets), `POST /forge/uninstalled` still 404 (T19).
+- User's decisions of 2026-12-10: two "Helmuth" agents in Rovo (Jira and Confluence installation; they read the same tenant, the Jira installation's): left as is and the README explains it (in T21). "Other": deviation D17, accepted. Board style: ticket T22, criteria approved.
 
-## T16 · Creare e cancellare tile   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 8; Riferimento di dominio, «Regole trasversali» (tile nuove, tile cancellate) e «Board e UX» (Forma, Editor della tile); Decisioni (D11, D19, D27); Piano, `POST /api/tiles`, `DELETE /api/tiles/{id}`, errori `position_taken` e `validation_error`, file 11 (`TileEditor`), 26b, DI13; design `docs/designs/Editor della tile-html.zip`
-Dipende da: T8, T24
-Codice esistente toccato: `forge-app/static/board/src/` (board, pannello laterale), `backend/helmuth/api/`, `backend/helmuth/jobs/` (riassegnazione)
-Esecutore: claude
-Obiettivo: Sulla board di oggi l'utente crea una tile da un «+» con l'editor del design (titolo, descrizione, bioma, set di pedine, colore, fonti suggerite, anteprima) e cancella una tile con la X, dopo una conferma. Cancellando, le pedine vanno in «Other» e il classificatore propone per ciascuna una tile rimasta come transizione da confermare; se nessuna è adatta resta in «Other». La rotellina apre la scheda della tile in sola lettura. Le tile non si modificano dopo la creazione.
-Accettazione:
-- T16-A1 — Dato uno spazio libero con «+» sulla board di oggi, quando l'utente compila l'editor e preme «Create the tile», allora la tile compare in quel punto, con titolo, bioma, set e colore scelti; finché titolo o descrizione sono vuoti il pulsante resta disabilitato, e «Cancel» chiude l'editor senza creare nulla.
-- T16-A2 — Dato una tile con pedine, quando l'utente preme la X e conferma «Delete» nel riquadro che dice quante pedine passano in «Other», allora le pedine passano in «Other» e, dopo il job di riassegnazione, ciascuna mostra la tile proposta con il segno «da confermare», oppure resta in «Other» senza proposta; con «Cancel» non cambia nulla.
-- T16-A3 — Dato una tile, quando l'utente preme la rotellina, allora a destra si apre la scheda della tile in sola lettura, con la spiegazione che le tile non si modificano e il pulsante per cancellarla.
-- T16-A4 — Dato una posizione già occupata o fuori dal piano, quando arriva la richiesta di creare una tile lì, allora l'app rifiuta con un messaggio chiaro e non scrive nulla; sulla timeline al passato «+», X e rotellina di cancellazione non sono disponibili.
-- T16-A5 — Dato una pedina con una transizione aperta nella tile cancellata, quando l'utente rivede quella transizione, allora la pedina riceve la sua proposta di tile.
-Fuori scope: modifica di una tile esistente (D27); spostamento delle tile (T26); conferma della proposta dal pannello della pedina (T25).
-Registro:
-- Rivisto il 2026-12-11 per D27: editor e piano senza bordi del nuovo design; esecutore da `agy` a `claude` perché crea le API delle tile.
+## T16 · Create and delete tiles   [done]
+Type: vertical slice
+Source: CUJ 8; Domain reference, "Cross-cutting rules" (new tiles, deleted tiles) and "Board and UX" (Shape, Tile editor); Decisions (D11, D19, D27); Plan, `POST /api/tiles`, `DELETE /api/tiles/{id}`, errors `position_taken` and `validation_error`, files 11 (`TileEditor`), 26b, DI13; design `Tile editor-html.zip` (design mockup kept outside the repository)
+Depends on: T8, T24
+Existing code touched: `forge-app/static/board/src/` (board, side panel), `backend/helmuth/api/`, `backend/helmuth/jobs/` (reassignment)
+Executor: claude
+Goal: On today's board the user creates a tile from a "+" with the design's editor (title, description, biome, pawn set, colour, suggested sources, preview) and deletes a tile with the X, after a confirmation. On deletion, the pawns go to "Other" and the classifier proposes a remaining tile for each as a transition to confirm; if none fits it stays in "Other". The gear opens the tile's card read-only. Tiles are not edited after creation.
+Acceptance:
+- T16-A1 — Given a free space with "+" on today's board, when the user fills in the editor and presses "Create the tile", then the tile appears at that spot, with the chosen title, biome, set and colour; while title or description are empty the button stays disabled, and "Cancel" closes the editor without creating anything.
+- T16-A2 — Given a tile with pawns, when the user presses the X and confirms "Delete" in the box that says how many pawns move to "Other", then the pawns move to "Other" and, after the reassignment job, each shows the proposed tile with the "to confirm" mark, or stays in "Other" without a proposal; with "Cancel" nothing changes.
+- T16-A3 — Given a tile, when the user presses the gear, then the tile's read-only card opens on the right, with the explanation that tiles aren't edited and the button to delete it.
+- T16-A4 — Given a position already taken or off the plane, when the request to create a tile there arrives, then the app rejects it with a clear message and writes nothing; on a past timeline step "+", X and delete gear are not available.
+- T16-A5 — Given a pawn with an open transition in the deleted tile, when the user reviews that transition, then the pawn receives its tile proposal.
+Out of scope: editing an existing tile (D27); moving tiles (T26); confirming the proposal from the pawn panel (T25).
+Log:
+- Revised on 2026-12-11 for D27: editor and borderless plane of the new design; executor from `agy` to `claude` because it creates the tile APIs.
 - base: 7c6e664
-- caratterizzazione: nessun test nuovo; revisione delle transizioni, board, pannello della pedina e spostamento delle pedine sono già fissati dai test congelati di T4, T8, T22, T24, T25 e T26.
-- test congelati: 2338a75 — backend/tests/integration/baseline/test_tiles.py, backend/tests/integration/replay/test_tile_delete_transition.py, forge-app/static/board/src/board/TileCreateDelete.test.tsx
-- esecutore: claude. Backend: fatto `TileDeleted` (`tile_id`, `deleted_at`) e campo `reassign` di `TransitionProposed` in `domain/models.py`; proiezione di `tile_deleted` (tile marcata cancellata, pedine in «Other» con `needs_reassign`, proposte verso la tile cancellata azzerate) e `needs_reassign` spento dal `transition_proposed` con `reassign`; `services/tiles.create_tile` e `delete_tile` (409 `position_taken`, 422 `validation_error` per titolo o descrizione vuoti e punto fuori dal piano, 404 per tile cancellata o inesistente; in bozza le `draft_decisions` della tile passano a nessuna tile e non si accoda il job); `POST /api/tiles` e `DELETE /api/tiles/{id}` in `api/tiles.py`; job `jobs/reassign_tiles.py` (file 26b) registrato in `main.py`, che usa `tile_targets` e `choose_tile` di `jobs/replay.py` (resi pubblici); `confirm_transition` accoda `reassign_tiles` se la pedina rivista resta da riassegnare; `GET /api/board` senza le tile cancellate (D19). Frontend: `setup/TileEditor.tsx` (editor nuovo e scheda in sola lettura, testi inglesi del design), «+» di `EmptySlot` che apre l'editor e sparisce al passato, X e rotellina in `Tile.tsx` con il riquadro di conferma, `createTile`/`deleteTile` in `api/client.ts`, pannello a destra e barra di avanzamento della riassegnazione (`JobProgress`) in `App.tsx`.
-- Modifiche a file di test autorizzate dall'utente (2026-12-11): `boardFixture.ts` (di T4) dichiara il tipo `FixtureTile` di `makeTiles()` con id, titolo, q e r non letterali, perché il test congelato di T16 non passava `tsc`; in `test_tile_delete_transition.py` (congelato di T16) tolto un import inutilizzato e accorciato il nome del test A5 (`test_t16_a5_transizione_aperta_nella_tile_cancellata_riceve_la_proposta_dopo_la_revisione`) per `ruff`. Nessun cambiamento di comportamento.
-- Verificato: `npm test` 218 passati, `eslint`, `tsc`, build e `check:api` puliti; `uv run pytest` 338 passati, `ruff check` e `mypy` puliti. `ruff format --check` segnala solo `tests/unit/test_projection_tile_move.py` (congelato di T26), già così prima di T16.
-- review: correttezza OK e conformità OK, nessun BLOCCANTE o IMPORTANTE, nessun giro di fix.
-- MINORI: (1) `delete_tile` e `_installation_board`/`create_tile` in `services/tiles.py` duplicano parte della logica di lock e controllo dello stato della board; (2) se il job `reassign_tiles` finisce `failed`, la board si ricarica senza avviso e le pedine restano in «Other» senza spiegazione; (3) alla cancellazione di una tile le decisioni con `ruin_tile_id` su quella tile tengono il riferimento: con D19 la tile non arriva più al frontend e quella rovina d'origine non si disegna (caso limite).
-- Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): editor della tile e anteprima, X e rotellina al passaggio del mouse e da tastiera, riquadro di conferma, barra «Reclassifying the pawns…» e proposte «to confirm» in «Other» dopo il job reale con i modelli veri.
-- **Chiusura (2026-12-11):** sha finale 3975d55.
-- Aggiunte dopo la chiusura, su richiesta dell'utente (2026-12-11), solo frontend: il riquadro di conferma della cancellazione sta sopra le tile vicine (la tile che lo mostra alza il suo livello); dopo la creazione compare l'avviso «New tile» (`setup/NewTileNotice.tsx`, stile 8 bit, chiusura con «Got it» o Esc) che spiega che le pedine già sulla board restano dove sono e che la tile nuova entra fra le candidate del classificatore da quel momento («Tile nuove» del design). Test: `board/TileDeleteLayer.test.tsx`, `setup/NewTileNotice.test.tsx`.
+- characterization: no new tests; transition review, board, pawn panel and pawn moves are already fixed by the frozen tests of T4, T8, T22, T24, T25 and T26.
+- frozen tests: 2338a75 — backend/tests/integration/baseline/test_tiles.py, backend/tests/integration/replay/test_tile_delete_transition.py, forge-app/static/board/src/board/TileCreateDelete.test.tsx
+- executor: claude. Backend: `TileDeleted` fact (`tile_id`, `deleted_at`) and `reassign` field of `TransitionProposed` in `domain/models.py`; projection of `tile_deleted` (tile marked deleted, pawns in "Other" with `needs_reassign`, proposals toward the deleted tile cleared) and `needs_reassign` cleared by the `transition_proposed` with `reassign`; `services/tiles.create_tile` and `delete_tile` (409 `position_taken`, 422 `validation_error` for empty title or description and a spot off the plane, 404 for a deleted or missing tile; on a draft the tile's `draft_decisions` get no tile and the job isn't queued); `POST /api/tiles` and `DELETE /api/tiles/{id}` in `api/tiles.py`; job `jobs/reassign_tiles.py` (file 26b) registered in `main.py`, which uses `tile_targets` and `choose_tile` of `jobs/replay.py` (made public); `confirm_transition` queues `reassign_tiles` if the reviewed pawn still needs reassignment; `GET /api/board` without the deleted tiles (D19). Frontend: `setup/TileEditor.tsx` (new editor and read-only card, the design's English texts), "+" of `EmptySlot` opening the editor and disappearing in the past, X and gear in `Tile.tsx` with the confirmation box, `createTile`/`deleteTile` in `api/client.ts`, right panel and reassignment progress bar (`JobProgress`) in `App.tsx`.
+- Changes to test files authorized by the user (2026-12-11): `boardFixture.ts` (T4's) declares the `FixtureTile` type of `makeTiles()` with non-literal id, title, q and r, because T16's frozen test didn't pass `tsc`; in `test_tile_delete_transition.py` (T16's frozen) an unused import removed and the A5 test name shortened (`test_t16_a5_open_transition_in_deleted_tile_gets_proposal_after_review`) for `ruff`. No behaviour change.
+- Verified: `npm test` 218 passed, `eslint`, `tsc`, build and `check:api` clean; `uv run pytest` 338 passed, `ruff check` and `mypy` clean. `ruff format --check` flags only `tests/unit/test_projection_tile_move.py` (T26's frozen), already so before T16.
+- review: correctness OK and compliance OK, no BLOCKING or IMPORTANT, no fix round.
+- MINOR: (1) `delete_tile` and `_installation_board`/`create_tile` in `services/tiles.py` duplicate part of the lock and board-state check logic; (2) if the `reassign_tiles` job ends `failed`, the board reloads without a warning and the pawns stay in "Other" without explanation; (3) when a tile is deleted, decisions with `ruin_tile_id` on that tile keep the reference: with D19 the tile no longer reaches the frontend and that origin ruin isn't drawn (edge case).
+- To check by hand on the site (A5/A6/A8 of the Verification Plan): tile editor and preview, X and gear on hover and from the keyboard, confirmation box, "Reclassifying the pawns…" bar and "to confirm" proposals in "Other" after the real job with the real models.
+- **Closure (2026-12-11):** final sha 3975d55.
+- Additions after closure, at the user's request (2026-12-11), frontend only: the deletion confirmation box sits above the neighbouring tiles (the tile showing it raises its layer); after creation the "New tile" notice appears (`setup/NewTileNotice.tsx`, 8-bit style, closed with "Got it" or Esc) explaining that the pawns already on the board stay where they are and that the new tile joins the classifier's candidates from that moment ("New tiles" in the design). Tests: `board/TileDeleteLayer.test.tsx`, `setup/NewTileNotice.test.tsx`.
 
-## T17 · Server MCP con token per board   [todo]
-Tipo: fetta verticale
-Fonte: G7 (bonus MCP); Technical Plan, «Rovo e MCP»; Decisioni (D7, D23); Piano, `/mcp`, `mcp-tokens`, file 14 (`McpTokens`), 19 (`mcp_token.py`), 36, DI6
-Dipende da: T15
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Un amministratore del progetto genera un token MCP, che vede una sola volta. Con quel token, un agente esterno come Claude Code chiama le stesse quattro funzioni in sola lettura dell'agente Rovo.
-Accettazione:
-- T17-A1 — Dato un amministratore del progetto, quando genera un token, allora lo vede una sola volta e poi l'elenco mostra solo etichetta e ultimo uso.
-- T17-A2 — Dato un utente senza il permesso di amministrazione del progetto, quando prova a creare o revocare un token, allora l'operazione viene rifiutata.
-- T17-A3 — Dato un token valido, quando Claude Code si collega a `/mcp`, allora vede le quattro funzioni e `check_against_spec` risponde come l'action Rovo.
-- T17-A4 — Dato un token revocato o inventato, quando un agente chiama `/mcp`, allora la chiamata viene rifiutata.
-Fuori scope: funzioni che scrivono (D7).
-Registro: —
+## T17 · MCP server with a per-board token   [todo]
+Type: vertical slice
+Source: G7 (MCP bonus); Technical Plan, "Rovo and MCP"; Decisions (D7, D23); Plan, `/mcp`, `mcp-tokens`, files 14 (`McpTokens`), 19 (`mcp_token.py`), 36, DI6
+Depends on: T15
+Existing code touched: none
+Executor: claude
+Goal: A project administrator generates an MCP token, which they see only once. With that token, an external agent such as Claude Code calls the same four read-only functions as the Rovo agent.
+Acceptance:
+- T17-A1 — Given a project administrator, when they generate a token, then they see it only once and afterwards the list shows only label and last use.
+- T17-A2 — Given a user without the project administration permission, when they try to create or revoke a token, then the operation is rejected.
+- T17-A3 — Given a valid token, when Claude Code connects to `/mcp`, then it sees the four functions and `check_against_spec` answers like the Rovo action.
+- T17-A4 — Given a revoked or made-up token, when an agent calls `/mcp`, then the call is rejected.
+Out of scope: functions that write (D7).
+Log: —
 
-## T18 · Pannello Helmuth nella issue   [todo]
-Tipo: fetta verticale
-Fonte: CUJ 9; G7; Decisioni (D11, D13, D18); Piano, `GET /api/issue-check`, file 3 (`jira:issuePanel`), 14b, 35b, DI18
-Dipende da: T15, T22
-Codice esistente toccato: nessuno
-Esecutore: agy
-Obiettivo: Aprendo una issue del progetto della board, il pannello Helmuth dice se titolo e descrizione contraddicono una decisione della spec, con citazione, sezione e link alla pedina, oppure che la issue è coerente. Riaprire una issue non modificata non richiama i modelli.
-Accettazione:
-- T18-A1 — Dato la board demo, quando qualcuno crea e apre la issue «Migrate orders to MongoDB», allora il pannello mostra «Contradicts: PostgreSQL as primary database» con la sezione della spec e il link alla pedina.
-- T18-A2 — Dato una issue coerente con la spec, quando viene aperta, allora il pannello dice che è coerente con la spec.
-- T18-A3 — Dato una issue già controllata e non modificata, quando viene riaperta, allora il pannello mostra lo stesso esito senza chiamare i modelli; dopo una conferma che cambia le decisioni, il controllo si rifà.
-- T18-A4 — Dato una issue di un altro progetto, o un sito senza board, quando viene aperta, allora il pannello invita ad aprire Helmuth nel progetto giusto, senza chiamare i modelli.
-Fuori scope: —
-Registro: —
+## T18 · Helmuth panel in the issue   [todo]
+Type: vertical slice
+Source: CUJ 9; G7; Decisions (D11, D13, D18); Plan, `GET /api/issue-check`, files 3 (`jira:issuePanel`), 14b, 35b, DI18
+Depends on: T15, T22
+Existing code touched: none
+Executor: agy
+Goal: Opening an issue of the board's project, the Helmuth panel says whether title and description contradict a spec decision, with quote, section and link to the pawn, or that the issue is consistent. Reopening an unchanged issue doesn't call the models again.
+Acceptance:
+- T18-A1 — Given the demo board, when someone creates and opens the issue "Migrate orders to MongoDB", then the panel shows "Contradicts: PostgreSQL as primary database" with the spec section and the link to the pawn.
+- T18-A2 — Given an issue consistent with the spec, when it is opened, then the panel says it is consistent with the spec.
+- T18-A3 — Given an issue already checked and not changed, when it is reopened, then the panel shows the same result without calling the models; after a confirmation that changes the decisions, the check is redone.
+- T18-A4 — Given an issue of another project, or a site without a board, when it is opened, then the panel invites to open Helmuth in the right project, without calling the models.
+Out of scope: —
+Log: —
 
-## T19 · Privacy: disinstallazione, cancellazione e dati personali   [fatto]
-Tipo: fetta verticale
-Fonte: Non-Functional Requirements (sicurezza e privacy); Decisioni (D23); Piano, `DELETE /api/board`, `POST /forge/uninstalled`, file 3 (trigger), 35 (`lifecycle.py`, `board_admin.py`), 35c, 35d, DI28, DI44
-Dipende da: T9
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Disinstallare l'app cancella tutti i dati del sito nel backend. Un amministratore del progetto può cancellare la board in qualsiasi momento. Gli account Atlassian salvati si segnalano periodicamente all'API dei dati personali, e quelli chiusi si anonimizzano. Se l'evento di disinstallazione non arriva, si attiva la pulizia dei siti inattivi.
-Accettazione:
-- T19-A1 — Dato un sito con board, eventi e token, quando l'app viene disinstallata, allora il backend non contiene più nessun dato di quel sito.
-- T19-A2 — Dato un amministratore del progetto, quando cancella la board, allora tutti i dati della board spariscono e Jira e Confluence restano intatti; un utente senza quel permesso, o un job in corso, fanno rifiutare l'operazione.
-- T19-A3 — Dato un account chiuso tra autori e attori salvati, quando il replay esegue il reporting (al massimo ogni 7 giorni), allora quell'id è sostituito da `deleted-account` in fatti, prove, eventi e collegamenti.
-- T19-A4 — Dato la pulizia dei siti inattivi accesa, quando un sito non chiama il backend da più di 30 giorni, allora i suoi dati vengono cancellati; con la pulizia spenta restano.
-Fuori scope: —
-Registro:
+## T19 · Privacy: uninstallation, deletion and personal data   [done]
+Type: vertical slice
+Source: Non-Functional Requirements (security and privacy); Decisions (D23); Plan, `DELETE /api/board`, `POST /forge/uninstalled`, files 3 (trigger), 35 (`lifecycle.py`, `board_admin.py`), 35c, 35d, DI28, DI44
+Depends on: T9
+Existing code touched: none
+Executor: claude
+Goal: Uninstalling the app deletes all the site's data in the backend. A project administrator can delete the board at any time. The stored Atlassian accounts are periodically reported to the personal data API, and closed ones are anonymized. If the uninstall event doesn't arrive, the cleanup of inactive sites kicks in.
+Acceptance:
+- T19-A1 — Given a site with board, events and tokens, when the app is uninstalled, then the backend no longer contains any data of that site.
+- T19-A2 — Given a project administrator, when they delete the board, then all the board's data disappears and Jira and Confluence stay intact; a user without that permission, or a running job, make the operation be rejected.
+- T19-A3 — Given a closed account among the stored authors and actors, when the replay runs the reporting (at most every 7 days), then that id is replaced by `deleted-account` in facts, evidence, events and links.
+- T19-A4 — Given the cleanup of inactive sites switched on, when a site hasn't called the backend for more than 30 days, then its data is deleted; with the cleanup off it remains.
+Out of scope: —
+Log:
 - base: 13805f0
-- test congelati: 524b24c — backend/tests/integration/privacy/ (conftest.py, test_uninstall.py, test_delete_board.py, test_personal_data.py, test_purge.py): 29 rossi per la ragione giusta, 1 verde di guardia (nessun reporting se l'ultima segnalazione è recente)
-- assunzioni dei test: l'id chiuso si sostituisce in tutto il payload (non solo in campi autore noti); `DELETE /api/board` senza parametri, progetto preso dalla board; 409 con job `queued` o `running` di qualsiasi tipo
-- sospeso su richiesta dell'utente dopo i test (passo 4 da fare)
-- passo 4 (2026-12-12): implementati `POST /forge/uninstalled` (`api/lifecycle.py`), `DELETE /api/board` (`services/board_admin.py`), `services/personal_data.py` chiamato dal download del replay con il token dell'utente, `jobs/purge_inactive.py` con attività giornaliera nel worker (spenta di default, `PURGE_INACTIVE_ENABLED=false` come da D2). 29 test su 30 verdi; il trentesimo fallisce sul proprio controllo iniziale: deviazione D21. Codice non committato in attesa della decisione su D21.
-- D21 accettata: test congelati aggiornati in 8e1e53d (solo il controllo iniziale di `test_uninstall.py`); 30 su 30 verdi, suite backend e Forge verdi.
-- esecutore: claude — feat a37b989
-- passo 5 da fare: gli agenti gr-correctness-reviewer e gr-compliance-reviewer non erano caricati (sessione avviata fuori dal repository); riprendere dalla review in una sessione aperta nella cartella del progetto.
-- scelte: `deleted-account` sostituito anche in `labeled_examples.actor`; collegamenti che diventerebbero doppi dopo l'anonimizzazione si cancellano; errori del reporting non fermano il replay (si riprova al replay successivo); pulsante «Cancella board» nella UI rimandato a T17 (file 14, `McpTokens.tsx`).
-- scelta aggiunta: la pulizia dei siti inattivi usa `last_seen_at` e, se manca, `created_at`, così un sito mai visto con FIT non resta per sempre.
-- passo 5 (2026-12-12): suite completa al primo giro 424/425, fallito `test_T9_A3_un_secondo_aggiorna_non_ripete_la_transizione` (T9); da solo passa 6 volte su 6, insieme ai test di privacy passa, e al secondo giro completo 425/425: instabilità del test di T9, non legata a T19. `npm test` verde (244).
-- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun commento nel codice, nessun file toccato dai revisori. Nessun giro di fix.
-- MINORI (non corretti): (1) la pulizia dei siti inattivi non esclude i tenant con un job `queued` o `running`, e un job in corso fallirebbe scrivendo su righe cancellate (pulizia spenta di default, caso improbabile); (2) un account anonimizzato ha `closed_at` e non si segnala più: eventi nuovi con lo stesso id resterebbero in chiaro (Atlassian non riusa gli id); (3) `_report_personal_data` intercetta solo gli errori Atlassian: un errore del database durante l'anonimizzazione fa fallire il replay, mentre le scelte dicono che il reporting non ferma il replay.
-- **Chiusura (2026-12-12):** sha finale a37b989 (codice), review senza fix. A1, A2, A3, A4 soddisfatti. Deviazione D21 accettata, design doc invariato.
+- frozen tests: 524b24c — backend/tests/integration/privacy/ (conftest.py, test_uninstall.py, test_delete_board.py, test_personal_data.py, test_purge.py): 29 red for the right reason, 1 green guard (no reporting if the last report is recent)
+- test assumptions: the closed id is replaced in the whole payload (not only in known author fields); `DELETE /api/board` without parameters, project taken from the board; 409 with a `queued` or `running` job of any type
+- suspended at the user's request after the tests (step 4 to do)
+- step 4 (2026-12-12): implemented `POST /forge/uninstalled` (`api/lifecycle.py`), `DELETE /api/board` (`services/board_admin.py`), `services/personal_data.py` called by the replay's download with the user's token, `jobs/purge_inactive.py` with a daily task in the worker (off by default, `PURGE_INACTIVE_ENABLED=false` as per D2). 29 tests out of 30 green; the thirtieth fails on its own initial check: deviation D21. Code not committed pending the decision on D21.
+- D21 accepted: frozen tests updated in 8e1e53d (only the initial check of `test_uninstall.py`); 30 out of 30 green, backend and Forge suites green.
+- executor: claude — feat a37b989
+- step 5 to do: the gr-correctness-reviewer and gr-compliance-reviewer agents weren't loaded (session started outside the repository); resume from the review in a session opened in the project folder.
+- choices: `deleted-account` also replaced in `labeled_examples.actor`; links that would become duplicates after anonymization are deleted; reporting errors don't stop the replay (retried at the next replay); "Delete board" button in the UI deferred to T17 (file 14, `McpTokens.tsx`).
+- added choice: the cleanup of inactive sites uses `last_seen_at` and, if missing, `created_at`, so a site never seen with a FIT doesn't stay forever.
+- step 5 (2026-12-12): full suite on the first run 424/425, `test_T9_A3_second_refresh_does_not_repeat_transition` (T9) failed; on its own it passes 6 times out of 6, together with the privacy tests it passes, and on the second full run 425/425: flakiness of the T9 test, unrelated to T19. `npm test` green (244).
+- review: correctness OK, compliance OK; no BLOCKING or IMPORTANT, no comments in the code, no file touched by the reviewers. No fix round.
+- MINOR (not fixed): (1) the cleanup of inactive sites doesn't exclude tenants with a `queued` or `running` job, and a running job would fail writing to deleted rows (cleanup off by default, unlikely case); (2) an anonymized account has `closed_at` and is no longer reported: new events with the same id would stay in clear (Atlassian doesn't reuse ids); (3) `_report_personal_data` catches only Atlassian errors: a database error during anonymization makes the replay fail, while the choices say reporting doesn't stop the replay.
+- **Closure (2026-12-12):** final sha a37b989 (code), review without fixes. A1, A2, A3, A4 satisfied. Deviation D21 accepted, design doc unchanged.
 
-## T20 · Wizard completo e Teamwork Graph sul sito di sviluppo   [fatto]
-Tipo: fetta verticale
-Fonte: CUJ 1; G8; Technical Plan, «Teamwork Graph nel piano»; Riferimento di dominio, «Teamwork Graph»; Decisioni (D14); Piano, `GET /api/setup/suggested-docs`, file 11 (tile e documenti), 28 (`twg.py`), 41
-Dipende da: T9
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Per un repository vero, il wizard permette di tenere, cancellare o aggiungere tile partendo dalle 7 proposte, e propone come documenti di specifica le pagine collegate dal Teamwork Graph. `seed.py` popola il sito di sviluppo con lo scenario su un repository Bitbucket vero, e il perimetro e il raggruppamento della board vengono dal Teamwork Graph (se la verifica di D14 è riuscita).
-Accettazione:
-- T20-A1 — Dato un repository collegato, quando l'utente arriva al passo dei documenti, allora vede le pagine collegate alle epiche dal Teamwork Graph e può aggiungere URL di pagine e percorsi del repository; se il Teamwork Graph non risponde, l'elenco è vuoto e il wizard continua.
-- T20-A2 — Dato il passo delle tile, quando l'utente toglie una tile proposta o ne aggiunge una con titolo, descrizione obbligatoria, bioma, set, colore e fonti, allora la board nasce con quelle tile.
-- T20-A3 — Dato il sito di sviluppo vuoto, quando si lancia `seed.py`, allora crea progetto, spazio, pagine, issue, repository e PR dello scenario con le date simulate, e un replay sulla board produce gli stessi drift della board demo.
-- T20-A4 — Dato la verifica di D14 riuscita, quando il replay costruisce i collegamenti, allora gli archi issue → PR → pagine vengono dal Teamwork Graph, oltre che dagli identificativi nei testi.
-Fuori scope: —
-Registro:
+## T20 · Full wizard and Teamwork Graph on the development site   [done]
+Type: vertical slice
+Source: CUJ 1; G8; Technical Plan, "Teamwork Graph in the plan"; Domain reference, "Teamwork Graph"; Decisions (D14); Plan, `GET /api/setup/suggested-docs`, files 11 (tiles and documents), 28 (`twg.py`), 41
+Depends on: T9
+Existing code touched: none
+Executor: claude
+Goal: For a real repository, the wizard lets the user keep, delete or add tiles starting from the 7 proposed ones, and proposes as specification documents the pages linked from the Teamwork Graph. `seed.py` populates the development site with the scenario on a real Bitbucket repository, and the board's scope and grouping come from the Teamwork Graph (if the D14 check succeeded).
+Acceptance:
+- T20-A1 — Given a linked repository, when the user reaches the documents step, then they see the pages linked to the epics from the Teamwork Graph and can add page URLs and repository paths; if the Teamwork Graph doesn't answer, the list is empty and the wizard continues.
+- T20-A2 — Given the tiles step, when the user removes a proposed tile or adds one with title, mandatory description, biome, set, colour and sources, then the board is born with those tiles.
+- T20-A3 — Given the empty development site, when `seed.py` is run, then it creates the scenario's project, space, pages, issues, repository and PRs with the simulated dates, and a replay on the board produces the same drifts as the demo board.
+- T20-A4 — Given the D14 check succeeded, when the replay builds the links, then the issue → PR → pages edges come from the Teamwork Graph, as well as from the identifiers in the texts.
+Out of scope: —
+Log:
 - base: 5a5c500
-- Codice esistente toccato: il campo dice «nessuno», ma il ticket cambia `jobs/replay.py` (archi del Teamwork Graph in `link_map`), `api/setup.py` e `services/setup.py` (`suggested-docs`) e `SetupWizard.tsx` (passi tile e documenti). Nessuna caratterizzazione nuova: i comportamenti da non cambiare sono già fissati da `SetupWizard.test.tsx`, `DemoSetup.test.tsx`, `test_setup_repository.py` e dai test di `tests/integration/replay`, che restano nella suite.
-- test congelati: 2d11c10 — backend/tests/integration/sources/test_t20_twg.py, backend/tests/integration/test_t20_suggested_docs.py, backend/tests/unit/test_t20_seed.py, forge-app/static/board/src/setup/SetupWizardTwg.test.tsx
-- Non testabili in automatico: A3 sul sito vero (creazione di progetto, spazio, pagine, issue, repository e PR, e confronto dei drift con la board demo: servono il sito, Bitbucket e le credenziali); A4 con il Teamwork Graph vero (i test sostituiscono le funzioni di `twg`); l'elenco positivo di `suggested-docs` è coperto solo dal frontend.
-- esecutore: claude — commit 60aa1f6
-- Scelte locali: `twg.py` chiama `POST https://api.atlassian.com/graphql/twg` con il token dell'utente (o quello di sistema se manca), lo stesso percorso usato da `requestTeamworkGraph` di `@forge/api`. Archi issue → PR e issue → commit dalle query curate `jiraWorkItemLinkedExternalPullRequests` e `jiraWorkItemDevelopmentArtifacts`; repository → PR, issue → pagine e issue → persone da query Cypher persistite, le cui chiavi stanno nelle impostazioni `TWG_REPO_PULL_REQUESTS_QUERY`, `TWG_ISSUE_PAGES_QUERY`, `TWG_ISSUE_PEOPLE_QUERY` (vuote: la funzione restituisce nessun arco). Qualunque errore del Teamwork Graph salta solo quella chiamata, con un avviso nel log: il replay e il wizard continuano. Nel wizard, dopo la verifica del repository, restano due strade: «Next» per i passi tile e documenti, oppure «Create board with the proposed tiles» (il comportamento di prima, che i test di T1 usano). Le pagine proposte partono selezionate. `seed.py` usa token API Atlassian con email (Basic) sull'URL del sito e un token API con gli scope Bitbucket; variabili `SEED_SITE_URL`, `SEED_EMAIL`, `SEED_ATLASSIAN_TOKEN`, `SEED_BITBUCKET_WORKSPACE`, `SEED_BITBUCKET_TOKEN` (più chiavi e nomi opzionali). I diff riassunti dello scenario diventano modifiche vere ai file (`requirements.txt`, `docker-compose.yml`, configurazioni, migrazioni).
-- Da verificare sul sito: forma delle risposte delle query curate, scope `read:graph:pull-request:external`, `read:graph:repository:external`, `read:graph:commit:external` nel manifest (aggiornamento maggiore), registrazione delle query persistite, esecuzione di `seed.py`.
-- review: correttezza e conformità, DA SISTEMARE. IMPORTANTI: query Cypher non usate e chiavi persistite non configurabili; un errore su una issue scartava tutti gli archi; scope del Teamwork Graph mancanti nel manifest; `twg.py` senza test sul modulo vero; A3 non dimostrato; `suggested-docs` lento.
-- giro di fix (b154c44): scope `read:graph:pull-request:external`, `read:graph:repository:external`, `read:graph:commit:external` nel manifest; errori catturati per singola issue (al massimo 100 issue); test `tests/unit/test_t20_twg_module.py` sul modulo vero; `demo/twg_queries.py` registra le query persistite e stampa le chiavi `TWG_*_QUERY` (in `.env.example`); `suggested-docs` legge le pagine in parallelo con timeout del Teamwork Graph a 8 s; `readableSlug` per URL malformati. A3 non corretto: si prova solo sul sito.
-- verifica: correttezza OK; conformità DA SISTEMARE.
-- **Aperto, in attesa dell'utente:**
-  1. *Attesa lunga se il Teamwork Graph va in timeout.* Dopo il fix ogni issue riprova da sola: se il Teamwork Graph non risponde affatto (timeout invece di un errore), un «Aggiorna» può aspettare fino a circa un'ora prima di continuare con i soli identificativi. Opzioni: (a) fermare le chiamate al primo timeout o dopo pochi errori di fila (correzione piccola, consigliata); (b) chiamate in parallelo con un tempo massimo totale; (c) accettare così.
-  2. *A3 non provato.* Che `seed.py` crei tutto e che il replay dia gli stessi drift della board demo si vede solo lanciandolo sul sito di sviluppo con le tue credenziali. Opzioni: (a) lo lanci tu (o mi dai le variabili d'ambiente in una sessione) e poi confrontiamo i drift; (b) chiudere T20 con A3 rimandato a T21, dove c'è la prova completa; (c) togliere A3 dal ticket.
-  3. *Esito di D14 non registrato.* Il Teamwork Graph vero non è mai stato interrogato: serve un deploy con gli scope nuovi (aggiornamento maggiore, il sito chiede di nuovo il consenso), la registrazione delle query con `demo/twg_queries.py` e una prova. Opzioni: (a) farlo ora insieme ad A3; (b) farlo in T21.
-- MINORI: relazione nuova `issue_person` non prevista dal design; firme di `twg.py` diverse dal file 28 (ricevono la mappa delle issue) e archi chiesti solo per le issue scaricate nel replay; `build_baseline` non aggiorna `link_map` dal Teamwork Graph (lo fa il replay); rimando al README non ancora scritto in `seed.py` (T21); `observed_at` degli archi TWG sempre «adesso»; `register_persisted_queries` non segnala una risposta senza `queryKey`; troncatura a 100 issue senza avviso nel log; `readableSlug` senza test; `register_persisted_queries`, `repo_pull_requests` e `issue_people` senza test diretti.
-- Decisioni dell'utente del 2026-12-12: punto 1 opzione (a), punto 2 opzione (a) (l'utente lancia `seed.py`), punto 3 da fare ora insieme ad A3. Punto 1 applicato: al primo timeout, o dopo 3 errori di fila, le chiamate per issue si fermano con `TeamworkGraphUnavailable`; avviso nel log quando le issue superano 100; due test nuovi in `tests/unit/test_t20_twg_module.py`.
-- Prova sul sito (2026-12-12): `seed.py` riuscito su gr161803 (progetto LEDG, spazio LEDG, repository gr161803/ledgerly con 12 PR). Registrazione automatica delle query non possibile (401): le tre query sono salvate a mano nel Query builder di TWG Labs e le chiavi sono nei secret di Fly `helmuth-dev` (`TWG_*_QUERY`). Esito di D14: le relazioni esistono; issue → pagina passa per `jira_work_item_links_jira_work_item_remote_link` (non c'è una relazione diretta verso `ConfluencePage`), il filtro funziona su `issue.ari`, non su `key` né su `url`; gli URL delle PR nel grafo usano gli identificativi interni di Bitbucket, riconosciuti dal backend con l'uuid del repository. Il wizard propone le pagine delle issue recenti quando il progetto non ha epiche (scelta locale: il design dice «epiche»). Aggiunti fuori ticket: pulsante «Delete board» (b626900) e ripetizione delle chiamate dopo il risveglio del backend su Fly (0ae16b0).
-- Da fare per chiudere: la prova del 2026-12-12 è stata fatta sul demo site (progetto HD3), non su gr161803/LEDG, quindi senza pagine proposte e con il solo README (4 decisioni). Rifare su gr161803: cancellare la board KAN, creare la board da LEDG col repository gr161803/ledgerly e la pagina «Ledgerly — Technical Specification», confermare la baseline, «Aggiorna»; poi controllare in `link_map` gli archi con `source = 'twg'` e confrontare i drift con la board demo (A3).
-- Prova su gr161803/LEDG (2026-12-18): board creata da LEDG con gr161803/ledgerly, tile tolte e aggiunte (A2 ✅), baseline di 34 decisioni. A1 ❌: nessuna pagina proposta (LEDG non ha epiche; LEDG-4, -18, -21, -33 hanno link remoti a pagine Confluence, ma il Teamwork Graph non ha restituito righe utili). A4 ❌: in `link_map` 38 archi, tutti `payload`, nessuno `twg`; nel replay due `TeamworkGraphUnavailable` e un `ConnectTimeout`, senza motivo nel log. A3 ❌: replay senza transizioni (la board demo HD2 ne ha 15), perché il tempo zero era la data vera della spec (12/12, creata da `seed.py`) e tutti gli eventi, con date simulate tra ottobre e il 9 dicembre, venivano scartati: `build_baseline` leggeva `helmuth.demo_date` solo sulle board demo.
-- Correzioni (2026-12-18, decise dall'utente): `build_baseline` legge `helmuth.demo_date` su ogni pagina di spec che ce l'ha, non solo sulle board demo (se la proprietà non si legge resta la data vera); due test nuovi in `tests/integration/baseline/test_extract.py`. Log del Teamwork Graph con il motivo dell'errore (codice HTTP e testo), gli errori di una risposta parziale e le query persistite che non restituiscono righe. Aggiunta fuori ticket, chiesta dall'utente: guida «How to fill this step» in ogni passo del wizard (`setup/WizardGuide.tsx`), aperta nel passo del repository con i passi per creare il token di accesso del repository e il link alla pagina dei token.
-- Bug corretto (2026-12-18): «Delete board» rispondeva 403 a un amministratore di Jira che non ha `ADMINISTER_PROJECTS` nello schema dei permessi del progetto (caso di gr161803/LEDG). Se manca `ADMINISTER_PROJECTS` si controlla anche `ADMINISTER`; test nuovo in `tests/integration/privacy/test_delete_board.py`.
-- Seconda prova su gr161803/LEDG (2026-12-18): la spec prende la data simulata (16/10), ma il tempo zero resta 12/12 perché `README.md` prendeva la data dell'ultimo commit del repository (data vera). A3 ancora senza transizioni. Nei log del Teamwork Graph: le query curate chiedevano il campo `id` sul nodo, che non esiste (il nodo è direttamente l'unione `ExternalPullRequest`/`ExternalCommit`), e `first` = 50 oltre il massimo di 25, per cui anche le query persistite tornavano senza righe.
-- Correzioni: un file del repository prende la data dell'ultimo commit che lo ha cambiato (`filehistory` di Bitbucket), con la riga `demo_date` del messaggio se c'è, e la data del commit di testa se la chiamata fallisce; query curate senza `id` e `data`, `PAGE_SIZE` a 25. Test nuovi in `test_extract.py` e `test_t20_twg_module.py`; suite backend 507 verde. Le query persistite restituiscono al massimo 25 righe per chiamata (nessuna paginazione con `after`): basta per lo scenario, da rivedere per progetti grandi.
-- Terza prova su gr161803/LEDG (2026-12-18): A1 ✅, il wizard propone le 4 pagine collegate dalle issue (Architecture sync, ADR-007, Release retrospective, Observability review). A4: in `link_map` 12 archi `twg` repo → PR e 25 issue → persona; gli archi issue → PR e issue → pagina trovati dal Teamwork Graph coincidono con quelli degli identificativi e restano nella riga `payload` (una riga per arco). A3 ancora senza transizioni: le 4 pagine proposte erano rimaste selezionate come spec (40 decisioni) e hanno la data vera del 12/12, che torna a essere il tempo zero. Per la prova di A3 vanno deselezionate. Bug corretto: «Open» delle pagine proposte non apriva nulla nell'iframe di Forge; ora usa `SourceLink` (`router.open`), test in `setup/DocumentStepOpen.test.tsx`.
-- Bug trovato, non corretto: nel wizard la ricerca delle fonti della tile risponde 404 (`/api/sources/search` cerca la board, che non esiste ancora); le fonti si aggiungono a mano.
-- Bug corretto dopo la chiusura (2026-12-18, deciso dall'utente prima di T21): nuovo `POST /api/setup/sources/search` che cerca senza board, con il progetto del wizard (controllato con `BROWSE_PROJECTS` sul token dell'utente) e il repository e il token appena verificati, mandati nel corpo e non salvati; nel wizard l'editor della tile usa questa ricerca (prop `search` di `TileEditor`). Test in `tests/integration/baseline/test_setup_sources_search.py` e `setup/WizardSearch.test.tsx`.
-- Quarta prova su gr161803/LEDG (2026-12-18), con la sola spec: tempo zero 16/10, 36 decisioni, 13 transizioni contro le 15 della board demo HD2. Le 12 deviazioni dello scenario coincidono (stesso esito e stesso ordine); differenze dovute all'estrazione: su LEDG una decisione nuova sul 429 con Retry-After, su HD2 due frasi generiche sul perimetro sostituite e una decisione nuova sul trigger della tabella di audit.
-- **Chiusura (2026-12-18), decisione dell'utente:** A1, A2, A4 soddisfatti; A3 soddisfatto sui drift dello scenario (le differenze vengono dalla variabilità dell'estrazione, non dallo scenario). Restano aperti, non bloccanti: la ricerca delle fonti nel wizard risponde 404 (sopra, poi corretto); le query persistite del Teamwork Graph si fermano a 25 righe per chiamata, senza paginazione.
+- Existing code touched: the field says "none", but the ticket changes `jobs/replay.py` (Teamwork Graph edges in `link_map`), `api/setup.py` and `services/setup.py` (`suggested-docs`) and `SetupWizard.tsx` (tiles and documents steps). No new characterization: the behaviours not to change are already fixed by `SetupWizard.test.tsx`, `DemoSetup.test.tsx`, `test_setup_repository.py` and by the tests in `tests/integration/replay`, which stay in the suite.
+- frozen tests: 2d11c10 — backend/tests/integration/sources/test_t20_twg.py, backend/tests/integration/test_t20_suggested_docs.py, backend/tests/unit/test_t20_seed.py, forge-app/static/board/src/setup/SetupWizardTwg.test.tsx
+- Not testable automatically: A3 on the real site (creating project, space, pages, issues, repository and PRs, and comparing the drifts with the demo board: the site, Bitbucket and credentials are needed); A4 with the real Teamwork Graph (the tests replace the `twg` functions); the positive list of `suggested-docs` is covered only by the frontend.
+- executor: claude — commit 60aa1f6
+- Local choices: `twg.py` calls `POST https://api.atlassian.com/graphql/twg` with the user's token (or the system one if missing), the same path used by `requestTeamworkGraph` of `@forge/api`. Issue → PR and issue → commit edges from the curated queries `jiraWorkItemLinkedExternalPullRequests` and `jiraWorkItemDevelopmentArtifacts`; repository → PR, issue → pages and issue → people from persisted Cypher queries, whose keys are in the settings `TWG_REPO_PULL_REQUESTS_QUERY`, `TWG_ISSUE_PAGES_QUERY`, `TWG_ISSUE_PEOPLE_QUERY` (empty: the function returns no edges). Any Teamwork Graph error skips only that call, with a warning in the log: replay and wizard continue. In the wizard, after the repository check, there are two paths: "Next" for the tiles and documents steps, or "Create board with the proposed tiles" (the previous behaviour, which T1's tests use). Proposed pages start selected. `seed.py` uses Atlassian API tokens with email (Basic) on the site URL and an API token with the Bitbucket scopes; variables `SEED_SITE_URL`, `SEED_EMAIL`, `SEED_ATLASSIAN_TOKEN`, `SEED_BITBUCKET_WORKSPACE`, `SEED_BITBUCKET_TOKEN` (plus optional keys and names). The scenario's summarized diffs become real file changes (`requirements.txt`, `docker-compose.yml`, configurations, migrations).
+- To check on the site: shape of the curated queries' responses, scopes `read:graph:pull-request:external`, `read:graph:repository:external`, `read:graph:commit:external` in the manifest (major update), registration of the persisted queries, running `seed.py`.
+- review: correctness and compliance, NEEDS FIXING. IMPORTANT: Cypher queries unused and persisted keys not configurable; an error on one issue discarded all the edges; Teamwork Graph scopes missing from the manifest; `twg.py` without tests on the real module; A3 not demonstrated; `suggested-docs` slow.
+- fix round (b154c44): scopes `read:graph:pull-request:external`, `read:graph:repository:external`, `read:graph:commit:external` in the manifest; errors caught per issue (at most 100 issues); test `tests/unit/test_t20_twg_module.py` on the real module; `demo/twg_queries.py` registers the persisted queries and prints the `TWG_*_QUERY` keys (in `.env.example`); `suggested-docs` reads the pages in parallel with a Teamwork Graph timeout of 8 s; `readableSlug` for malformed URLs. A3 not fixed: it can only be tested on the site.
+- verification: correctness OK; compliance NEEDS FIXING.
+- **Open, waiting for the user:**
+  1. *Long wait if the Teamwork Graph times out.* After the fix each issue retries on its own: if the Teamwork Graph doesn't answer at all (timeout instead of an error), a "Refresh" can wait up to about an hour before continuing with the identifiers only. Options: (a) stop the calls at the first timeout or after a few errors in a row (small fix, recommended); (b) parallel calls with an overall time limit; (c) accept as is.
+  2. *A3 not tested.* That `seed.py` creates everything and that the replay gives the same drifts as the demo board can only be seen by running it on the development site with your credentials. Options: (a) you run it (or give me the environment variables in a session) and then we compare the drifts; (b) close T20 with A3 deferred to T21, where the full test is; (c) remove A3 from the ticket.
+  3. *D14 result not recorded.* The real Teamwork Graph has never been queried: it needs a deploy with the new scopes (major update, the site asks for consent again), registering the queries with `demo/twg_queries.py` and a test. Options: (a) do it now together with A3; (b) do it in T21.
+- MINOR: new relation `issue_person` not planned by the design; `twg.py` signatures different from file 28 (they receive the issue map) and edges requested only for the issues downloaded in the replay; `build_baseline` doesn't update `link_map` from the Teamwork Graph (the replay does); pointer to the README not yet written in `seed.py` (T21); `observed_at` of TWG edges always "now"; `register_persisted_queries` doesn't flag a response without `queryKey`; truncation at 100 issues without a log warning; `readableSlug` without tests; `register_persisted_queries`, `repo_pull_requests` and `issue_people` without direct tests.
+- User's decisions of 2026-12-12: point 1 option (a), point 2 option (a) (the user runs `seed.py`), point 3 to do now together with A3. Point 1 applied: at the first timeout, or after 3 errors in a row, the per-issue calls stop with `TeamworkGraphUnavailable`; log warning when issues exceed 100; two new tests in `tests/unit/test_t20_twg_module.py`.
+- Test on the site (2026-12-12): `seed.py` succeeded on gr161803 (project LEDG, space LEDG, repository gr161803/ledgerly with 12 PRs). Automatic registration of the queries not possible (401): the three queries were saved by hand in TWG Labs' Query builder and the keys are in the Fly `helmuth-dev` secrets (`TWG_*_QUERY`). D14 result: the relations exist; issue → page goes through `jira_work_item_links_jira_work_item_remote_link` (there is no direct relation to `ConfluencePage`), the filter works on `issue.ari`, not on `key` or `url`; PR URLs in the graph use Bitbucket's internal identifiers, recognised by the backend with the repository's uuid. The wizard proposes the pages of recent issues when the project has no epics (local choice: the design says "epics"). Added outside the ticket: "Delete board" button (b626900) and retrying calls after the backend wakes up on Fly (0ae16b0).
+- To do to close: the 2026-12-12 test was done on the demo site (project HD3), not on gr161803/LEDG, so without proposed pages and with only the README (4 decisions). Redo on gr161803: delete the KAN board, create the board from LEDG with the gr161803/ledgerly repository and the "Ledgerly — Technical Specification" page, confirm the baseline, "Refresh"; then check in `link_map` the edges with `source = 'twg'` and compare the drifts with the demo board (A3).
+- Test on gr161803/LEDG (2026-12-18): board created from LEDG with gr161803/ledgerly, tiles removed and added (A2 ✅), baseline of 34 decisions. A1 ❌: no proposed page (LEDG has no epics; LEDG-4, -18, -21, -33 have remote links to Confluence pages, but the Teamwork Graph returned no useful rows). A4 ❌: in `link_map` 38 edges, all `payload`, none `twg`; in the replay two `TeamworkGraphUnavailable` and one `ConnectTimeout`, without a reason in the log. A3 ❌: replay without transitions (the demo board HD2 has 15), because time zero was the spec's real date (12/12, created by `seed.py`) and all events, with simulated dates between October and 9 December, were discarded: `build_baseline` read `helmuth.demo_date` only on demo boards.
+- Fixes (2026-12-18, decided by the user): `build_baseline` reads `helmuth.demo_date` on every spec page that has it, not only on demo boards (if the property can't be read the real date stays); two new tests in `tests/integration/baseline/test_extract.py`. Teamwork Graph log with the reason for the error (HTTP code and text), the errors of a partial response and the persisted queries that return no rows. Added outside the ticket, requested by the user: "How to fill this step" guide in every wizard step (`setup/WizardGuide.tsx`), open in the repository step with the steps to create the repository access token and the link to the tokens page.
+- Bug fixed (2026-12-18): "Delete board" answered 403 to a Jira administrator who doesn't have `ADMINISTER_PROJECTS` in the project's permission scheme (the case of gr161803/LEDG). If `ADMINISTER_PROJECTS` is missing `ADMINISTER` is also checked; new test in `tests/integration/privacy/test_delete_board.py`.
+- Second test on gr161803/LEDG (2026-12-18): the spec takes the simulated date (16/10), but time zero stays 12/12 because `README.md` took the date of the repository's last commit (real date). A3 still without transitions. In the Teamwork Graph logs: the curated queries asked for the `id` field on the node, which doesn't exist (the node is directly the `ExternalPullRequest`/`ExternalCommit` union), and `first` = 50 above the maximum of 25, so the persisted queries also came back without rows.
+- Fixes: a repository file takes the date of the last commit that changed it (Bitbucket's `filehistory`), with the message's `demo_date` line if present, and the head commit's date if the call fails; curated queries without `id` and `data`, `PAGE_SIZE` at 25. New tests in `test_extract.py` and `test_t20_twg_module.py`; backend suite 507 green. Persisted queries return at most 25 rows per call (no paging with `after`): enough for the scenario, to revisit for large projects.
+- Third test on gr161803/LEDG (2026-12-18): A1 ✅, the wizard proposes the 4 pages linked from the issues (Architecture sync, ADR-007, Release retrospective, Observability review). A4: in `link_map` 12 `twg` repo → PR edges and 25 issue → person; the issue → PR and issue → page edges found by the Teamwork Graph match those from the identifiers and stay in the `payload` row (one row per edge). A3 still without transitions: the 4 proposed pages had stayed selected as spec (40 decisions) and have the real date of 12/12, which becomes time zero again. For the A3 test they must be deselected. Bug fixed: "Open" on the proposed pages opened nothing in the Forge iframe; now it uses `SourceLink` (`router.open`), test in `setup/DocumentStepOpen.test.tsx`.
+- Bug found, not fixed: in the wizard the tile source search answers 404 (`/api/sources/search` looks for the board, which doesn't exist yet); sources are added by hand.
+- Bug fixed after closure (2026-12-18, decided by the user before T21): new `POST /api/setup/sources/search` that searches without a board, with the wizard's project (checked with `BROWSE_PROJECTS` on the user's token) and the just-verified repository and token, sent in the body and not saved; in the wizard the tile editor uses this search (`search` prop of `TileEditor`). Tests in `tests/integration/baseline/test_setup_sources_search.py` and `setup/WizardSearch.test.tsx`.
+- Fourth test on gr161803/LEDG (2026-12-18), with the spec only: time zero 16/10, 36 decisions, 13 transitions against the 15 of the demo board HD2. The scenario's 12 deviations match (same outcome and same order); differences due to extraction: on LEDG a new decision on 429 with Retry-After, on HD2 two generic scope sentences superseded and a new decision on the audit table trigger.
+- **Closure (2026-12-18), user's decision:** A1, A2, A4 satisfied; A3 satisfied on the scenario's drifts (the differences come from extraction variability, not from the scenario). Still open, not blocking: the source search in the wizard answers 404 (above, later fixed); the Teamwork Graph persisted queries stop at 25 rows per call, without paging.
 
-## T21 · Produzione, installazione dei giudici e prova completa   [fatto]
-Tipo: fetta verticale
-Fonte: G1; CUJ 7; Non-Functional Requirements (disponibilità, rilascio); Decisioni (D10, D18, D26); Appendice: strategia per Codegeist; Piano, file 1, fase 11, `GET /health/budget`, DI19, DI25; Verification Plan (E2E manuale)
-Dipende da: T6, T12, T13, T14, T15, T20, T28, T29
-Codice esistente toccato: nessuno
-Esecutore: claude
-Obiettivo: Backend e app sono in produzione, con un link di installazione che funziona su un sito pulito, un README con tutti i passi e un servizio esterno che manda una mail all'autore se il backend cade o la spesa del giorno supera metà del tetto. La prova completa del Verification Plan passa partendo dal link.
-Accettazione:
-- T21-A1 — Dato un sito Atlassian pulito, quando un giudice segue il README dal link di installazione e preme «Carica progetto demo», allora entro 15 minuti ha la board popolata e, dopo aver confermato la baseline, vede i drift, senza toccare il backend né creare credenziali.
-- T21-A2 — Dato il backend di produzione fermo, oppure la spesa globale del giorno sopra metà del tetto, quando il servizio di uptime fa il controllo successivo, allora l'autore riceve una mail.
-- T21-A3 — Dato la prova completa del Verification Plan (CUJ 1–8, issue nuova più «Aggiorna», repository vero, disinstallazione), quando si esegue sul sito pulito, allora ogni passo riesce. La chiamata MCP (T17) e la CUJ 9 (T18) sono fuori dalla prova finché T17 e T18 restano esclusi (D27).
-Fuori scope: video (attività manuale, vedi Domande aperte); server MCP (T17) e pannello della issue (T18), esclusi (D27).
-Registro:
-- Nota del 2026-12-10 (decisione dell'utente su T15): il README deve dire che in Rovo compaiono due agenti «Helmuth», uno per l'installazione Jira e uno per quella Confluence, e che vanno bene tutti e due. Rovo non c'è sui siti di sviluppo gratuiti: le prove Rovo si fanno su un demo site Forge (`forge site provision`, `forge install --demo-site`).
+## T21 · Production, judges' installation and full test   [done]
+Type: vertical slice
+Source: G1; CUJ 7; Non-Functional Requirements (availability, release); Decisions (D10, D18, D26); Appendix: Codegeist strategy; Plan, file 1, phase 11, `GET /health/budget`, DI19, DI25; Verification Plan (manual E2E)
+Depends on: T6, T12, T13, T14, T15, T20, T28, T29
+Existing code touched: none
+Executor: claude
+Goal: Backend and app are in production, with an installation link that works on a clean site, a README with all the steps and an external service that emails the author if the backend goes down or the day's spend exceeds half the cap. The Verification Plan's full test passes starting from the link.
+Acceptance:
+- T21-A1 — Given a clean Atlassian site, when a judge follows the README from the installation link and presses "Load demo project", then within 15 minutes they have the populated board and, after confirming the baseline, see the drifts, without touching the backend or creating credentials.
+- T21-A2 — Given the production backend down, or the day's global spend above half the cap, when the uptime service runs the next check, then the author receives an email.
+- T21-A3 — Given the Verification Plan's full test (CUJ 1–8, new issue plus "Refresh", real repository, uninstallation), when it runs on the clean site, then every step succeeds. The MCP call (T17) and CUJ 9 (T18) are out of the test while T17 and T18 stay excluded (D27).
+Out of scope: video (manual activity, see Open questions); MCP server (T17) and issue panel (T18), excluded (D27).
+Log:
+- Note of 2026-12-10 (user's decision on T15): the README must say that two "Helmuth" agents appear in Rovo, one for the Jira installation and one for the Confluence one, and that both are fine. Rovo isn't on free development sites: Rovo tests are done on a Forge demo site (`forge site provision`, `forge install --demo-site`).
 - base: a34e373
-- test congelati: e17d0e9 — backend/tests/unit/test_t21_produzione.py (16 rossi per README mancante e baseUrl fisso su helmuth-dev, 4 verdi di guardia sulla configurazione esistente)
-- Non testabili in automatico: installazione dal link su un sito pulito, board entro 15 minuti e drift (A1); mail effettiva di UptimeRobot (A2); prova completa del Verification Plan (A3); deploy effettivi e blocco dei deploy dal 22 dicembre.
-- scelta: il backend del manifest è la variabile `${...}` dichiarata in `environment.variables` con default `https://helmuth-dev.fly.dev`; il deploy di produzione la imposta a `https://helmuth-prod.fly.dev` (manifest variables della Forge CLI, verificate nella documentazione).
-- produzione (2026-12-18, approvata dall'utente): branch Neon `helmuth-prod` (dal branch `production`, che è quello di sviluppo) con database vuoto `helmuth_prod`; il piano gratuito non permette di cambiare il tempo di sospensione di Neon. App Fly `helmuth-prod` con i segreti di `helmuth-dev` tranne `DATABASE_URL` e una `TOKEN_ENCRYPTION_KEY` nuova; deploy con migrazioni, ridotta a una macchina (Fly ne crea due di default); `/health` e `/health/budget` rispondono `ok`. Forge: `npm run deploy:production` riuscito al secondo tentativo (il primo si è interrotto per un errore di rete), versione 2.0.0 nell'ambiente production.
-- link di installazione generato dall'utente nella developer console (Jira e Confluence) e messo nel README.
-- esecutore: claude — feat 6dc1220; suite backend 534, frontend 294 verdi; test congelati invariati.
-- review: correttezza DA SISTEMARE, conformità OK. IMPORTANTE (correttezza): il default della variabile è il backend di sviluppo, quindi un `forge deploy -e production` lanciato a mano, o uno `npm run deploy` con `HELMUTH_BACKEND_URL` rimasta esportata nella shell, punterebbe all'ambiente sbagliato.
-- giro di fix: anche lo script `deploy` fissa `HELMUTH_BACKEND_URL=https://helmuth-dev.fly.dev`; il README avverte di fare sempre il deploy con i due script.
-- verifica: correttezza OK (rilievo chiuso), conformità OK; nessun rilievo nuovo. Resta noto, accettato dai revisori: un `forge deploy -e production` lanciato a mano ricade ancora sul backend di sviluppo, e il README lo dice.
-- **Aperto, in attesa dell'utente (prove manuali):**
-  1. *A2:* creare il monitor UptimeRobot (Keyword su `https://helmuth-prod.fly.dev/health/budget`, keyword `"status":"ok"`, avviso se manca, ogni 120 minuti, mail dell'autore) e verificare che la mail arrivi con il backend fermo.
-  2. *A1 e A3:* su un sito Atlassian pulito, installazione dal link del README, «Load demo project» entro 15 minuti, baseline e drift, issue nuova più «Refresh», repository vero, disinstallazione con i dati del sito cancellati in `helmuth-prod`.
-  3. Dopo la prova: blocco dei deploy di produzione dal 22 dicembre (D26).
-- Prova su sito pulito (2026-12-18, voceaddon.atlassian.net, account fuori dall'organizzazione dell'autore): la prima installazione falliva perché la distribuzione era «Sharing within organization»; con «Sharing» riuscita su Jira e Confluence. «Load demo project» alle 19:41, demo caricata alle 19:44, baseline di 34 decisioni alle 19:45, primo replay finito alle 19:50 (9 minuti in tutto) con 12 transizioni; costo 0,11 USD. Issue nuova HT-36 «Migrate invoices to MongoDB» più «Refresh»: proposta Confirmed → Under discussion su «PostgreSQL 16 is the primary datastore». CUJ 3, 4, 5, 8 riuscite (CUJ 6 secondo la disponibilità di Rovo sul sito). Disinstallazione: due `POST /forge/uninstalled` → 204, nessun dato del sito in `helmuth-prod` (resta solo il contatore anonimo `spend_global`).
-- Repository vero non provato sul sito pulito, per scelta dell'utente: coperto dalle quattro prove di T20 su gr161803 con lo stesso codice.
-- UptimeRobot: monitor a parola chiave su `/health/budget` ogni 120 minuti, mail di avviso arrivata nella prova dell'utente.
-- Fuori ticket, chiesto dall'utente: icona dell'app (`forge-app/assets/helmuth-icon.png`), repository GitHub reso pubblico dopo il controllo dei segreti su tutta la history (nessun segreto), `feat/helmuth` portato su `main`.
-- **Chiusura (2026-12-18):** sha finale 3a8ef13 (codice), review con un giro di fix. A1, A2 soddisfatti; A3 soddisfatto senza la prova del repository vero sul sito pulito (decisione dell'utente). Nessun rilievo MINORE aperto.
+- frozen tests: e17d0e9 — backend/tests/unit/test_t21_production.py (16 red for missing README and baseUrl fixed on helmuth-dev, 4 green guards on the existing configuration)
+- Not testable automatically: installation from the link on a clean site, board within 15 minutes and drifts (A1); UptimeRobot's actual email (A2); the Verification Plan's full test (A3); actual deploys and the deploy freeze from 22 December.
+- choice: the manifest's backend is the `${...}` variable declared in `environment.variables` with default `https://helmuth-dev.fly.dev`; the production deploy sets it to `https://helmuth-prod.fly.dev` (Forge CLI manifest variables, checked in the documentation).
+- production (2026-12-18, approved by the user): Neon branch `helmuth-prod` (from the `production` branch, which is the development one) with an empty `helmuth_prod` database; the free plan doesn't allow changing Neon's suspend time. Fly app `helmuth-prod` with the secrets of `helmuth-dev` except `DATABASE_URL` and a new `TOKEN_ENCRYPTION_KEY`; deploy with migrations, scaled down to one machine (Fly creates two by default); `/health` and `/health/budget` answer `ok`. Forge: `npm run deploy:production` succeeded on the second attempt (the first was interrupted by a network error), version 2.0.0 in the production environment.
+- installation link generated by the user in the developer console (Jira and Confluence) and put in the README.
+- executor: claude — feat 6dc1220; backend suite 534, frontend 294 green; frozen tests unchanged.
+- review: correctness NEEDS FIXING, compliance OK. IMPORTANT (correctness): the variable's default is the development backend, so a `forge deploy -e production` run by hand, or an `npm run deploy` with `HELMUTH_BACKEND_URL` left exported in the shell, would point to the wrong environment.
+- fix round: the `deploy` script also sets `HELMUTH_BACKEND_URL=https://helmuth-dev.fly.dev`; the README warns to always deploy with the two scripts.
+- verification: correctness OK (finding closed), compliance OK; no new findings. Known and accepted by the reviewers: a `forge deploy -e production` run by hand still falls back to the development backend, and the README says so.
+- **Open, waiting for the user (manual tests):**
+  1. *A2:* create the UptimeRobot monitor (Keyword on `https://helmuth-prod.fly.dev/health/budget`, keyword `"status":"ok"`, alert if missing, every 120 minutes, author's email) and check that the email arrives with the backend down.
+  2. *A1 and A3:* on a clean Atlassian site, installation from the README's link, "Load demo project" within 15 minutes, baseline and drifts, new issue plus "Refresh", real repository, uninstallation with the site's data deleted in `helmuth-prod`.
+  3. After the test: freeze of production deploys from 22 December (D26).
+- Test on a clean site (2026-12-18, voceaddon.atlassian.net, account outside the author's organization): the first installation failed because distribution was "Sharing within organization"; with "Sharing" it succeeded on Jira and Confluence. "Load demo project" at 19:41, demo loaded at 19:44, baseline of 34 decisions at 19:45, first replay finished at 19:50 (9 minutes in all) with 12 transitions; cost 0.11 USD. New issue HT-36 "Migrate invoices to MongoDB" plus "Refresh": proposal Confirmed → Under discussion on "PostgreSQL 16 is the primary datastore". CUJ 3, 4, 5, 8 succeeded (CUJ 6 depending on Rovo's availability on the site). Uninstallation: two `POST /forge/uninstalled` → 204, no data of the site in `helmuth-prod` (only the anonymous `spend_global` counter remains).
+- Real repository not tested on the clean site, by the user's choice: covered by T20's four tests on gr161803 with the same code.
+- UptimeRobot: keyword monitor on `/health/budget` every 120 minutes, alert email received in the user's test.
+- Outside the ticket, requested by the user: app icon (`forge-app/assets/helmuth-icon.png`), GitHub repository made public after checking for secrets across the whole history (no secrets), `feat/helmuth` brought onto `main`.
+- **Closure (2026-12-18):** final sha 3a8ef13 (code), review with one fix round. A1, A2 satisfied; A3 satisfied without the real repository test on the clean site (user's decision). No MINOR finding open.
+- Submission preparation (2026-12-19, user's decision): global daily cap on `helmuth-prod` raised to 5 USD for the judging period (Fly secret `GLOBAL_DAILY_BUDGET_USD`); repository translated to English (Codegeist language rule), Italian test names, file names and documents included.
 
 
-## T22 · Board con l'aspetto del prototipo   [fatto]
-Tipo: fetta verticale
-Fonte: Board e UX (Forma, Posizioni, Colore, tabella degli stati, Timeline, Pannello laterale, Stile, Pannello della pedina); prototipo `docs/designs/helmuth-prototipo.html` (riferimento visivo, testi da tradurre in inglese); Decisioni (D9, D19, D20)
-Dipende da: T14
-Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot), `panel/` (PawnPanel, RealignPreview), `timeline/`, `pending/PendingBanner.tsx`, `review/BaselineReview.tsx`, `setup/SetupWizard.tsx`, `index.html`
-Esecutore: claude
-Obiettivo: La board ha l'aspetto del prototipo, con i testi in inglese: fondo avorio, linee antracite da 1 px, accento terracotta solo per il drift, Inter per l'interfaccia e JetBrains Mono per date e contatori, intestazione con la spec e la data, legenda degli stati con i conteggi, esagoni con titolo e contatore drift/totale, panchina «Other», timeline con barre per giorno e play, pannello della pedina con bordo a pixel nel colore del bioma, sezioni «In the spec», «Today in the work», «History» e «Realign» con l'azione suggerita in evidenza. Le pedine si spostano tra le tile anche trascinandole. Il comportamento attuale non cambia.
-Accettazione:
-- T22-A1 — Dato una board attiva, quando l'utente la apre, allora in alto vede il titolo della spec, la data mostrata dalla timeline e la legenda degli stati (Confirmed, Under discussion, Superseded, Abandoned, New) con il numero di decisioni per stato e il totale di quelle in drift.
-- T22-A2 — Dato una tile con decisioni, quando la board viene mostrata, allora la tile porta il suo titolo e il contatore «drift/totale» delle sue decisioni.
-- T22-A3 — Dato una pedina, quando l'utente la trascina su un'altra tile e la rilascia, allora l'app chiama lo stesso spostamento del menu «Move…» e la pedina passa nel primo slot libero di quella tile; rilasciata fuori da una tile, non succede nulla.
-- T22-A4 — Dato il pannello di una pedina, quando si apre, allora mostra le sezioni «In the spec», «Today in the work», «History» e, per le transizioni definitive, «Realign» con l'azione suggerita marcata «suggested».
-- T22-A5 — Dato la board, quando viene caricata nel browser, allora i caratteri Inter e JetBrains Mono vengono dal pacchetto dell'app e nessuna richiesta va a domini esterni (la Custom UI di Forge li blocca).
-- T22-A6 — Dato la board accanto al prototipo, quando l'utente li confronta (verifica manuale sul sito con screenshot), allora palette, caratteri, disposizione di intestazione, nido d'ape, panchina, timeline e pannello corrispondono, con i testi in inglese.
-Fuori scope: creazione e cancellazione delle tile e scheda della tile (T16); tema scuro (il design lo rimanda); strato meteo e biomi animati oltre a quanto già c'è; pannello della issue (T18).
-Registro:
+## T22 · Board with the prototype's look   [done]
+Type: vertical slice
+Source: Board and UX (Shape, Positions, Colour, states table, Timeline, Side panel, Style, Pawn panel); prototype `helmuth-prototype.html` (design mockup kept outside the repository) (visual reference, texts to translate into English); Decisions (D9, D19, D20)
+Depends on: T14
+Existing code touched: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot), `panel/` (PawnPanel, RealignPreview), `timeline/`, `pending/PendingBanner.tsx`, `review/BaselineReview.tsx`, `setup/SetupWizard.tsx`, `index.html`
+Executor: claude
+Goal: The board has the prototype's look, with English texts: ivory background, 1 px anthracite lines, terracotta accent only for drift, Inter for the interface and JetBrains Mono for dates and counters, header with the spec and the date, legend of the states with counts, hexagons with title and drift/total counter, "Other" bench, timeline with per-day bars and play, pawn panel with a pixel border in the biome's colour, sections "In the spec", "Today in the work", "History" and "Realign" with the suggested action highlighted. Pawns also move between tiles by dragging them. Current behaviour doesn't change.
+Acceptance:
+- T22-A1 — Given an active board, when the user opens it, then at the top they see the spec title, the date shown by the timeline and the states legend (Confirmed, Under discussion, Superseded, Abandoned, New) with the number of decisions per state and the total of those in drift.
+- T22-A2 — Given a tile with decisions, when the board is shown, then the tile carries its title and the "drift/total" counter of its decisions.
+- T22-A3 — Given a pawn, when the user drags it onto another tile and drops it, then the app calls the same move as the "Move…" menu and the pawn goes into the first free slot of that tile; dropped outside a tile, nothing happens.
+- T22-A4 — Given a pawn's panel, when it opens, then it shows the sections "In the spec", "Today in the work", "History" and, for final transitions, "Realign" with the suggested action marked "suggested".
+- T22-A5 — Given the board, when it loads in the browser, then the Inter and JetBrains Mono fonts come from the app package and no request goes to external domains (Forge's Custom UI blocks them).
+- T22-A6 — Given the board next to the prototype, when the user compares them (manual check on the site with screenshots), then palette, fonts, layout of header, honeycomb, bench, timeline and panel match, with English texts.
+Out of scope: creating and deleting tiles and the tile card (T16); dark theme (the design defers it); weather layer and animated biomes beyond what already exists; issue panel (T18).
+Log:
 - base: 384e9ab
-- Antigravity non serve: T22 e T23 hanno `Esecutore: claude`.
-- D18 (titolo della spec in `GET /api/board`) accettata dall'utente prima dei test: il ticket tocca anche `backend/helmuth/api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json` e `src/api/schema.ts`.
-- Scelta locale: Inter e JetBrains Mono sono i file woff2 (variabili, sottoinsieme latino, OFL) già incorporati nel prototipo, copiati in `src/fonts/` con le loro licenze; nessuna dipendenza npm nuova.
-- caratterizzazione: c53e0a6 — forge-app/static/board/src/board/BoardCharacterization.test.tsx (clic sulle barre della timeline, Enter sulla pedina, Close del pannello, attributi tile/slot)
-- test congelati: ad162a6 — forge-app/static/board/src/board/BoardPrototype.test.tsx, forge-app/static/board/src/fonts.test.ts, backend/tests/integration/demo/test_board_spec_title.py
-- Non testabile in automatico: A6 (confronto visivo sul sito con screenshot) e il bordo a pixel del pannello; A3 «primo slot libero» lo decide il backend, il test controlla la chiamata.
-- esecutore: claude — commit 6796f50
-- Scelte locali: esagoni con il lato in alto come nel prototipo (stesse coordinate `q`, `r`); l'etichetta dello stato `challenged` diventa «Under discussion» anche nel pannello; «suggested» sta accanto al pulsante, così il nome del pulsante resta «Accept» / «Open ticket»; `css: true` in `vite.config.ts` perché i test leggano i CSS; il wizard e la revisione della baseline prendono lo stile dalle classi che avevano già.
-- Verificato: frontend 106 test verdi, `tsc`, `eslint`, `check:api`, build (caratteri in `dist/assets`, nessun URL esterno); backend 300 verdi, `ruff`, `mypy`. Anteprima con dati di prova in Chrome headless: testata, legenda, nido d'ape, panchina, timeline e pannello come nel prototipo.
-- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun giro di fix. Nessun file toccato dai revisori.
-- MINORI: (1) con `spec_title` nullo la testata mostra «Specification»; (2) con più pagine Confluence nella spec, `spec_title` prende la prima per `created_at, id`, ma le righe nascono nella stessa transazione, quindi la scelta tra più pagine non segue l'ordine indicato dall'utente; (3) riga vuota doppia in `styles.css`; (4) da controllare in A6: terracotta anche sull'etichetta «Today in the work» e sulle barre passate della timeline, come nel prototipo.
-- Da fare a mano: A6, confronto con il prototipo sul sito con screenshot.
-- **Chiusura (2026-12-11):** sha finale 6796f50. A1–A5 coperti dai test; A6 manuale.
+- Antigravity not needed: T22 and T23 have `Executor: claude`.
+- D18 (spec title in `GET /api/board`) accepted by the user before the tests: the ticket also touches `backend/helmuth/api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json` and `src/api/schema.ts`.
+- Local choice: Inter and JetBrains Mono are the woff2 files (variable, Latin subset, OFL) already embedded in the prototype, copied into `src/fonts/` with their licences; no new npm dependency.
+- characterization: c53e0a6 — forge-app/static/board/src/board/BoardCharacterization.test.tsx (click on the timeline bars, Enter on the pawn, panel Close, tile/slot attributes)
+- frozen tests: ad162a6 — forge-app/static/board/src/board/BoardPrototype.test.tsx, forge-app/static/board/src/fonts.test.ts, backend/tests/integration/demo/test_board_spec_title.py
+- Not testable automatically: A6 (visual comparison on the site with screenshots) and the panel's pixel border; A3 "first free slot" is decided by the backend, the test checks the call.
+- executor: claude — commit 6796f50
+- Local choices: flat-top hexagons as in the prototype (same `q`, `r` coordinates); the `challenged` state label becomes "Under discussion" in the panel too; "suggested" sits next to the button, so the button name stays "Accept" / "Open ticket"; `css: true` in `vite.config.ts` so the tests read the CSS; the wizard and the baseline review take their style from the classes they already had.
+- Verified: frontend 106 tests green, `tsc`, `eslint`, `check:api`, build (fonts in `dist/assets`, no external URL); backend 300 green, `ruff`, `mypy`. Preview with test data in headless Chrome: header, legend, honeycomb, bench, timeline and panel as in the prototype.
+- review: correctness OK, compliance OK; no BLOCKING or IMPORTANT, no fix round. No file touched by the reviewers.
+- MINOR: (1) with a null `spec_title` the header shows "Specification"; (2) with several Confluence pages in the spec, `spec_title` takes the first by `created_at, id`, but the rows are born in the same transaction, so the choice among several pages doesn't follow the order given by the user; (3) double blank line in `styles.css`; (4) to check in A6: terracotta also on the "Today in the work" label and on the timeline's past bars, as in the prototype.
+- To do by hand: A6, comparison with the prototype on the site with screenshots.
+- **Closure (2026-12-11):** final sha 6796f50. A1–A5 covered by tests; A6 manual.
 
 
-## T23 · Barre di caricamento 8 bit che dicono cosa succede   [fatto]
-Tipo: fetta verticale
-Fonte: Board e UX (Stile); richiesta dell'utente del 2026-12-11 (l'apertura della board passa da almeno due attese senza spiegazione); Decisioni (D10: in sviluppo il backend si spegne quando non serve, deviazione D1)
-Dipende da: T22
-Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `jobs/JobProgress.tsx`, `panel/PawnPanel.tsx`, `board/sprites/` (pedine), `index.html`
-Esecutore: claude
-Obiettivo: Ogni attesa della board mostra una barra a blocchi in stile 8 bit, con il carattere pixel Press Start 2P (OFL, nel pacchetto dell'app), la palette della board e una pedina sprite che avanza sopra la barra. La barra dice quale fase è in corso. La percentuale compare solo dove il backend la fornisce (job); nelle attese di una sola richiesta la barra avanza per fasi, senza numeri inventati. Un solo componente serve tutte le attese.
-Accettazione:
-- T23-A1 — Dato la board che si apre, quando il bundle React non è ancora partito, allora il frame mostra già una barra 8 bit fatta solo di HTML e CSS in `index.html`, che sparisce quando l'app si monta.
-- T23-A2 — Dato l'apertura della board, quando l'app carica, allora la barra mostra in ordine le fasi «Connecting to Jira» (1/3), «Reaching the backend» (2/3) e «Reading the board» (3/3), con l'etichetta della fase corrente, e non mostra una percentuale.
-- T23-A3 — Dato la fase «Reaching the backend», quando dura più di 2 secondi, allora l'etichetta diventa «Still waking the backend…»; se la risposta arriva prima, l'etichetta non cambia.
-- T23-A4 — Dato un job in corso (caricamento del progetto demo, estrazione), quando la board ne legge lo stato, allora la barra riempie un numero di blocchi proporzionale a `progress` e mostra la percentuale; senza `progress` la barra è in attesa senza numero.
-- T23-A5 — Dato una barra in corso, quando avanza, allora i blocchi si riempiono uno alla volta (nessun riempimento continuo) e una pedina sprite sta sopra l'ultimo blocco pieno; con `prefers-reduced-motion` la pedina e i blocchi si spostano senza animazione.
-- T23-A6 — Dato la barra, quando è visibile, allora ha `role="progressbar"`, l'etichetta della fase come nome accessibile e, solo per i job, `aria-valuenow`.
-- T23-A7 — Dato la board caricata nel browser, quando la barra è visibile, allora il carattere Press Start 2P viene dal pacchetto dell'app con la sua licenza OFL e nessuna richiesta va a domini esterni.
-- T23-A8 — Dato il sito di sviluppo con la macchina Fly spenta, quando l'utente apre la board (verifica manuale con screenshot), allora vede la barra in `index.html`, le tre fasi con «Still waking the backend…» e poi la board.
-Fuori scope: suoni; schermate di caricamento a tutta pagina o mini giochi; misurare l'avanzamento reale di una singola richiesta; cambiare i tempi del backend o tenere accesa la macchina di sviluppo.
-Registro:
+## T23 · 8-bit loading bars that say what is happening   [done]
+Type: vertical slice
+Source: Board and UX (Style); user's request of 2026-12-11 (opening the board goes through at least two unexplained waits); Decisions (D10: in development the backend shuts down when not needed, deviation D1)
+Depends on: T22
+Existing code touched: `forge-app/static/board/src/App.tsx`, `jobs/JobProgress.tsx`, `panel/PawnPanel.tsx`, `board/sprites/` (pawns), `index.html`
+Executor: claude
+Goal: Every wait on the board shows an 8-bit block bar, with the pixel font Press Start 2P (OFL, in the app package), the board's palette and a sprite pawn advancing above the bar. The bar says which phase is in progress. The percentage appears only where the backend provides it (jobs); in single-request waits the bar advances by phases, without made-up numbers. A single component serves all the waits.
+Acceptance:
+- T23-A1 — Given the board opening, when the React bundle hasn't started yet, then the frame already shows an 8-bit bar made only of HTML and CSS in `index.html`, which disappears when the app mounts.
+- T23-A2 — Given the board opening, when the app loads, then the bar shows in order the phases "Connecting to Jira" (1/3), "Reaching the backend" (2/3) and "Reading the board" (3/3), with the current phase's label, and shows no percentage.
+- T23-A3 — Given the "Reaching the backend" phase, when it lasts more than 2 seconds, then the label becomes "Still waking the backend…"; if the response arrives earlier, the label doesn't change.
+- T23-A4 — Given a running job (demo project loading, extraction), when the board reads its state, then the bar fills a number of blocks proportional to `progress` and shows the percentage; without `progress` the bar is waiting with no number.
+- T23-A5 — Given a bar in progress, when it advances, then the blocks fill one at a time (no continuous fill) and a sprite pawn sits above the last full block; with `prefers-reduced-motion` pawn and blocks move without animation.
+- T23-A6 — Given the bar, when it is visible, then it has `role="progressbar"`, the phase label as accessible name and, only for jobs, `aria-valuenow`.
+- T23-A7 — Given the board loaded in the browser, when the bar is visible, then the Press Start 2P font comes from the app package with its OFL licence and no request goes to external domains.
+- T23-A8 — Given the development site with the Fly machine stopped, when the user opens the board (manual check with screenshots), then they see the bar in `index.html`, the three phases with "Still waking the backend…" and then the board.
+Out of scope: sounds; full-page loading screens or mini games; measuring the real progress of a single request; changing the backend's timings or keeping the development machine on.
+Log:
 - base: b6f2ef7
-- caratterizzazione: c4555a4 — forge-app/static/board/src/jobs/JobProgressCharacterization.test.tsx (fine job, job fallito, errore di rete, etichetta, errore di caricamento della board)
-- test congelati: fffa3e2 — forge-app/static/board/src/loading/PageLoading.test.tsx, JobBar.test.tsx, PanelLoading.test.tsx, InitialBar.test.tsx, loadingHelpers.ts. Prima del congelamento ho fatto correggere all'agente un test di A2 che si aspettava la fase 3 con la board di prova già arrivata.
-- Interfaccia fissata per i test: fase 2 = attesa di `GET /health`, fase 3 = attesa di `GET /api/board`; 12 blocchi (4 per fase; per i job `Math.round(progress·12/100)`); `data-testid` `progress-block` e `progress-pawn`, `data-motion` per il movimento ridotto.
-- Non testabile in automatico: A8 (sito con la macchina Fly spenta, screenshot); il riempimento «un blocco alla volta» è un'animazione CSS sfalsata, i test controllano solo blocchi interi e senza transizioni; A7 «nessuna richiesta esterna» è controllato leggendo CSS e `index.html`.
-- esecutore: claude — commit bd8753e
-- Scelte locali: la richiesta della board parte subito e `/health` le va in parallelo (i test di T1 e della timeline vogliono la board come prima chiamata); la fase 2 dura finché `/health` risponde, un errore di `/health` non ferma il caricamento; fasi e `/health` solo alla prima apertura, i ricaricamenti dopo un job leggono solo la board. Press Start 2P preso dal pacchetto npm pubblico `@fontsource/press-start-2p` (file e licenza copiati in `src/fonts/`, nessuna dipendenza nuova). Anche «Preparing the ticket…» usa la barra.
-- Verificato: frontend 137 test verdi, `tsc`, `eslint`, build (Press Start 2P riscritto verso `dist/assets` anche nella barra di `index.html`, nessun URL esterno); backend non toccato. Anteprima in Chrome headless con backend che non risponde: «Reaching the backend» 2/3, poi «Still waking the backend…» con 8 blocchi e la pedina sopra l'ultimo.
-- review: correttezza OK, conformità OK; nessun BLOCCANTE o IMPORTANTE, nessun giro di fix. Nessun file toccato dai revisori.
-- MINORI: (1) se `/health` resta appeso, un errore della board compare solo quando `/health` finisce; (2) `ariaValue` calcolato anche senza percentuale (nessun effetto); (3) cornice della barra da 2 px invece delle linee da 1 px del design (scelta 8 bit, da confermare in A8); (4) nell'attesa senza numero la pedina saltella sopra il blocco 0 vuoto; (5) al primo render la fase 1 riempie i 4 blocchi insieme e la pedina arriva un po' prima dell'ultimo blocco; (6) classe `page-loading` senza regole CSS; (7) `prefers-reduced-motion` letto solo al montaggio.
-- Da fare a mano: A8, sul sito di sviluppo con la macchina Fly spenta.
-- **Chiusura (2026-12-11):** sha finale bd8753e. A1–A7 coperti dai test (la parte visiva di A5 a occhio); A8 manuale.
+- characterization: c4555a4 — forge-app/static/board/src/jobs/JobProgressCharacterization.test.tsx (job end, failed job, network error, label, board loading error)
+- frozen tests: fffa3e2 — forge-app/static/board/src/loading/PageLoading.test.tsx, JobBar.test.tsx, PanelLoading.test.tsx, InitialBar.test.tsx, loadingHelpers.ts. Before freezing I had the agent fix an A2 test that expected phase 3 with the test board already arrived.
+- Interface fixed for the tests: phase 2 = waiting for `GET /health`, phase 3 = waiting for `GET /api/board`; 12 blocks (4 per phase; for jobs `Math.round(progress·12/100)`); `data-testid` `progress-block` and `progress-pawn`, `data-motion` for reduced motion.
+- Not testable automatically: A8 (site with the Fly machine stopped, screenshots); the "one block at a time" fill is a staggered CSS animation, the tests only check whole blocks and no transitions; A7 "no external request" is checked by reading the CSS and `index.html`.
+- executor: claude — commit bd8753e
+- Local choices: the board request starts at once and `/health` runs in parallel (the T1 and timeline tests want the board as the first call); phase 2 lasts until `/health` answers, a `/health` error doesn't stop loading; phases and `/health` only on first opening, reloads after a job read only the board. Press Start 2P taken from the public npm package `@fontsource/press-start-2p` (file and licence copied into `src/fonts/`, no new dependency). "Preparing the ticket…" also uses the bar.
+- Verified: frontend 137 tests green, `tsc`, `eslint`, build (Press Start 2P rewritten to `dist/assets` also in the `index.html` bar, no external URL); backend not touched. Preview in headless Chrome with a backend that doesn't answer: "Reaching the backend" 2/3, then "Still waking the backend…" with 8 blocks and the pawn above the last one.
+- review: correctness OK, compliance OK; no BLOCKING or IMPORTANT, no fix round. No file touched by the reviewers.
+- MINOR: (1) if `/health` hangs, a board error appears only when `/health` finishes; (2) `ariaValue` computed even without a percentage (no effect); (3) bar frame of 2 px instead of the design's 1 px lines (8-bit choice, to confirm in A8); (4) in the no-number wait the pawn bounces above the empty block 0; (5) on first render phase 1 fills the 4 blocks together and the pawn arrives slightly before the last block; (6) `page-loading` class without CSS rules; (7) `prefers-reduced-motion` read only at mount.
+- To do by hand: A8, on the development site with the Fly machine stopped.
+- **Closure (2026-12-11):** final sha bd8753e. A1–A7 covered by tests (the visual part of A5 by eye); A8 manual.
 
-## T24 · Board componibile: piano senza bordi e tile che crescono   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D27, D19, D9); Riferimento di dominio, «Board e UX» (Forma, Posizioni, Colore, Timeline, Pannello laterale, Stile); Pipeline A, passo 6 (Layout); Piano, file 9 e 10; design `docs/designs/Board personalizzabile a tile-html.zip`
-Dipende da: T22
-Codice esistente toccato: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot, sprites), `timeline/Timeline.tsx`, `styles.css`
-Esecutore: agy
-Obiettivo: La board prende l'aspetto del nuovo design, con i testi in inglese. Gli esagoni hanno il lato in alto, su un piano senza bordi che si sposta trascinando lo sfondo, con «−», «+» e «Fit». Ogni esagono tiene al massimo 5 pedine: una tile con più decisioni si allarga di un esagono e, se serve, spinge le vicine verso l'esterno. In più: etichetta con titolo e «drift/totale», pedine sprite 5×5, strato meteo, legenda con le pedine dei cinque stati, «da confermare» nel conteggio in testata, guida «Your board» a destra quando nulla è selezionato. Il comportamento attuale non cambia.
-Accettazione:
-- T24-A1 — Dato una tile con N decisioni, quando la board si apre, allora la tile occupa un esagono ogni 5 slot (almeno uno), nessun esagono mostra più di 5 pedine e nessuna pedina si sovrappone a un'altra.
-- T24-A2 — Dato una tile che deve crescere senza esagoni liberi accanto, quando la board si apre, allora le tile vicine si spostano verso l'esterno, nessuna tile si sovrappone a un'altra, e i punti d'origine salvati nel backend non cambiano.
-- T24-A3 — Dato la board, quando l'utente trascina lo sfondo o preme «−», «+» o «Fit», allora la vista si sposta o cambia scala; «Fit» mostra tutte le tile; trascinare una pedina sposta la pedina, non la vista.
-- T24-A4 — Dato una board attiva senza pedina selezionata, quando viene mostrata, allora ogni tile ha l'etichetta con titolo e «drift/totale», la testata dice quante decisioni ci sono, quante in drift e quante da confermare, la legenda mostra le pedine dei cinque stati e il meteo, e a destra c'è la guida «Your board» con le modifiche alla board di oggi.
-- T24-A5 — Dato la board accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora palette, biomi, pedine, meteo, etichette, comandi di zoom, panchina «Other», timeline e guida corrispondono, con i testi in inglese.
-Fuori scope: creazione e cancellazione delle tile (T16); spostamento delle tile (T26); nuovo pannello della pedina (T25); riquadro «Prova la crescita» del design (solo dimostrativo); tema scuro.
-Registro:
+## T24 · Composable board: borderless plane and growing tiles   [done]
+Type: vertical slice
+Source: Decisions (D27, D19, D9); Domain reference, "Board and UX" (Shape, Positions, Colour, Timeline, Side panel, Style); Pipeline A, step 6 (Layout); Plan, files 9 and 10; design `Customizable tile board-html.zip` (design mockup kept outside the repository)
+Depends on: T22
+Existing code touched: `forge-app/static/board/src/App.tsx`, `board/` (HexBoard, Tile, Pawn, Bench, EmptySlot, sprites), `timeline/Timeline.tsx`, `styles.css`
+Executor: agy
+Goal: The board takes the new design's look, with English texts. Hexagons are flat-top, on a borderless plane that pans by dragging the background, with "−", "+" and "Fit". Each hexagon holds at most 5 pawns: a tile with more decisions grows by one hexagon and, if needed, pushes its neighbours outward. Also: label with title and "drift/total", 5×5 sprite pawns, weather layer, legend with the pawns of the five states, "to confirm" in the header count, "Your board" guide on the right when nothing is selected. Current behaviour doesn't change.
+Acceptance:
+- T24-A1 — Given a tile with N decisions, when the board opens, then the tile takes one hexagon every 5 slots (at least one), no hexagon shows more than 5 pawns and no pawn overlaps another.
+- T24-A2 — Given a tile that must grow without free hexagons next to it, when the board opens, then the neighbouring tiles move outward, no tile overlaps another, and the origins saved in the backend don't change.
+- T24-A3 — Given the board, when the user drags the background or presses "−", "+" or "Fit", then the view pans or changes scale; "Fit" shows all the tiles; dragging a pawn moves the pawn, not the view.
+- T24-A4 — Given an active board with no pawn selected, when it is shown, then every tile has the label with title and "drift/total", the header says how many decisions there are, how many in drift and how many to confirm, the legend shows the pawns of the five states and the weather, and on the right there is the "Your board" guide with the changes to today's board.
+- T24-A5 — Given the board next to the design (manual check on the site with screenshots), when the user compares them, then palette, biomes, pawns, weather, labels, zoom controls, "Other" bench, timeline and guide match, with English texts.
+Out of scope: creating and deleting tiles (T16); moving tiles (T26); new pawn panel (T25); the design's "Try the growth" box (demo only); dark theme.
+Log:
 - base: 4b500d5
-- Antigravity disponibile: prova del 2026-12-11 con esito BLOCCATO «prova», working tree invariato.
-- caratterizzazione: 2968907 — forge-app/static/board/src/board/ComposableCharacterization.test.tsx
-- test congelati: ce12a22 — forge-app/static/board/src/board/layout.test.ts, forge-app/static/board/src/board/BoardComposable.test.tsx
-- agy: tentativo 1 avviato
+- Antigravity available: test of 2026-12-11 with outcome BLOCKED "test", working tree unchanged.
+- characterization: 2968907 — forge-app/static/board/src/board/ComposableCharacterization.test.tsx
+- frozen tests: ce12a22 — forge-app/static/board/src/board/layout.test.ts, forge-app/static/board/src/board/BoardComposable.test.tsx
+- agy: attempt 1 started
 
-## T25 · Pannello della pedina del nuovo design   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D27, D19); Riferimento di dominio, «Board e UX» (Pannello della pedina) e «Primo contatto»; CUJ 3; Piano, fatto `first_contact`, `GET /api/decisions/{id}/history`; design `docs/designs/Pannello della pedina-html.zip`
-Dipende da: T22
-Codice esistente toccato: `forge-app/static/board/src/panel/` (PawnPanel, RealignPreview), `backend/helmuth/api/decisions.py`, `backend/helmuth/pipeline/first_contact.py`, `backend/helmuth/services/drift.py`
-Esecutore: claude
-Obiettivo: Il pannello della pedina prende l'aspetto del nuovo design, con i testi in inglese. Contiene: testata nel colore del bioma, «In the spec», «Today in the work», la cronologia «How it changed, with sources», la domanda sulla riclassificazione provvisoria, «Move to another tile», le azioni di riallineamento e la sezione «First contact» con il percorso decisione → issue → PR o commit. Per mostrare il primo contatto la storia della decisione porta anche il tipo, il titolo e la issue della prima PR o del primo commit.
-Accettazione:
-- T25-A1 — Dato una pedina, quando l'utente apre il pannello, allora la testata mostra la tile (con «tile d'origine → tile» se ha cambiato tile), bioma e set, stato ed eventuale «To confirm», e sotto ci sono «In the spec», «Today in the work» e «How it changed, with sources» con le fonti di ogni passo.
-- T25-A2 — Dato una pedina riclassificata in automatico in una tile, quando l'utente apre il pannello, allora vede «Moved automatically to <tile>. Is that right?»: «Confirm» conferma la transizione e toglie il segno «da confermare»; scegliendo un'altra tile la transizione si corregge con quella tile.
-- T25-A3 — Dato una decisione con primo contatto, quando si apre il pannello, allora «First contact» mostra la data, i giorni dopo la spec (o «born in the work»), se è la prima PR o il primo commit, riferimento e titolo, e il percorso decisione → issue → PR o commit con la provenienza di ogni anello; senza primo contatto la sezione non compare.
-- T25-A4 — Dato il pannello aperto sulla board di oggi, quando l'utente sceglie una tile in «Move to another tile» e preme «Move», allora la pedina si sposta come con il trascinamento; sulla timeline al passato lo spostamento non è disponibile.
-- T25-A5 — Dato il pannello accanto al design (verifica manuale sul sito con screenshot), quando l'utente li confronta, allora aspetto e sezioni corrispondono, con i testi in inglese.
-Fuori scope: «Correggi il collegamento» del primo contatto (rinviato, D27); «Update the spec» (T13).
-Registro:
+## T25 · Pawn panel of the new design   [done]
+Type: vertical slice
+Source: Decisions (D27, D19); Domain reference, "Board and UX" (Pawn panel) and "First contact"; CUJ 3; Plan, `first_contact` fact, `GET /api/decisions/{id}/history`; design `Pawn panel-html.zip` (design mockup kept outside the repository)
+Depends on: T22
+Existing code touched: `forge-app/static/board/src/panel/` (PawnPanel, RealignPreview), `backend/helmuth/api/decisions.py`, `backend/helmuth/pipeline/first_contact.py`, `backend/helmuth/services/drift.py`
+Executor: claude
+Goal: The pawn panel takes the new design's look, with English texts. It contains: header in the biome's colour, "In the spec", "Today in the work", the "How it changed, with sources" history, the question on the provisional reclassification, "Move to another tile", the realignment actions and the "First contact" section with the decision → issue → PR or commit path. To show first contact the decision's history also carries the kind, title and issue of the first PR or first commit.
+Acceptance:
+- T25-A1 — Given a pawn, when the user opens the panel, then the header shows the tile (with "origin tile → tile" if it changed tile), biome and set, state and any "To confirm", and below there are "In the spec", "Today in the work" and "How it changed, with sources" with the sources of each step.
+- T25-A2 — Given a pawn automatically reclassified into a tile, when the user opens the panel, then they see "Moved automatically to <tile>. Is that right?": "Confirm" confirms the transition and removes the "to confirm" mark; choosing another tile corrects the transition with that tile.
+- T25-A3 — Given a decision with first contact, when the panel opens, then "First contact" shows the date, the days after the spec (or "born in the work"), whether it is the first PR or the first commit, reference and title, and the decision → issue → PR or commit path with the provenance of each link; without first contact the section doesn't appear.
+- T25-A4 — Given the panel open on today's board, when the user chooses a tile in "Move to another tile" and presses "Move", then the pawn moves as with dragging; on a past timeline step moving is not available.
+- T25-A5 — Given the panel next to the design (manual check on the site with screenshots), when the user compares them, then look and sections match, with English texts.
+Out of scope: "Fix the link" for first contact (deferred, D27); "Update the spec" (T13).
+Log:
 - base: f34b164
-- caratterizzazione: nessun test nuovo; i comportamenti che T25 non cambia sono già fissati dai test congelati di T4, T8, T10, T12, T14, T22 (pannello) e da `tests/integration/newdecisions` (storia e primo contatto).
-- test congelati: 8e53410 — forge-app/static/board/src/panel/NewPanel.test.tsx, backend/tests/integration/newdecisions/test_first_contact_detail.py (spostati dall'agente in un file nuovo, così `test_new_decisions.py` di T10 resta intatto)
-- Interfaccia fissata con i test: `GET /api/decisions/{id}/history` porta `first_contact` (data, giorni dopo la spec, nata nel lavoro, tipo, riferimento, titolo, url, issue, provenienza del collegamento), calcolato in lettura; il fatto salvato non cambia.
-- Scelte locali imposte dai test congelati: l'intestazione resta «History» con sotto «How it changed, with sources» (test di T22); «Move to another tile» sposta appena si sceglie la tile, senza pulsante «Move» separato (test di T4); un solo elemento «First contact: <data>» (test di T10). La sezione «First contact» sta in fondo al pannello, come nel design.
-- esecutore: claude — commit 648cc41
-- Verificato: frontend 188 verdi, `tsc`, `eslint`, build, `check:api`; backend 305 verdi, `ruff`, `mypy`. Anteprima in Chrome headless: testata nel colore del bioma con «Architecture → Data model» e «Sea · Boats», sezioni, cronologia con fonti e primo contatto con il percorso a tre passi.
-- review: correttezza OK (1 MINORE); conformità 1 IMPORTANTE (giorni negativi mostrati come «-3 days after the spec») e 2 MINORI.
-- fix in 51daf69: il backend dà il numero vero, anche negativo; il pannello scrive «N days before the spec» («1 day before the spec») quando il codice è arrivato prima della spec. Verifica del fix: correttezza OK, conformità OK.
-- MINORI: (1) blocchi del pannello non reindentati dopo i nuovi contenitori e una riga vuota doppia; (2) senza `issue_link` la provenienza ricade su «classifier» (oggi non succede); (3) nessun test sui giorni negativi.
-- Da fare a mano: A5, confronto con il design sul sito con screenshot.
-- **Chiusura (2026-12-11):** sha finale 51daf69. A1–A4 coperti dai test; A5 manuale.
+- characterization: no new tests; the behaviours T25 doesn't change are already fixed by the frozen tests of T4, T8, T10, T12, T14, T22 (panel) and by `tests/integration/newdecisions` (history and first contact).
+- frozen tests: 8e53410 — forge-app/static/board/src/panel/NewPanel.test.tsx, backend/tests/integration/newdecisions/test_first_contact_detail.py (moved by the agent to a new file, so T10's `test_new_decisions.py` stays intact)
+- Interface fixed with the tests: `GET /api/decisions/{id}/history` carries `first_contact` (date, days after the spec, born in the work, kind, reference, title, url, issue, provenance of the link), computed on read; the saved fact doesn't change.
+- Local choices imposed by the frozen tests: the heading stays "History" with "How it changed, with sources" below (T22's test); "Move to another tile" moves as soon as the tile is chosen, without a separate "Move" button (T4's test); a single "First contact: <date>" element (T10's test). The "First contact" section sits at the bottom of the panel, as in the design.
+- executor: claude — commit 648cc41
+- Verified: frontend 188 green, `tsc`, `eslint`, build, `check:api`; backend 305 green, `ruff`, `mypy`. Preview in headless Chrome: header in the biome's colour with "Architecture → Data model" and "Sea · Boats", sections, history with sources and first contact with the three-step path.
+- review: correctness OK (1 MINOR); compliance 1 IMPORTANT (negative days shown as "-3 days after the spec") and 2 MINOR.
+- fix in 51daf69: the backend gives the real number, negative too; the panel writes "N days before the spec" ("1 day before the spec") when the code arrived before the spec. Fix verification: correctness OK, compliance OK.
+- MINOR: (1) panel blocks not reindented after the new containers and a double blank line; (2) without `issue_link` the provenance falls back to "classifier" (it doesn't happen today); (3) no test on negative days.
+- To do by hand: A5, comparison with the design on the site with screenshots.
+- **Closure (2026-12-11):** final sha 51daf69. A1–A4 covered by tests; A5 manual.
 
-## T26 · Spostare le tile in modalità modifica   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D27); CUJ 8; Riferimento di dominio, «Board e UX» (Forma); Piano, fatto `tile_moved`, `POST /api/tiles/{id}/move`, errore `validation_error`, file 9
-Dipende da: T24
-Codice esistente toccato: `backend/helmuth/domain/` (fatti, proiezione), `backend/helmuth/eventstore.py`, `backend/helmuth/api/`, `forge-app/static/board/src/board/`
-Esecutore: claude
-Obiettivo: Sulla board di oggi l'utente tiene premuta una tile per entrare in modalità modifica e la trascina su uno spazio libero, oppure su un'altra tile per scambiarle. Lo spostamento si salva come fatto `tile_moved` e la timeline lo rigioca. Le pedine restano nella loro tile.
-Accettazione:
-- T26-A1 — Dato la board di oggi, quando l'utente tiene premuta una tile, allora entra in modalità modifica: le tile oscillano e in alto una barra spiega cosa fare, con «Done» per uscire.
-- T26-A2 — Dato la modalità modifica, quando l'utente trascina una tile su uno spazio libero, allora la tile si sposta lì con tutte le sue pedine e, ricaricando la pagina, è ancora lì.
-- T26-A3 — Dato la modalità modifica, quando l'utente trascina una tile su un'altra tile, allora le due si scambiano di posto, e la timeline mostra lo scambio come un solo passo.
-- T26-A4 — Dato la timeline su un passo passato, quando l'utente tiene premuta una tile, allora non entra in modalità modifica, e le tile stanno dove erano a quel passo.
-- T26-A5 — Dato una richiesta di spostamento verso un punto fuori dal piano, o per una tile cancellata o inesistente, quando arriva al backend, allora viene rifiutata con un messaggio chiaro e non scrive nulla.
-Fuori scope: creazione e cancellazione delle tile (T16); spostare più tile insieme.
-Registro:
+## T26 · Move tiles in edit mode   [done]
+Type: vertical slice
+Source: Decisions (D27); CUJ 8; Domain reference, "Board and UX" (Shape); Plan, `tile_moved` fact, `POST /api/tiles/{id}/move`, `validation_error` error, file 9
+Depends on: T24
+Existing code touched: `backend/helmuth/domain/` (facts, projection), `backend/helmuth/eventstore.py`, `backend/helmuth/api/`, `forge-app/static/board/src/board/`
+Executor: claude
+Goal: On today's board the user long-presses a tile to enter edit mode and drags it onto a free space, or onto another tile to swap them. The move is saved as a `tile_moved` fact and the timeline replays it. Pawns stay in their tile.
+Acceptance:
+- T26-A1 — Given today's board, when the user long-presses a tile, then they enter edit mode: the tiles wiggle and a bar at the top explains what to do, with "Done" to exit.
+- T26-A2 — Given edit mode, when the user drags a tile onto a free space, then the tile moves there with all its pawns and, reloading the page, it is still there.
+- T26-A3 — Given edit mode, when the user drags a tile onto another tile, then the two swap places, and the timeline shows the swap as a single step.
+- T26-A4 — Given the timeline on a past step, when the user long-presses a tile, then they don't enter edit mode, and the tiles stay where they were at that step.
+- T26-A5 — Given a move request toward a spot off the plane, or for a deleted or missing tile, when it reaches the backend, then it is rejected with a clear message and writes nothing.
+Out of scope: creating and deleting tiles (T16); moving several tiles together.
+Log:
 - base: e4216c5
-- caratterizzazione: nessun test nuovo; proiezione delle tile, salvataggio, `GET /api/board` e trascinamento delle pedine sono già fissati dai test congelati (T1, T4, T14, T22, T24).
-- test congelati: 7dcec0f — backend/tests/integration/baseline/test_tile_move.py, backend/tests/unit/test_projection_tile_move.py, forge-app/static/board/src/board/TileMove.test.tsx
-- esecutore: claude. Backend: fatto `TileMoved`/`TileMove` in `domain/models.py`, proiezione in `domain/projection.py`, parcheggio delle tile in `eventstore._save_tiles` per lo scambio (l'indice unico sulla posizione non si può differire), `services/tiles.move_tile`, router `api/tiles.py` registrato in `main.py`, `GRID_RADIUS` da 2 a 12 (piano di D27; messaggio di setup «tile outside the board»), `openapi.json` e `schema.ts` rigenerati. Frontend: `moveTile` in `api/client.ts`, `handleMoveTile` in `App.tsx`; in `HexBoard.tsx` pressione lunga 550 ms con tolleranza 8 px, modalità modifica, trascinamento, bersaglio al rilascio e barra `edit-mode-bar` con «Done»; in `Tile.tsx` props `editing`, `dragOffset`, `onTilePointerDown`, attributi `data-editing`/`data-dragging`, traslazione con la proprietà CSS `translate` e `pointer-events: none` sulla tile trascinata; oscillazione `hm-tile-wobble` in `styles.css`, spenta con `prefers-reduced-motion`.
-- Scelta locale: `stateAt` (`state/projection.ts`) all'ultimo passo restituisce la board di oggi (`tiles` e `decisions` della risposta) invece di rigiocare i passi. È il contratto di T14-A4 («l'ultimo passo coincide con la board di oggi»); i test congelati di T26 hanno un passo di baseline senza decisioni e si aspettano le pedine della board di oggi.
-- Verificato: `npm test` 204 passati, `eslint`, `tsc` e build puliti; `uv run pytest` 321 passati, `ruff` e `mypy` puliti; test congelati invariati rispetto a 7dcec0f.
-- review: correttezza OK e conformità OK, nessun BLOCCANTE o IMPORTANTE, nessun giro di fix.
-- MINORI: (1) `handlePanUp` è collegato anche a `pointercancel`, quindi un annullamento del puntatore durante il trascinamento può salvare lo spostamento; (2) all'inizio del trascinamento di una tile non c'è `setPointerCapture`: rilasciando fuori dal viewport `tileDrag` resta attivo fino al rilascio successivo; (3) `editModeOn` resta acceso andando a un passo passato e la modalità ricompare tornando all'ultimo passo senza nuova pressione lunga; (4) `PARKING_Q = -1_000_000` in `eventstore.py` è un valore senza nome che ne spieghi il motivo; (5) tile cancellata o inesistente risponde 404 `not_found` (come dice il Piano per `POST /api/tiles/{id}/move`).
-- Da verificare a mano sul sito (A5/A6/A8 del Verification Plan): pressione lunga e trascinamento con mouse e touch, oscillazione spenta con «riduci movimento».
-- **Chiusura (2026-12-11):** sha finale ad6c4d0.
+- characterization: no new tests; tile projection, saving, `GET /api/board` and pawn dragging are already fixed by the frozen tests (T1, T4, T14, T22, T24).
+- frozen tests: 7dcec0f — backend/tests/integration/baseline/test_tile_move.py, backend/tests/unit/test_projection_tile_move.py, forge-app/static/board/src/board/TileMove.test.tsx
+- executor: claude. Backend: `TileMoved`/`TileMove` fact in `domain/models.py`, projection in `domain/projection.py`, parking of the tiles in `eventstore._save_tiles` for the swap (the unique index on the position can't be deferred), `services/tiles.move_tile`, `api/tiles.py` router registered in `main.py`, `GRID_RADIUS` from 2 to 12 (D27's plane; setup message "tile outside the board"), `openapi.json` and `schema.ts` regenerated. Frontend: `moveTile` in `api/client.ts`, `handleMoveTile` in `App.tsx`; in `HexBoard.tsx` long press of 550 ms with 8 px tolerance, edit mode, dragging, drop target and `edit-mode-bar` with "Done"; in `Tile.tsx` props `editing`, `dragOffset`, `onTilePointerDown`, attributes `data-editing`/`data-dragging`, translation with the CSS `translate` property and `pointer-events: none` on the dragged tile; `hm-tile-wobble` wiggle in `styles.css`, off with `prefers-reduced-motion`.
+- Local choice: `stateAt` (`state/projection.ts`) at the last step returns today's board (`tiles` and `decisions` of the response) instead of replaying the steps. It is T14-A4's contract ("the last step matches today's board"); T26's frozen tests have a baseline step without decisions and expect the pawns of today's board.
+- Verified: `npm test` 204 passed, `eslint`, `tsc` and build clean; `uv run pytest` 321 passed, `ruff` and `mypy` clean; frozen tests unchanged against 7dcec0f.
+- review: correctness OK and compliance OK, no BLOCKING or IMPORTANT, no fix round.
+- MINOR: (1) `handlePanUp` is also bound to `pointercancel`, so a pointer cancellation during dragging can save the move; (2) at the start of a tile drag there's no `setPointerCapture`: dropping outside the viewport leaves `tileDrag` active until the next drop; (3) `editModeOn` stays on going to a past step and the mode reappears going back to the last step without a new long press; (4) `PARKING_Q = -1_000_000` in `eventstore.py` is an unnamed value that doesn't explain its reason; (5) a deleted or missing tile answers 404 `not_found` (as the Plan says for `POST /api/tiles/{id}/move`).
+- To check by hand on the site (A5/A6/A8 of the Verification Plan): long press and dragging with mouse and touch, wiggle off with "reduce motion".
+- **Closure (2026-12-11):** final sha ad6c4d0.
 
-## T27 · Fonti della tile con ricerca, Browse e link incollati   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D27, D28); «Board e UX», «Editor della tile»; Piano, `GET /api/sources/search`, errori `validation_error` e `upstream_error`
-Dipende da: T16
-Codice esistente toccato: `forge-app/static/board/src/setup/TileEditor.tsx`, `forge-app/static/board/src/api/client.ts`, `backend/helmuth/api/`, `backend/helmuth/ingest/` (Jira, Confluence, Bitbucket)
-Esecutore: claude
-Obiettivo: Nell'editor di una nuova tile l'utente sceglie le fonti suggerite senza scriverle a mano: cerca mentre scrive, sfoglia con «Browse» o incolla un link, per Confluence, Jira e Bitbucket.
-Accettazione:
-- T27-A1 — Dato l'editor di una nuova tile, quando l'utente scrive almeno 2 caratteri nel campo di un gruppo, allora compare un menù con al massimo 10 risultati della fonte (pagine Confluence per titolo; epiche, componenti o label del progetto Jira secondo il tipo scelto; file e cartelle del repository), e scegliendone uno il riferimento entra nel gruppo.
-- T27-A2 — Dato un gruppo, quando l'utente preme «Browse», allora vede l'elenco senza scrivere (pagine Confluence aggiornate di recente; tutte le epiche, i componenti o le label; le cartelle del repository dalla radice, con ingresso nelle sottocartelle) e può sceglierne uno.
-- T27-A3 — Dato un link incollato (pagina Confluence, issue o epica Jira, file o cartella del repository della board), quando l'utente lo incolla nel campo, allora l'editor lo riconosce e aggiunge il riferimento al gruppo giusto con il nome leggibile; un link non riconosciuto mostra un messaggio e non aggiunge nulla.
-- T27-A4 — Dato una richiesta di ricerca con un tipo non valido, o una fonte che risponde con un errore, quando arriva al backend, allora risponde con un errore chiaro (422 `validation_error` o 502 `upstream_error`) e l'editor dice che la ricerca non è disponibile, lasciando l'inserimento a mano.
-- T27-A5 — Dato una tile creata con riferimenti scelti dalla ricerca, quando si salva, allora i riferimenti finiscono nelle `sources` della tile nello stesso formato di oggi.
-Fuori scope: modificare le fonti di una tile esistente (D27); fonti diverse da Confluence, Jira e Bitbucket.
-Registro:
+## T27 · Tile sources with search, Browse and pasted links   [done]
+Type: vertical slice
+Source: Decisions (D27, D28); "Board and UX", "Tile editor"; Plan, `GET /api/sources/search`, errors `validation_error` and `upstream_error`
+Depends on: T16
+Existing code touched: `forge-app/static/board/src/setup/TileEditor.tsx`, `forge-app/static/board/src/api/client.ts`, `backend/helmuth/api/`, `backend/helmuth/ingest/` (Jira, Confluence, Bitbucket)
+Executor: claude
+Goal: In a new tile's editor the user chooses the suggested sources without typing them by hand: they search as they type, browse with "Browse" or paste a link, for Confluence, Jira and Bitbucket.
+Acceptance:
+- T27-A1 — Given a new tile's editor, when the user types at least 2 characters in a group's field, then a menu appears with at most 10 results from the source (Confluence pages by title; the Jira project's epics, components or labels depending on the chosen kind; the repository's files and folders), and choosing one adds the reference to the group.
+- T27-A2 — Given a group, when the user presses "Browse", then they see the list without typing (recently updated Confluence pages; all the epics, components or labels; the repository's folders from the root, with entry into subfolders) and can choose one.
+- T27-A3 — Given a pasted link (Confluence page, Jira issue or epic, file or folder of the board's repository), when the user pastes it into the field, then the editor recognises it and adds the reference to the right group with the readable name; an unrecognised link shows a message and adds nothing.
+- T27-A4 — Given a search request with an invalid kind, or a source answering with an error, when it reaches the backend, then it answers with a clear error (422 `validation_error` or 502 `upstream_error`) and the editor says search is not available, leaving manual entry.
+- T27-A5 — Given a tile created with references chosen from search, when it is saved, then the references end up in the tile's `sources` in today's format.
+Out of scope: editing the sources of an existing tile (D27); sources other than Confluence, Jira and Bitbucket.
+Log:
 - base: e4ef991
-- caratterizzazione: nessun test nuovo; editor e creazione della tile sono già fissati dai test congelati di T16 (`TileCreateDelete.test.tsx`, `test_tiles.py`); l'inserimento a mano delle fonti lo coprono i test di T27-A4 e T27-A5.
-- test congelati: b7a7c13 — backend/tests/integration/baseline/test_sources_search.py, forge-app/static/board/src/setup/TileSources.test.tsx
-- esecutore: claude. Backend: `GET /api/sources/search` in `api/sources.py` e `services/sources.py` (Confluence con CQL sull'API v1 di ricerca e titolo della pagina dall'API v2; epiche con JQL su `/search/jql`; componenti e label filtrati dal backend; percorsi con `search_paths`, `list_paths` e `path_is_folder` aggiunti a `ingest/bitbucket.py` sul commit del ramo principale; link riconosciuti solo sul sito della board, nel progetto Jira della board e nel repository della board); `request_json` ha il parametro `attempts` e la ricerca fa un solo tentativo, così un errore della fonte risponde subito 502 `upstream_error`. Frontend: `searchSources` in `api/client.ts`; in `setup/TileEditor.tsx` ricerca con attesa di 300 ms da 2 caratteri, «Browse» per ogni gruppo, link riconosciuto quando il campo contiene un URL, menù con «Back», «Use this folder» (salva `<cartella>/**`) e «Close the list», messaggi «Search is not available right now…» e «This link was not recognised…».
-- Scelte locali: il valore salvato è il titolo per le pagine Confluence, la chiave per le epiche, il nome per componenti e label, il percorso per i file e le cartelle; una issue Jira che non è un'epica, incollata come link, finisce nel gruppo delle epiche con il tipo tra parentesi nell'etichetta (il gruppo raccoglie i riferimenti Jira usati come indizi); scegliere una cartella nel menù la apre invece di aggiungerla.
-- Verificato: `npm test` 237 passati, `eslint`, `tsc`, build e `check:api` puliti; `uv run pytest` 381 passati, `ruff check`, `ruff format` e `mypy` puliti.
-- review: correttezza 2 IMPORTANTI (percorsi Bitbucket da `path` e dai link incollati senza validazione né codifica; risposta non JSON di Bitbucket che dava 500) e 2 MINORI; conformità 1 IMPORTANTE (label Jira di tutto il sito, una sola pagina, non dichiarato) e 3 MINORI.
-- fix in d033c65: `safe_path` in `ingest/bitbucket.py` rifiuta `.`, `..`, `?`, `#`, `\` e caratteri di controllo e codifica ogni segmento (422 `validation_error` per `path`, nessun elemento per un link), JSON non valido diventa `upstream_error`, test `tests/unit/test_bitbucket_safe_path.py`; label Jira lette a pagine (fino a 10 da 1000) e deviazione D20 accettata dall'utente. Suite backend 391 passati. Verifica del fix: correttezza OK, conformità OK.
-- MINORI: (1) un link Bitbucket a un ramo con `/` nel nome viene spezzato male (il primo segmento è preso come ref); (2) un 401/403 del repository diventa `upstream_error` generico, senza dire che il token è scaduto; (3) cambiando il tipo Jira con il menù aperto restano i risultati del tipo precedente; (4) nella lettura delle label `startAt` conta solo i nomi non vuoti; (5) il testo di T27-A1 dice ancora «label del progetto Jira» (vale D20).
-- Da verificare a mano sul sito: ricerca, «Browse» e link incollati con Confluence, Jira e Bitbucket reali (la CQL, la JQL e il filtro `q` di Bitbucket sono provati solo con i finti dei test).
-- **Chiusura (2026-12-11):** sha finale d033c65.
-- Correzione dopo il deploy (2026-12-11, segnalata dall'utente sul sito): la ricerca Confluence rispondeva 502 perché l'API di ricerca CQL (`/wiki/rest/api/search`) richiede il permesso `search:confluence`, assente dal manifest; ora usa l'elenco delle pagine dell'API v2 (`read:page:confluence`, già concesso), ordinato per modifica e filtrato per titolo nel backend (fino a 4 pagine da 250). La ricerca nel repository rispondeva 502 sulla board demo, che non ha un repository vero (i commit vengono dallo scenario): ora la demo usa un repository virtuale con i percorsi dei file dello scenario (`demo/repository.py`). Il backend registra nel log la causa di ogni 502 della ricerca, senza token. Test nuovi: `tests/unit/test_demo_repository.py`.
+- characterization: no new tests; tile editor and creation are already fixed by T16's frozen tests (`TileCreateDelete.test.tsx`, `test_tiles.py`); manual entry of sources is covered by the T27-A4 and T27-A5 tests.
+- frozen tests: b7a7c13 — backend/tests/integration/baseline/test_sources_search.py, forge-app/static/board/src/setup/TileSources.test.tsx
+- executor: claude. Backend: `GET /api/sources/search` in `api/sources.py` and `services/sources.py` (Confluence with CQL on the v1 search API and the page title from the v2 API; epics with JQL on `/search/jql`; components and labels filtered by the backend; paths with `search_paths`, `list_paths` and `path_is_folder` added to `ingest/bitbucket.py` on the main branch's commit; links recognised only on the board's site, in the board's Jira project and in the board's repository); `request_json` has the `attempts` parameter and the search makes a single attempt, so a source error answers at once 502 `upstream_error`. Frontend: `searchSources` in `api/client.ts`; in `setup/TileEditor.tsx` search with a 300 ms wait from 2 characters, "Browse" for each group, link recognised when the field contains a URL, menu with "Back", "Use this folder" (saves `<folder>/**`) and "Close the list", messages "Search is not available right now…" and "This link was not recognised…".
+- Local choices: the saved value is the title for Confluence pages, the key for epics, the name for components and labels, the path for files and folders; a Jira issue that isn't an epic, pasted as a link, goes into the epics group with the type in parentheses in the label (the group collects the Jira references used as hints); choosing a folder in the menu opens it instead of adding it.
+- Verified: `npm test` 237 passed, `eslint`, `tsc`, build and `check:api` clean; `uv run pytest` 381 passed, `ruff check`, `ruff format` and `mypy` clean.
+- review: correctness 2 IMPORTANT (Bitbucket paths from `path` and from pasted links without validation or encoding; a non-JSON Bitbucket response that gave 500) and 2 MINOR; compliance 1 IMPORTANT (Jira labels of the whole site, a single page, not declared) and 3 MINOR.
+- fix in d033c65: `safe_path` in `ingest/bitbucket.py` rejects `.`, `..`, `?`, `#`, `\` and control characters and encodes every segment (422 `validation_error` for `path`, no item for a link), invalid JSON becomes `upstream_error`, test `tests/unit/test_bitbucket_safe_path.py`; Jira labels read page by page (up to 10 of 1000) and deviation D20 accepted by the user. Backend suite 391 passed. Fix verification: correctness OK, compliance OK.
+- MINOR: (1) a Bitbucket link to a branch with `/` in its name is split wrongly (the first segment is taken as the ref); (2) a 401/403 from the repository becomes a generic `upstream_error`, without saying the token expired; (3) changing the Jira kind with the menu open keeps the previous kind's results; (4) when reading labels `startAt` counts only non-empty names; (5) T27-A1's text still says "the Jira project's labels" (D20 applies).
+- To check by hand on the site: search, "Browse" and pasted links with real Confluence, Jira and Bitbucket (CQL, JQL and Bitbucket's `q` filter are tested only with the tests' fakes).
+- **Closure (2026-12-11):** final sha d033c65.
+- Fix after the deploy (2026-12-11, reported by the user on the site): Confluence search answered 502 because the CQL search API (`/wiki/rest/api/search`) requires the `search:confluence` permission, missing from the manifest; now it uses the v2 API's page list (`read:page:confluence`, already granted), sorted by modification and filtered by title in the backend (up to 4 pages of 250). Repository search answered 502 on the demo board, which has no real repository (the commits come from the scenario): now the demo uses a virtual repository with the scenario's file paths (`demo/repository.py`). The backend logs the cause of every search 502, without tokens. New tests: `tests/unit/test_demo_repository.py`.
 
-## T28 · Spesa contenuta: database e backend che si fermano quando non servono   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D10, D18); Non-Functional Requirements (costi e latenza, disponibilità); Piano, file 16 (`fly.toml`), file 31 (`.env.example`), `jobs/worker.py`, `budget.py`; deviazione D22
-Dipende da: T2, T19
-Codice esistente toccato: `backend/helmuth/jobs/worker.py`, `backend/helmuth/jobs/queue.py`, `backend/helmuth/main.py`, `backend/.env.example`, configurazione Fly di produzione (nuova, `backend/fly.prod.toml`)
-Esecutore: claude
-Obiettivo: Quando nessuno usa Helmuth, né il backend né il database consumano risorse a pagamento, e la spesa dei modelli ha tetti più bassi: 0,50 USD al giorno per sito e 2 USD al giorno in totale. Chi usa l'app non nota differenze, a parte una prima risposta un po' più lenta dopo una pausa.
-Accettazione:
-- T28-A1 — Dato il backend acceso senza job in coda e senza richieste, quando passano 10 minuti, allora il worker interroga il database al massimo una volta ogni 5 minuti, così Neon può andare in pausa.
-- T28-A2 — Dato il worker in attesa, quando una richiesta dell'utente crea un job (demo, baseline, «Aggiorna», tile), allora il job parte entro 2 secondi, senza aspettare il controllo periodico.
-- T28-A3 — Dato un job rimasto a metà perché il backend si è fermato, quando il backend riparte, allora il job viene ripreso o chiuso con errore come oggi, senza aspettare una nuova richiesta.
-- T28-A4 — Dato la configurazione predefinita, quando un sito ha speso 0,50 USD nel giorno (UTC), oppure tutti i siti insieme 2 USD, allora il job successivo si ferma con `budget_exceeded`; dopo la mezzanotte UTC lo stesso sito riparte. `GET /health/budget` passa a `warning` sopra 1 USD di spesa globale.
-- T28-A5 — Dato la configurazione Fly di produzione, quando si legge, allora la macchina ha 512 MB senza swap, si sospende quando non riceve richieste (`auto_stop_machines = "suspend"`, `min_machines_running = 0`) e si risveglia alla prima richiesta.
-Fuori scope: il deploy di produzione e la prova della ripresa dopo la sospensione sul sito (T21); il passaggio a piani a pagamento di Neon o Fly; i messaggi nella pagina (T29).
-Registro:
+## T28 · Contained spending: database and backend that stop when not needed   [done]
+Type: vertical slice
+Source: Decisions (D10, D18); Non-Functional Requirements (cost and latency, availability); Plan, file 16 (`fly.toml`), file 31 (`.env.example`), `jobs/worker.py`, `budget.py`; deviation D22
+Depends on: T2, T19
+Existing code touched: `backend/helmuth/jobs/worker.py`, `backend/helmuth/jobs/queue.py`, `backend/helmuth/main.py`, `backend/.env.example`, production Fly configuration (new, `backend/fly.prod.toml`)
+Executor: claude
+Goal: When nobody uses Helmuth, neither the backend nor the database consume paid resources, and model spending has lower caps: 0.50 USD a day per site and 2 USD a day in total. Users notice no difference, apart from a slightly slower first response after a pause.
+Acceptance:
+- T28-A1 — Given the backend on with no queued jobs and no requests, when 10 minutes pass, then the worker queries the database at most once every 5 minutes, so Neon can pause.
+- T28-A2 — Given the worker waiting, when a user request creates a job (demo, baseline, "Refresh", tile), then the job starts within 2 seconds, without waiting for the periodic check.
+- T28-A3 — Given a job left halfway because the backend stopped, when the backend restarts, then the job is resumed or closed with an error as today, without waiting for a new request.
+- T28-A4 — Given the default configuration, when a site has spent 0.50 USD in the (UTC) day, or all sites together 2 USD, then the next job stops with `budget_exceeded`; after midnight UTC the same site restarts. `GET /health/budget` turns `warning` above 1 USD of global spend.
+- T28-A5 — Given the production Fly configuration, when it is read, then the machine has 512 MB without swap, suspends when it receives no requests (`auto_stop_machines = "suspend"`, `min_machines_running = 0`) and wakes on the first request.
+Out of scope: the production deploy and the test of resuming after suspension on the site (T21); moving to paid Neon or Fly plans; the messages on the page (T29).
+Log:
 - base: a5e23b8
-- caratterizzazione: f7623d3 — backend/tests/integration/test_t28_characterization.py (recupero dei job fermi, riuso del job attivo, tetti letti dalla configurazione, spesa di ieri).
-- test congelati: 5892d53 — backend/tests/integration/test_t28_spesa.py, backend/tests/unit/test_t28_config.py. Prima prova: 15 rossi (polling ogni secondo, tetti 3/50, `/health/budget` 404, `fly.prod.toml` assente), 4 verdi di guardia (A3 ×2, sito sotto il tetto, ripartenza dopo mezzanotte).
-- esecutore: claude; feat 9f0042f. Scelte: `queue.enqueue` avvisa il worker (callback registrata da `Worker.start`, `call_soon_threadsafe`); il worker si sveglia anche quando un job finisce o quando `recover_orphans` rimette in coda un job (serviva al test di T7-A4 che simula un riavvio con il worker già acceso), e in mancanza controlla il database ogni 300 s (`FALLBACK_POLL_SECONDS`); `GET /health/budget` senza autenticazione risponde `ok`/`warning` (warning da metà del tetto globale in su) senza importi; `backend/fly.prod.toml` nuovo (`helmuth-prod`). Design doc aggiornato per D22 (D10, D18, file 16 e 31, worker, DI8, DI19, DI20). `.env` locale portato a 0,5/2; segreti Fly di `helmuth-dev` aggiornati dall'utente.
-- Suite verde: backend 462, frontend 248.
-- review: correttezza OK (1 MINORE: `/health/budget` passa a `warning` già a esattamente metà tetto, `>=`, come dice il design); conformità DA SISTEMARE (1 IMPORTANTE: il design doc riportava D22 solo in parte, e il controllo di uptime ogni 5 minuti avrebbe tenuto sempre accesi Fly e Neon).
-- fix: decisione dell'utente (D25): un controllo di uptime ogni 120 minuti su `/health/budget`; design doc aggiornato (NFR disponibilità, D26, Neon sul piano gratuito, fase 11, DI25). Solo documentazione, codice invariato.
-- verifica: correttezza OK; conformità OK (rilievo risolto).
-- Rilievi MINORE (non corretti): `/health/budget` in `warning` già a esattamente metà tetto (`>=`, come il design); la riga di `GET /health` nella tabella degli endpoint (design, ~riga 833) dice ancora «usato … dal servizio di uptime esterno»: in T21 non va aggiunto un controllo su `/health` (D25).
-- chiuso: sha finale 6ae6cb6. A1–A5 soddisfatti.
+- characterization: f7623d3 — backend/tests/integration/test_t28_characterization.py (recovery of stalled jobs, reuse of the active job, caps read from configuration, yesterday's spend).
+- frozen tests: 5892d53 — backend/tests/integration/test_t28_spending.py, backend/tests/unit/test_t28_config.py. First run: 15 red (polling every second, caps 3/50, `/health/budget` 404, `fly.prod.toml` missing), 4 green guards (A3 ×2, site under the cap, restart after midnight).
+- executor: claude; feat 9f0042f. Choices: `queue.enqueue` notifies the worker (callback registered by `Worker.start`, `call_soon_threadsafe`); the worker also wakes up when a job ends or when `recover_orphans` requeues a job (needed by the T7-A4 test that simulates a restart with the worker already on), and otherwise checks the database every 300 s (`FALLBACK_POLL_SECONDS`); `GET /health/budget` without authentication answers `ok`/`warning` (warning from half the global cap up) without amounts; new `backend/fly.prod.toml` (`helmuth-prod`). Design doc updated for D22 (D10, D18, files 16 and 31, worker, DI8, DI19, DI20). Local `.env` brought to 0.5/2; `helmuth-dev` Fly secrets updated by the user.
+- Suite green: backend 462, frontend 248.
+- review: correctness OK (1 MINOR: `/health/budget` turns `warning` already at exactly half the cap, `>=`, as the design says); compliance NEEDS FIXING (1 IMPORTANT: the design doc reported D22 only partly, and an uptime check every 5 minutes would have kept Fly and Neon always on).
+- fix: user's decision (D25): an uptime check every 120 minutes on `/health/budget`; design doc updated (availability NFR, D26, Neon on the free plan, phase 11, DI25). Documentation only, code unchanged.
+- verification: correctness OK; compliance OK (finding resolved).
+- MINOR findings (not fixed): `/health/budget` in `warning` already at exactly half the cap (`>=`, as the design); the `GET /health` row in the endpoints table (design, ~line 833) still says "used … by the external uptime service": in T21 no check on `/health` should be added (D25).
+- closed: final sha 6ae6cb6. A1–A5 satisfied.
 
-## T29 · Trasparenza sui costi: chi paga e come funzionano i limiti   [fatto]
-Tipo: fetta verticale
-Fonte: Decisioni (D18); deviazione D22; «Board e UX»; Piano, `GET /api/board`
-Dipende da: T28, T22
-Codice esistente toccato: `backend/helmuth/api/board.py`, `backend/helmuth/models/budget.py`, `forge-app/static/board/src/api/`, `forge-app/static/board/src/pending/PendingBanner.tsx`, `forge-app/static/board/src/setup/SetupWizard.tsx`, `forge-app/static/board/src/review/BaselineReview.tsx`
-Esecutore: claude
-Obiettivo: Chi usa Helmuth sa, prima e durante l'uso, che il servizio è gratuito perché l'autore paga i modelli e l'infrastruttura, quali limiti di spesa ci sono, quando ripartono e quanto costa circa caricare una board. Quando un limite è raggiunto, il messaggio dice quale e quando si potrà riprendere.
-Accettazione:
-- T29-A1 — Dato un utente nel wizard iniziale o sulla board, quando apre la voce sui costi (in inglese, come il resto dell'interfaccia), allora legge che Helmuth è gratuito e che modelli e server sono pagati dall'autore, che ogni sito ha un limite di 0,50 USD al giorno e tutti i siti insieme 2 USD al giorno, che i limiti ripartono a mezzanotte UTC, e che caricare per intero una board costa circa 0,11 USD.
-- T29-A2 — Dato un sito che ha già usato i modelli oggi, quando l'utente apre la voce sui costi, allora vede la spesa di oggi del proprio sito rispetto al suo limite (es. «0.12 of 0.50 USD used today»); non vede la spesa degli altri siti.
-- T29-A3 — Dato un limite raggiunto, quando la board, il wizard o la revisione della baseline mostrano il messaggio, allora il messaggio dice se è finito il limite del sito o quello di tutti i siti, a che ora riparte (mezzanotte UTC, con l'ora locale dell'utente) e che il lavoro già fatto non si perde.
-- T29-A4 — Dato valori dei limiti cambiati nella configurazione del backend, quando l'utente apre la voce sui costi, allora vede i valori nuovi senza un nuovo deploy dell'app Forge.
-Fuori scope: limiti pagati dall'utente o chiave propria (BYOK); importi della spesa globale; storico della spesa.
-Registro:
+## T29 · Cost transparency: who pays and how the limits work   [done]
+Type: vertical slice
+Source: Decisions (D18); deviation D22; "Board and UX"; Plan, `GET /api/board`
+Depends on: T28, T22
+Existing code touched: `backend/helmuth/api/board.py`, `backend/helmuth/models/budget.py`, `forge-app/static/board/src/api/`, `forge-app/static/board/src/pending/PendingBanner.tsx`, `forge-app/static/board/src/setup/SetupWizard.tsx`, `forge-app/static/board/src/review/BaselineReview.tsx`
+Executor: claude
+Goal: Whoever uses Helmuth knows, before and during use, that the service is free because the author pays for models and infrastructure, what spending limits there are, when they restart and roughly how much loading a board costs. When a limit is reached, the message says which one and when it will be possible to resume.
+Acceptance:
+- T29-A1 — Given a user in the initial wizard or on the board, when they open the costs item (in English, like the rest of the interface), then they read that Helmuth is free and that models and servers are paid by the author, that every site has a limit of 0.50 USD a day and all sites together 2 USD a day, that the limits restart at midnight UTC, and that fully loading a board costs about 0.11 USD.
+- T29-A2 — Given a site that has already used the models today, when the user opens the costs item, then they see their own site's spend today against its limit (e.g. "0.12 of 0.50 USD used today"); they don't see the other sites' spend.
+- T29-A3 — Given a limit reached, when the board, the wizard or the baseline review show the message, then the message says whether the site's limit or that of all sites ran out, at what time it restarts (midnight UTC, with the user's local time) and that work already done is not lost.
+- T29-A4 — Given limit values changed in the backend configuration, when the user opens the costs item, then they see the new values without a new deploy of the Forge app.
+Out of scope: user-paid limits or own key (BYOK); global spend amounts; spend history.
+Log:
 - base: 1865fd8
-- caratterizzazione: 336391e — backend/tests/integration/test_t29_characterization.py, forge-app/static/board/src/pending/T29Characterization.test.tsx.
-- test congelati: a5062f2 — backend/tests/integration/test_t29_trasparenza_costi.py, forge-app/static/board/src/pending/T29Trasparenza.test.tsx. Prima prova: backend 10 rossi (manca `budget` nella risposta della board), frontend 10 rossi (manca la voce sui costi; il messaggio del tetto non dice quale limite, quando riparte e che il lavoro resta).
-- D26 accettata dall'utente (fuso orario del test fissato passando da `globalThis`).
-- esecutore: claude; feat 0673124. Scelte: `GET /api/board` porta sempre `budget` (`tenant_limit_usd`, `global_limit_usd`, `tenant_spent_usd` del solo sito, `exhausted`: `tenant`/`global`/null, `resets_at` = prossima mezzanotte UTC), anche senza board, così il wizard lo usa; nessun importo della spesa globale. Frontend: `costs/Costs.tsx` con il pulsante «Costs and limits» (nel wizard e nel banner della board) e `budgetLimitMessage` usato da banner, wizard (demo fermata) e revisione della baseline; il costo di 0,11 USD per board è fisso nel testo. Il vecchio messaggio «Daily model spending limit reached.» è sostituito.
-- Suite verde: backend 478, frontend 264; build dell'app ok.
-- review: correttezza OK (1 MINORE: `check()` duplicava il calcolo della spesa di `status()`); conformità DA SISTEMARE (2 IMPORTANTE: design doc non aggiornato con `budget` e la voce sui costi; con il tetto già raggiunto, le richieste respinte con 429 da «Load the demo», «Retry extraction» e «Refresh» mostravano solo il messaggio generico).
-- fix 25d8f8e: `BudgetExceeded` porta il limite finito e il 429 lo espone in `detail.limit`; `budgetErrorMessage` usa il messaggio completo nel wizard, nella revisione della baseline e nel banner; `check()` usa `status()` (risolve anche il MINORE di correttezza); tolta la voce `budget_exceeded` ormai inutile da `JOB_ERRORS`; design doc aggiornato (`budget` in `GET /api/board`, `detail.limit` del 429, «Costi e limiti» in «Board e UX»). Test nuovi: `backend/tests/integration/test_t29_budget_error.py`, `forge-app/static/board/src/costs/BudgetError.test.tsx`. Suite verde: backend 480, frontend 266.
-- verifica: correttezza OK; conformità OK (rilievi risolti).
-- Rilievi MINORE (non corretti): se il caricamento della bozza nella revisione della baseline ricevesse un 429, il messaggio non mostrerebbe l'ora locale (il budget passato è nullo; caso raro, la lettura della bozza non spende); il 429 del banner e della revisione della baseline non ha un test proprio (stesso helper del wizard, che è testato).
-- chiuso: sha finale 25d8f8e. A1–A4 soddisfatti.
+- characterization: 336391e — backend/tests/integration/test_t29_characterization.py, forge-app/static/board/src/pending/T29Characterization.test.tsx.
+- frozen tests: a5062f2 — backend/tests/integration/test_t29_cost_transparency.py, forge-app/static/board/src/pending/T29Transparency.test.tsx. First run: backend 10 red (`budget` missing from the board response), frontend 10 red (costs item missing; the cap message doesn't say which limit, when it restarts and that work is kept).
+- D26 accepted by the user (the test's time zone set through `globalThis`).
+- executor: claude; feat 0673124. Choices: `GET /api/board` always carries `budget` (`tenant_limit_usd`, `global_limit_usd`, `tenant_spent_usd` of the site only, `exhausted`: `tenant`/`global`/null, `resets_at` = next midnight UTC), even without a board, so the wizard uses it; no global spend amount. Frontend: `costs/Costs.tsx` with the "Costs and limits" button (in the wizard and in the board banner) and `budgetLimitMessage` used by banner, wizard (stopped demo) and baseline review; the 0.11 USD per board cost is fixed in the text. The old "Daily model spending limit reached." message is replaced.
+- Suite green: backend 478, frontend 264; app build ok.
+- review: correctness OK (1 MINOR: `check()` duplicated `status()`'s spend computation); compliance NEEDS FIXING (2 IMPORTANT: design doc not updated with `budget` and the costs item; with the cap already reached, the requests rejected with 429 by "Load the demo", "Retry extraction" and "Refresh" showed only the generic message).
+- fix 25d8f8e: `BudgetExceeded` carries the exhausted limit and the 429 exposes it in `detail.limit`; `budgetErrorMessage` uses the full message in the wizard, in the baseline review and in the banner; `check()` uses `status()` (also resolves the correctness MINOR); removed the now useless `budget_exceeded` entry from `JOB_ERRORS`; design doc updated (`budget` in `GET /api/board`, `detail.limit` of the 429, "Costs and limits" in "Board and UX"). New tests: `backend/tests/integration/test_t29_budget_error.py`, `forge-app/static/board/src/costs/BudgetError.test.tsx`. Suite green: backend 480, frontend 266.
+- verification: correctness OK; compliance OK (findings resolved).
+- MINOR findings (not fixed): if loading the draft in the baseline review received a 429, the message wouldn't show the local time (the budget passed is null; rare case, reading the draft doesn't spend); the 429 of the banner and of the baseline review has no test of its own (same helper as the wizard, which is tested).
+- closed: final sha 25d8f8e. A1–A4 satisfied.
 
 ---
 
-## Copertura
-| Sezione del doc | Requisito | Ticket |
+## Coverage
+| Doc section | Requirement | Tickets |
 |---|---|---|
-| Goals, G1 | App installabile, demo caricata entro 15 minuti senza credenziali | T6, T21 |
-| Goals, G2 | Baseline con citazione verificata, revisione, recall ≥ 0,8 e precision ≥ 0,7 | T2, T3, T11 |
-| Goals, G3 | Drift sulle tre fonti, recall ≥ 0,7, al massimo 3 falsi drift | T7, T9, T10, T11 |
-| Goals, G4 | Transizioni provvisorie con conferma o correzione ed esempi etichettati | T7, T8 |
-| Goals, G5 | Board su un solo schermo, timeline, pannello della pedina | T4, T14 |
-| Goals, G6 | Tre azioni di riallineamento con anteprima e conferma | T12, T13 |
-| Goals, G7 | Agente Rovo con `check_against_spec`; pannello della issue | T15, T18 |
-| Goals, G8 | Teamwork Graph sul sito di sviluppo | T20 |
-| Goals, G9 | Video demo | — (attività manuale, Domande aperte) |
-| D28 | Fonti della tile con ricerca, Browse e link incollati | T27 |
-| Non-Goals | Una board per sito, un repository; tile non modificabili; niente lettura del codice; nessuna scrittura senza anteprima | T1, T9, T12, T13, T16 |
-| Decisioni, D1 | Solo replay, unico trigger la disinstallazione | T7, T19 |
-| Decisioni, D2, D10 | Backend FastAPI in container sempre acceso, Postgres con pgvector | T0, T1, T21 |
-| Decisioni, D3 | Client compatibile OpenAI configurabile per livello | T2 |
-| Decisioni, D4, D5 | Rinviate da D16 | — (rinviate) |
-| Decisioni, D6 | Board in pagina di progetto; repository con token cifrato in sola lettura | T1, T9 |
-| Decisioni, D7 | Rovo e MCP in sola lettura; conferme e riallineamenti solo dalla board | T15, T17, T12 |
-| Decisioni, D8 | Notifiche solo nella board e via `list_pending_transitions` | T7, T15 |
-| Decisioni, D9 | Passo della timeline = fatto; barre per giorno | T14 |
-| Decisioni, D11 | Ordine di taglio dello scope al 16 dicembre | T16, T17, T18 (ordinati per ultimi) |
-| Decisioni, D12 | `realignment_stale` senza annullamento automatico | T12 |
-| Decisioni, D13 | Pannello della issue con cache | T18 |
-| Decisioni, D14 | Teamwork Graph con ripiego sugli identificativi | T0, T9, T20 |
-| Decisioni, D15 | Verifica del token del repository | T0, T9 |
-| Decisioni, D16 | Solo giudice, retrieval top-K | T7 |
-| Decisioni, D17 | Progetto demo caricato dall'app, date simulate | T5, T6 |
-| Decisioni, D10 | Container di produzione che si sospende quando non serve (D22) | T28, T21 |
-| Decisioni, D18 | Tetto di spesa per sito (0,50 USD) e globale (2 USD), mail a metà tetto, trasparenza verso l'utente (D22) | T2, T28, T29, T21 |
-| Decisioni, D19 | Regole di dominio (sostituita, rovine, Accetta, tile cancellate) | T4, T12, T16 |
-| Decisioni, D20 | Tempo zero; eventi precedenti scartati | T3, T7 |
-| Decisioni, D21 | Modifiche umane alla spec escluse; «aggiorna la spec» aggiorna il testo | T9, T13 |
-| Decisioni, D22 | Parte di taratura e parte di misura | T5, T11 |
-| Decisioni, D23 | Letture col token di sistema, scritture col token dell'utente, token MCP solo per amministratori | T12, T13, T17 |
-| Decisioni, D24 | Decisione nuova solo da cambiamento definitivo e confermata dal giudice | T10 |
-| Decisioni, D25 | Modulo Confluence, verifica, ripiego senza «aggiorna la spec» | T0, T6, T13 |
-| Decisioni, D26 | Deploy bloccati, riavvio, controllo esterno, backup | T21 |
-| Decisioni, D27 | Board componibile: piano senza bordi, crescita delle tile, nuovo pannello, editor, spostamento delle tile | T24, T25, T16, T26 |
-| CUJ 1 | Creare la board e fissare la baseline | T1, T2, T3, T20 |
-| CUJ 2 | Aggiornare la board | T7, T9 |
-| CUJ 3 | Confermare o correggere | T8 |
-| CUJ 4 | Riallineare | T12, T13 |
+| Goals, G1 | Installable app, demo loaded within 15 minutes without credentials | T6, T21 |
+| Goals, G2 | Baseline with verified quote, review, recall ≥ 0.8 and precision ≥ 0.7 | T2, T3, T11 |
+| Goals, G3 | Drift on the three sources, recall ≥ 0.7, at most 3 false drifts | T7, T9, T10, T11 |
+| Goals, G4 | Provisional transitions with confirmation or correction and labelled examples | T7, T8 |
+| Goals, G5 | Board on a single screen, timeline, pawn panel | T4, T14 |
+| Goals, G6 | Three realignment actions with preview and confirmation | T12, T13 |
+| Goals, G7 | Rovo agent with `check_against_spec`; issue panel | T15, T18 |
+| Goals, G8 | Teamwork Graph on the development site | T20 |
+| Goals, G9 | Demo video | — (manual activity, Open questions) |
+| D28 | Tile sources with search, Browse and pasted links | T27 |
+| Non-Goals | One board per site, one repository; tiles not editable; no code reading; no write without preview | T1, T9, T12, T13, T16 |
+| Decisions, D1 | Replay only, the only trigger is uninstallation | T7, T19 |
+| Decisions, D2, D10 | FastAPI backend in an always-on container, Postgres with pgvector | T0, T1, T21 |
+| Decisions, D3 | OpenAI-compatible client configurable per tier | T2 |
+| Decisions, D4, D5 | Deferred by D16 | — (deferred) |
+| Decisions, D6 | Board in a project page; repository with an encrypted read-only token | T1, T9 |
+| Decisions, D7 | Read-only Rovo and MCP; confirmations and realignments only from the board | T15, T17, T12 |
+| Decisions, D8 | Notifications only on the board and via `list_pending_transitions` | T7, T15 |
+| Decisions, D9 | Timeline step = fact; per-day bars | T14 |
+| Decisions, D11 | Scope cut order on 16 December | T16, T17, T18 (ordered last) |
+| Decisions, D12 | `realignment_stale` without automatic undo | T12 |
+| Decisions, D13 | Issue panel with cache | T18 |
+| Decisions, D14 | Teamwork Graph with fallback on identifiers | T0, T9, T20 |
+| Decisions, D15 | Repository token check | T0, T9 |
+| Decisions, D16 | Judge only, top-K retrieval | T7 |
+| Decisions, D17 | Demo project loaded by the app, simulated dates | T5, T6 |
+| Decisions, D10 | Production container that suspends when not needed (D22) | T28, T21 |
+| Decisions, D18 | Spending cap per site (0.50 USD) and global (2 USD), email at half the cap, transparency toward the user (D22) | T2, T28, T29, T21 |
+| Decisions, D19 | Domain rules (superseded, ruins, Accept, deleted tiles) | T4, T12, T16 |
+| Decisions, D20 | Time zero; earlier events discarded | T3, T7 |
+| Decisions, D21 | Human spec edits excluded; "update the spec" updates the text | T9, T13 |
+| Decisions, D22 | Tuning part and test part | T5, T11 |
+| Decisions, D23 | Reads with the system token, writes with the user's token, MCP tokens only for administrators | T12, T13, T17 |
+| Decisions, D24 | New decision only from a final change and confirmed by the judge | T10 |
+| Decisions, D25 | Confluence module, check, fallback without "update the spec" | T0, T6, T13 |
+| Decisions, D26 | Frozen deploys, restart, external check, backups | T21 |
+| Decisions, D27 | Composable board: borderless plane, tile growth, new panel, editor, tile moves | T24, T25, T16, T26 |
+| CUJ 1 | Create the board and set the baseline | T1, T2, T3, T20 |
+| CUJ 2 | Refresh the board | T7, T9 |
+| CUJ 3 | Confirm or correct | T8 |
+| CUJ 4 | Realign | T12, T13 |
 | CUJ 5 | Timeline | T14 |
 | CUJ 6 | Rovo | T15 |
-| CUJ 7 | Installazione del giudice | T6, T21 |
-| CUJ 8 | Creare, cancellare o spostare una tile, o spostare una pedina | T4, T16, T26 |
-| CUJ 9 | Contraddizione nella issue | T18 |
-| Non-Functional Requirements, sicurezza e privacy | FIT, filtro per tenant, token cifrati e hash, testi normalizzati, prompt injection, disinstallazione, dati personali | T0, T1, T2, T9, T17, T19 |
-| Non-Functional Requirements, costi e latenza | Replay sotto 10 minuti e 2 USD, misurati; database e backend fermi quando non servono | T11, T28 |
-| Non-Functional Requirements, disponibilità e rilascio | Uptime esterno, ambienti development e production, migrazioni | T0, T21 |
-| Riferimento di dominio, Classificazione della relazione | Etichette risultanti, regola dell'impegno, aggregazione | T7, T9 |
-| Riferimento di dominio, Board e UX | Biomi, set di pedine, palette, stati delle pedine | T4 |
-| Piano, «API del backend» (errori) | Forma unica degli errori e codici | T1 (forma), ogni ticket per i suoi codici |
+| CUJ 7 | Judge's installation | T6, T21 |
+| CUJ 8 | Create, delete or move a tile, or move a pawn | T4, T16, T26 |
+| CUJ 9 | Contradiction in the issue | T18 |
+| Non-Functional Requirements, security and privacy | FIT, tenant filter, encrypted and hashed tokens, normalized texts, prompt injection, uninstallation, personal data | T0, T1, T2, T9, T17, T19 |
+| Non-Functional Requirements, cost and latency | Replay under 10 minutes and 2 USD, measured; database and backend stopped when not needed | T11, T28 |
+| Non-Functional Requirements, availability and release | External uptime, development and production environments, migrations | T0, T21 |
+| Domain reference, Relation classification | Resulting labels, commitment rule, aggregation | T7, T9 |
+| Domain reference, Board and UX | Biomes, pawn sets, palette, pawn states | T4 |
+| Plan, "Backend API" (errors) | Single error shape and codes | T1 (shape), every ticket for its codes |
 
-## Domande aperte
-- **«Correggi il collegamento» del primo contatto (D27)** — rinviata dall'utente il 2026-12-11: niente ticket per ora.
-- **Video (G9)** — risolta: niente ticket, il video resta un'attività manuale dopo T21.
-- **Nome (Q11)** — risolta: si controlla in T0 con `forge register`; se il nome è preso, T0 va in `attesa-umano` per la scelta di un nome nuovo.
-- **Paginazione del Teamwork Graph (passo futuro, deciso dall'utente il 2026-12-18)** — le query persistite (`issue_pages`, `issue_people`, `repo_pull_requests` in `ingest/twg.py`) chiedono una sola pagina di 25 righe, il massimo ammesso, senza seguire `pageInfo.endCursor`; le query curate per issue idem. Per Ledgerly basta (4 pagine, 12 PR), su progetti grandi si perdono archi (già oggi gli archi issue → persona si fermano a 25). Da fare dopo T21: ciclo con `after` finché `hasNextPage`, con un tetto di pagine. Va citato tra i limiti nel README di T21.
+## Open questions
+- **"Fix the link" for first contact (D27)** — deferred by the user on 2026-12-11: no ticket for now.
+- **Video (G9)** — resolved: no ticket, the video stays a manual activity after T21.
+- **Name (Q11)** — resolved: checked in T0 with `forge register`; if the name is taken, T0 goes to `awaiting-human` to choose a new name.
+- **Teamwork Graph paging (future step, decided by the user on 2026-12-18)** — the persisted queries (`issue_pages`, `issue_people`, `repo_pull_requests` in `ingest/twg.py`) ask for a single page of 25 rows, the maximum allowed, without following `pageInfo.endCursor`; the curated per-issue queries likewise. For Ledgerly it's enough (4 pages, 12 PRs), on large projects edges are lost (already today the issue → person edges stop at 25). To do after T21: a loop with `after` while `hasNextPage`, with a cap on pages. To be cited among the limits in T21's README.
 
-## Deviazioni
-### D1 · T0 · Ambiente di sviluppo su Fly che si spegne quando non serve   [accettata]
-Il design dice: container sempre acceso con `min_machines_running = 1` (D10, file 16), senza distinguere sviluppo e produzione.
-La realtà: il piano Free di Fly include 5 USD al mese; due macchine sempre accese li superano e, oltre la soglia, si paga tutto il mese. Il backend appena avviato occupa circa 134 MB.
-Proposta: `helmuth-dev` con 256 MB, `auto_stop_machines = "stop"`, `min_machines_running = 0` e 256 MB di swap; `helmuth-prod` con 512 MB sempre accesa, creata in T21. Limite: in sviluppo un job lungo si può interrompere se la macchina si spegne.
-Impatto: file 16 (`fly.toml`, un file per ambiente), T21. Decisione dell'utente del 2026-12-09: accettata. Design doc aggiornato (D10, file 16).
+## Deviations
+### D1 · T0 · Development environment on Fly that shuts down when not needed   [accepted]
+The design says: an always-on container with `min_machines_running = 1` (D10, file 16), without distinguishing development and production.
+Reality: Fly's Free plan includes 5 USD a month; two always-on machines exceed it and, beyond the threshold, the whole month is paid. The freshly started backend takes about 134 MB.
+Proposal: `helmuth-dev` with 256 MB, `auto_stop_machines = "stop"`, `min_machines_running = 0` and 256 MB of swap; `helmuth-prod` with 512 MB always on, created in T21. Limit: in development a long job may be interrupted if the machine stops.
+Impact: file 16 (`fly.toml`, one file per environment), T21. User's decision of 2026-12-09: accepted. Design doc updated (D10, file 16).
 
-### D2 · T0 · Disinstallazione con `preUninstall` invece del trigger   [accettata]
-Il design dice: trigger sull'evento di disinstallazione dell'app verso `/forge/uninstalled`; se l'evento non c'è, il modulo si toglie e vale la pulizia dei siti inattivi (file 3, file 35d, DI44).
-La realtà: l'evento di disinstallazione non esiste (documentazione Forge, FRGE-1246). Esiste il modulo `preUninstall`, che con un `endpoint` chiama il remote prima della disinstallazione, con FIT valido e `app.installation.id`; provato sul sito di sviluppo. Non blocca la disinstallazione: se il backend è giù in quel momento, i dati restano.
-Proposta: tenere `preUninstall` (già nel manifest) come via principale per cancellare i dati del sito in T19, con `PURGE_INACTIVE_ENABLED=false`; valutare in T19 se accendere comunque la pulizia dei siti inattivi come rete di sicurezza.
-Impatto: file 3, file 35 (`lifecycle.py`), file 35d, DI44, T19. T0 non ne dipende.
-Decisione dell'utente del 2026-12-09: accettata; `preUninstall` e `PURGE_INACTIVE_ENABLED=false`; in T19 si valuta se accendere anche la pulizia come rete di sicurezza. Design doc aggiornato (D1, componenti, file 3, 35c, 35d, NFR, DI44).
+### D2 · T0 · Uninstallation with `preUninstall` instead of the trigger   [accepted]
+The design says: trigger on the app's uninstall event to `/forge/uninstalled`; if the event doesn't exist, the module is removed and the cleanup of inactive sites applies (file 3, file 35d, DI44).
+Reality: the uninstall event doesn't exist (Forge documentation, FRGE-1246). There is the `preUninstall` module, which with an `endpoint` calls the remote before uninstallation, with a valid FIT and `app.installation.id`; tested on the development site. It doesn't block uninstallation: if the backend is down at that moment, the data remains.
+Proposal: keep `preUninstall` (already in the manifest) as the main way to delete the site's data in T19, with `PURGE_INACTIVE_ENABLED=false`; assess in T19 whether to switch on the cleanup of inactive sites anyway as a safety net.
+Impact: file 3, file 35 (`lifecycle.py`), file 35d, DI44, T19. T0 doesn't depend on it.
+User's decision of 2026-12-09: accepted; `preUninstall` and `PURGE_INACTIVE_ENABLED=false`; in T19 we assess whether to also switch on the cleanup as a safety net. Design doc updated (D1, components, files 3, 35c, 35d, NFR, DI44).
 
-### D4 · T0 · Due verifiche del giorno 1 rinviate ai ticket che le usano   [accettata]
-Il design dice: alla fase 1 si verificano anche la forma del payload delle action Rovo e la lettura dei commenti delle PR con il token del repository (fase 1, file 3, D15).
-La realtà: il payload Rovo richiede i moduli `rovo:action` e una domanda all'agente; la PR di prova non ha commenti pubblicati. Gli endpoint rispondono (path completo di `invokeRemote` funziona; `/pullrequests/{id}/comments` risponde 200).
-Proposta: verificare il payload Rovo all'inizio di T15 e il contenuto dei commenti delle PR all'inizio di T9.
-Impatto: T9, T15. Decisione dell'utente del 2026-12-09: accettata.
+### D4 · T0 · Two day 1 checks deferred to the tickets that use them   [accepted]
+The design says: in phase 1 the shape of the Rovo action payload and the reading of PR comments with the repository token are also checked (phase 1, file 3, D15).
+Reality: the Rovo payload requires the `rovo:action` modules and a question to the agent; the test PR has no published comments. The endpoints answer (`invokeRemote`'s full path works; `/pullrequests/{id}/comments` answers 200).
+Proposal: check the Rovo payload at the start of T15 and the content of PR comments at the start of T9.
+Impact: T9, T15. User's decision of 2026-12-09: accepted.
 
-### D3 · T0 · Scadenza delle richieste sincrone sotto i 20 secondi   [accettata]
-Il design dice: nelle richieste sincrone le chiamate ai modelli hanno una scadenza complessiva di 20 secondi, sotto il timeout di Forge Remote, stimato intorno ai 25 (DI43, «API del backend»).
-La realtà: dalla pagina Helmuth una risposta del backend dopo 10 secondi arriva; una dopo 20 secondi non arriva (il backend risponde 200, la pagina resta appesa e poi fallisce). Il limite effettivo sta tra 10 e 20 secondi, oppure la risposta oltre una certa durata si perde.
-Proposta: scadenza complessiva di 12 secondi per le chiamate sincrone ai modelli (un solo nuovo tentativo dentro quel limite) e un timeout lato pagina, così la UI riceve sempre un errore nella forma prevista; rimisurare il limite esatto quando si scrive il primo endpoint sincrono.
-Impatto: DI43, «API del backend» (paragrafo sulle richieste sincrone), T13 (anteprima di `update_spec`), T15 (Rovo), T17 (MCP), T18 (pannello della issue). T0 non ne dipende.
-Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata la proposta (12 secondi complessivi, un solo nuovo tentativo, errore nella forma prevista oltre il limite). Design doc aggiornato (paragrafo sulle richieste sincrone e DI43). Il limite esatto si rimisura sul sito quando esiste il primo endpoint sincrono.
+### D3 · T0 · Timeout of synchronous requests under 20 seconds   [accepted]
+The design says: in synchronous requests model calls have an overall deadline of 20 seconds, below the Forge Remote timeout, estimated around 25 (DI43, "Backend API").
+Reality: from the Helmuth page a backend response after 10 seconds arrives; one after 20 seconds doesn't (the backend answers 200, the page hangs and then fails). The actual limit is between 10 and 20 seconds, or the response beyond a certain duration is lost.
+Proposal: overall deadline of 12 seconds for synchronous model calls (a single retry within that limit) and a page-side timeout, so the UI always receives an error in the expected shape; remeasure the exact limit when writing the first synchronous endpoint.
+Impact: DI43, "Backend API" (paragraph on synchronous requests), T13 (`update_spec` preview), T15 (Rovo), T17 (MCP), T18 (issue panel). T0 doesn't depend on it.
+Master's decision of 2026-12-10, with the user's authorization to choose the recommended option overnight: proposal accepted (12 seconds overall, a single retry, error in the expected shape beyond the limit). Design doc updated (paragraph on synchronous requests and DI43). The exact limit is remeasured on the site when the first synchronous endpoint exists.
 
-### D5 · T1 · Due test congelati di T1 sono sbagliati   [accettata]
-Il design dice: i test di accettazione verificano il comportamento; `GET /api/board?projectKey=` porta la chiave del progetto nella query string («API del backend»), e così la chiamano i test del backend.
-La realtà: (1) la fixture `pg` di `backend/tests/integration/conftest.py` svuota il database con `handle.rows("TRUNCATE …")`, che prova a leggere righe da un comando che non ne restituisce: tutti e 10 i test d'integrazione si fermano con `ResourceClosedError` prima di partire, qualunque sia il codice. (2) In `SetupWizard.test.tsx` la funzione `calls()` confronta il percorso esatto `/api/board`, mentre la pagina chiama `/api/board?projectKey=HELM`; `invokeRemote` non ha un campo per la query, quindi l'unico modo di far passare il test sarebbe spostare la chiave in un header, contro il design e i test del backend.
-Proposta: due correzioni di una riga nei test, senza cambiare cosa verificano: (1) eseguire il `TRUNCATE` con `engine.begin()` e `execute`, senza leggere righe; (2) in `calls()` confrontare il percorso senza la query string (`c.path.split('?')[0] === path`). Provate: con entrambe passano tutti i test.
-Impatto: solo T1 (file di test congelati al commit 4e99f34).
-Decisione dell'utente del 2026-12-09: accettata, correggere i due test come proposto.
+### D5 · T1 · Two T1 frozen tests are wrong   [accepted]
+The design says: the acceptance tests check behaviour; `GET /api/board?projectKey=` carries the project key in the query string ("Backend API"), and that's how the backend tests call it.
+Reality: (1) the `pg` fixture of `backend/tests/integration/conftest.py` empties the database with `handle.rows("TRUNCATE …")`, which tries to read rows from a command that returns none: all 10 integration tests stop with `ResourceClosedError` before starting, whatever the code. (2) In `SetupWizard.test.tsx` the `calls()` function compares the exact path `/api/board`, while the page calls `/api/board?projectKey=HELM`; `invokeRemote` has no field for the query, so the only way to make the test pass would be moving the key into a header, against the design and the backend tests.
+Proposal: two one-line fixes in the tests, without changing what they check: (1) run the `TRUNCATE` with `engine.begin()` and `execute`, without reading rows; (2) in `calls()` compare the path without the query string (`c.path.split('?')[0] === path`). Tried: with both all tests pass.
+Impact: only T1 (test files frozen at commit 4e99f34).
+User's decision of 2026-12-09: accepted, fix the two tests as proposed.
 
-### D6 · T4 · Un test congelato del layout si contraddice   [accettata]
-Il design dice: la griglia della tile ha 5 slot e passa a 10, 15… (file 22); T4-A4: «più di 5 pedine → 10 slot».
-La realtà: in `backend/tests/unit/test_layout_slots.py` (congelato in 529fe32) `slot_capacity([0..4]) == 5` ma `slot_capacity(list(range(10))) == 15`: con 5 pedine la griglia resta a 5, con 10 pedine dovrebbe passare a 15. Nessuna regola soddisfa entrambe; gli altri test (anche `HexBoard.test.tsx`) seguono la regola «5 fino a 5 pedine, 10 fino a 10, poi 15».
-Proposta: correggere quella riga in `slot_capacity(list(range(11))) == 15` (11 pedine → 15 slot) e aggiungere `slot_capacity(list(range(10))) == 10`.
-Impatto: solo T4.
-Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.
+### D6 · T4 · A frozen layout test contradicts itself   [accepted]
+The design says: the tile's grid has 5 slots and goes to 10, 15… (file 22); T4-A4: "more than 5 pawns → 10 slots".
+Reality: in `backend/tests/unit/test_layout_slots.py` (frozen at 529fe32) `slot_capacity([0..4]) == 5` but `slot_capacity(list(range(10))) == 15`: with 5 pawns the grid stays at 5, with 10 pawns it should go to 15. No rule satisfies both; the other tests (including `HexBoard.test.tsx`) follow the rule "5 up to 5 pawns, 10 up to 10, then 15".
+Proposal: fix that line to `slot_capacity(list(range(11))) == 15` (11 pawns → 15 slots) and add `slot_capacity(list(range(10))) == 10`.
+Impact: only T4.
+User's decision of 2026-12-09: accepted, fix the test as proposed.
 
-### D7 · T4 · Import inutilizzato in tre test congelati   [accettata]
-Il design dice: lint e build (`npm run lint`, `npm run build` con `noUnusedLocals`) devono passare.
-La realtà: `HexBoard.test.tsx`, `Pawn.test.tsx` e `PawnPanel.test.tsx` (congelati in 529fe32) importano `bridgeMock` senza usarlo: lint e build falliscono qualunque sia il codice. Segnalato da Antigravity (tentativo 2, esito DEVIAZIONE), verificato dal master.
-Proposta: togliere `bridgeMock` dall'import alla riga 3 dei tre file.
-Impatto: solo T4.
-Decisione dell'utente del 2026-12-09: accettata; tenere il codice di Antigravity e rimandarlo una volta a correggere l'errore di lint in `PawnPanel.tsx`.
+### D7 · T4 · Unused import in three frozen tests   [accepted]
+The design says: lint and build (`npm run lint`, `npm run build` with `noUnusedLocals`) must pass.
+Reality: `HexBoard.test.tsx`, `Pawn.test.tsx` and `PawnPanel.test.tsx` (frozen at 529fe32) import `bridgeMock` without using it: lint and build fail whatever the code. Reported by Antigravity (attempt 2, outcome DEVIATION), verified by the master.
+Proposal: remove `bridgeMock` from the import on line 3 of the three files.
+Impact: only T4.
+User's decision of 2026-12-09: accepted; keep Antigravity's code and send it back once to fix the lint error in `PawnPanel.tsx`.
 
-### D8 · T5 · Stile del test congelato dello scenario   [accettata]
-Il design dice: `ruff check` del backend deve passare (Verification Plan).
-La realtà: `backend/tests/unit/test_scenario.py` (congelato in c140dda) usa `dt.timezone.utc`, che ruff segnala (UP017).
-Proposta: sostituire con `dt.UTC`; il comportamento non cambia.
-Impatto: solo T5.
-Decisione dell'utente del 2026-12-09: accettata.
+### D8 · T5 · Style of the scenario's frozen test   [accepted]
+The design says: the backend's `ruff check` must pass (Verification Plan).
+Reality: `backend/tests/unit/test_scenario.py` (frozen at c140dda) uses `dt.timezone.utc`, which ruff flags (UP017).
+Proposal: replace with `dt.UTC`; behaviour doesn't change.
+Impact: only T5.
+User's decision of 2026-12-09: accepted.
 
-### D9 · T6 · Formato di `helmuth.demo_version_dates`   [accettata]
-Il design dice: la proprietà è una «mappa numero di versione → data» (file 26, Confluence).
-La realtà: il test congelato di T6 (`test_load_demo.py`) e il codice la scrivono come elenco di date nell'ordine delle versioni; l'informazione è la stessa.
-Proposta: tenere l'elenco e aggiornare il design doc.
-Impatto: T9 (download delle versioni Confluence nel replay).
-Decisione dell'utente del 2026-12-09: accettata; design doc aggiornato (file 26).
+### D9 · T6 · Format of `helmuth.demo_version_dates`   [accepted]
+The design says: the property is a "version number → date map" (file 26, Confluence).
+Reality: T6's frozen test (`test_load_demo.py`) and the code write it as a list of dates in version order; the information is the same.
+Proposal: keep the list and update the design doc.
+Impact: T9 (download of Confluence versions in the replay).
+User's decision of 2026-12-09: accepted; design doc updated (file 26).
 
-### D10 · T8 · Due errori nel test congelato delle transizioni   [accettata]
-Il design dice: nella correzione `tile_id` nullo vuol dire «Altro» (riga `transition_reviewed`); la conferma di `superseded` dà alla pedina `new_statement` (D19).
-La realtà: in `backend/tests/integration/replay/test_transitions.py` (congelato in ef070dc) (1) l'helper `_correct` invia di default `tile_id: None` a una pedina che sta in «Data model», quindi ogni correzione sposta la pedina in «Altro», ma `test_T8_A2_la_correzione_salva_un_esempio_etichettato_di_tipo_relation` pretende nessun esempio `tile`; (2) `test_T8_A3_dopo_aver_riletto_la_transizione_la_conferma_riesce` dopo la conferma della sostituzione cerca la pedina con `stack.postgres()`, che filtra per il testo vecchio.
-Proposta: (1) in `_correct` usare come predefinito la tile attuale della pedina (`stack.postgres()["tile_id"]`), come fa la UI che precompila il form; (2) in quel test leggere la decisione da `stack.board()["decisions"]` e verificare anche che il testo sia diventato «MongoDB is the primary database».
-Impatto: solo T8.
-Decisione dell'utente del 2026-12-09: accettata, correggere il test come proposto.
+### D10 · T8 · Two errors in the transitions' frozen test   [accepted]
+The design says: in a correction a null `tile_id` means "Other" (`transition_reviewed` row); confirming `superseded` gives the pawn `new_statement` (D19).
+Reality: in `backend/tests/integration/replay/test_transitions.py` (frozen at ef070dc) (1) the `_correct` helper sends by default `tile_id: None` to a pawn that sits in "Data model", so every correction moves the pawn to "Other", but `test_T8_A2_correction_saves_labelled_example_of_kind_relation` expects no `tile` example; (2) `test_T8_A3_after_rereading_transition_confirm_succeeds` after confirming the replacement looks for the pawn with `stack.postgres()`, which filters on the old text.
+Proposal: (1) in `_correct` use the pawn's current tile as default (`stack.postgres()["tile_id"]`), as the UI does when it prefills the form; (2) in that test read the decision from `stack.board()["decisions"]` and also check that the text became "MongoDB is the primary database".
+Impact: only T8.
+User's decision of 2026-12-09: accepted, fix the test as proposed.
 
-### D11 · T8 · Campi in più nel fatto `transition_reviewed`   [accettata]
-Il design dice: `transition_reviewed` porta `transition_id`, `outcome` e i campi `corrected_*` (tabella «Event store: tipi di fatto»).
-La realtà: per tenere pura la proiezione il fatto porta anche `decision_id`, `confirmed_state` e `new_statement` (stato e testo resi definitivi alla conferma, copiati dall'ultimo fatto della transizione) e `dismissed_at` (decisione `emerged` tolta dalla board). Il master l'aveva permesso nel task di Antigravity senza registrarlo; segnalato dal revisore di conformità.
-Proposta: tenere i campi e aggiornare la riga del design doc.
-Impatto: T10 (`dismissed_at`), T12, T13. Decisione del master del 2026-12-09, nel giro di fix di T8 (scelta di documentazione, nessun cambio di comportamento): design doc aggiornato.
+### D11 · T8 · Extra fields in the `transition_reviewed` fact   [accepted]
+The design says: `transition_reviewed` carries `transition_id`, `outcome` and the `corrected_*` fields ("Event store: fact types" table).
+Reality: to keep the projection pure the fact also carries `decision_id`, `confirmed_state` and `new_statement` (state and text made final on confirmation, copied from the transition's last fact) and `dismissed_at` (`emerged` decision removed from the board). The master had allowed it in Antigravity's task without recording it; flagged by the compliance reviewer.
+Proposal: keep the fields and update the design doc's row.
+Impact: T10 (`dismissed_at`), T12, T13. Master's decision of 2026-12-09, in T8's fix round (documentation choice, no behaviour change): design doc updated.
 
-### D12 · T9 · Arco `pr_commit` tra una PR e il suo commit di merge   [accettata]
-Il design dice: le relazioni di `link_map` sono `issue_pr`, `issue_commit`, `issue_page`, `repo_pr` e `person_*` (file 17), e il raggruppamento usa `issue_pr`, `issue_commit`, `issue_page` (file 29).
-La realtà: un commit di merge o di squash che non cita la chiave della issue restava fuori dal cambiamento della PR, con i suoi riassunti di dipendenze (rilievo IMPORTANTE della review di T9).
-Proposta: relazione `pr_commit` (da `bitbucket:pr:<id>` a `bitbucket:commit:<hash>`, `source: payload`) dal campo `merge_commit` della PR, usata dal raggruppamento.
-Impatto: file 17 e 29 del design, T10 (primo contatto).
-Decisione del master del 2026-12-10, su autorizzazione dell'utente a scegliere l'opzione consigliata durante la notte: accettata; design doc aggiornato (commit 13674fb, file 17 e 29).
+### D12 · T9 · `pr_commit` edge between a PR and its merge commit   [accepted]
+The design says: the `link_map` relations are `issue_pr`, `issue_commit`, `issue_page`, `repo_pr` and `person_*` (file 17), and grouping uses `issue_pr`, `issue_commit`, `issue_page` (file 29).
+Reality: a merge or squash commit that doesn't cite the issue key stayed out of the PR's change, with its dependency summaries (IMPORTANT finding of T9's review).
+Proposal: relation `pr_commit` (from `bitbucket:pr:<id>` to `bitbucket:commit:<hash>`, `source: payload`) from the PR's `merge_commit` field, used by grouping.
+Impact: files 17 and 29 of the design, T10 (first contact).
+Master's decision of 2026-12-10, with the user's authorization to choose the recommended option overnight: accepted; design doc updated (commit 13674fb, files 17 and 29).
 
 
 
-### D13 · T10 · Giudice finto di T10 neutrale per la decisione Redis   [accettata]
-Il design dice: una decisione nuova si valuta solo se tutti i candidati sono `unrelated` e il coseno migliore è sotto soglia (file 31, condizione 1, e file 22 «Precedenza»): i candidati si classificano sempre.
-La realtà: in `backend/tests/integration/newdecisions/conftest.py` (congelato in bb49b9d) il giudice finto eredita da quello di T7 la regola «"Won't Do" nel testo → `entail` per ogni candidato». Classificando sempre i candidati, la issue Redis chiusa Won't Do risulta `entail` su PostgreSQL (coseno 0), la precedenza blocca la domanda `confirm_new_decision` e `test_T10_A2_issue_chiusa_won_t_do_non_crea_decisioni_nuove` fallisce. Segnalato da Antigravity, verificato dal master.
-Proposta: nel solo conftest di T10, quando la decisione estratta è «Use Redis as cache», il giudice finto risponde `neutral` per i candidati (un giudice vero non lega una cache Redis a PostgreSQL). Il conftest di T7 resta com'è.
-Impatto: solo T10. Decisione del master del 2026-12-10, su autorizzazione dell'utente: accettata; correzione del test nel commit successivo.
+### D13 · T10 · T10's fake judge neutral for the Redis decision   [accepted]
+The design says: a new decision is evaluated only if all candidates are `unrelated` and the best cosine is below threshold (file 31, condition 1, and file 22 "Precedence"): candidates are always classified.
+Reality: in `backend/tests/integration/newdecisions/conftest.py` (frozen at bb49b9d) the fake judge inherits from T7's the rule ""Won't Do" in the text → `entail` for every candidate". Always classifying the candidates, the Redis issue closed Won't Do comes out `entail` on PostgreSQL (cosine 0), precedence blocks the `confirm_new_decision` question and `test_T10_A2_issue_closed_wont_do_creates_no_new_decisions` fails. Reported by Antigravity, verified by the master.
+Proposal: in T10's conftest only, when the extracted decision is "Use Redis as cache", the fake judge answers `neutral` for the candidates (a real judge doesn't tie a Redis cache to PostgreSQL). T7's conftest stays as it is.
+Impact: only T10. Master's decision of 2026-12-10, with the user's authorization: accepted; test fix in the next commit.
 
-### D14 · T15 · Il FIT dei test Rovo non porta l'indirizzo del sito   [accettata]
-Il design dice: `board_url` è `<site_url>/jira/software/projects/<chiave>/apps/<app_id>/<environment_id>?decision=<id>`, con il sito preso dal FIT (`context.siteUrl`, presente nel FIT verificato al giorno 1) e salvato in `tenants` («Link alla board», «Autenticazione e tenant»).
-La realtà: i test congelati di T15 (13bff37) usano il FIT di prova predefinito, che ha solo `context.cloudId`, senza `siteUrl`. Senza sito il link non si può costruire: tre test (`check_against_spec_cita_decisione_sezione_e_link`, `get_drift_summary_elenca_drift_per_tile_e_cambiamenti`, `list_pending_transitions_elenca_la_transizione_con_il_link`) trovano `board_url` nullo. L'app non ha altre fonti del sito (il Jira finto non risponde a `serverInfo`).
-Proposta: nel solo `backend/tests/integration/rovo/conftest.py` aggiungere un fixture `headers_a` con il FIT che porta anche `context.siteUrl` (`https://site.example.net`), come il FIT reale. Nessun cambio a cosa verificano i test. Provata la logica: con il sito nel FIT il link ha la forma del design.
-Impatto: solo T15 (test congelati). Da verificare sul sito che anche il FIT delle action Rovo porti `siteUrl` (parte di D4); se non lo porta, vale quello salvato in `tenants` dalla prima apertura della board.
-Decisione dell'utente del 2026-12-10: accettata, opzione (a). Test corretto in 5ba348f; i 23 test di T15 passano.
+### D14 · T15 · The FIT of the Rovo tests doesn't carry the site address   [accepted]
+The design says: `board_url` is `<site_url>/jira/software/projects/<key>/apps/<app_id>/<environment_id>?decision=<id>`, with the site taken from the FIT (`context.siteUrl`, present in the FIT verified on day 1) and saved in `tenants` ("Link to the board", "Authentication and tenant").
+Reality: T15's frozen tests (13bff37) use the default test FIT, which has only `context.cloudId`, without `siteUrl`. Without the site the link can't be built: three tests (`check_against_spec_quotes_decision_section_and_link`, `get_drift_summary_lists_drift_per_tile_and_changes`, `list_pending_transitions_lists_transition_with_link`) find a null `board_url`. The app has no other source for the site (the fake Jira doesn't answer `serverInfo`).
+Proposal: in `backend/tests/integration/rovo/conftest.py` only, add a `headers_a` fixture with the FIT that also carries `context.siteUrl` (`https://site.example.net`), like the real FIT. No change to what the tests check. Logic tried: with the site in the FIT the link has the design's shape.
+Impact: only T15 (frozen tests). To verify on the site that the Rovo actions' FIT also carries `siteUrl` (part of D4); if it doesn't, the one saved in `tenants` from the board's first opening applies.
+User's decision of 2026-12-10: accepted, option (a). Test fixed in 5ba348f; T15's 23 tests pass.
 
-### D15 · T15 · Il modulo Forge delle action si chiama `action`, non `rovo:action`   [accettata]
-Il design dice: quattro moduli `rovo:action` nel manifest (file 3, DI6); i test congelati di T15 li leggono da `modules["rovo:action"]`.
-La realtà: `forge lint` rifiuta `rovo:action` («invalid value 'rovo:action' in modules») e non riconosce le action dell'agente. La documentazione Forge (modulo Rovo action) usa la chiave `action`. Con `action` e gli stessi contenuti `forge lint` non trova problemi.
-Proposta: manifest con `action:`; nei test congelati di T15 (`test_rovo_mcp.py`, funzione `_rovo_actions`) leggere `modules["action"]` invece di `modules["rovo:action"]`; aggiornare il design (file 3, DI6) con il nome giusto. Cosa verificano i test non cambia.
-Impatto: T15 (4 test del manifest), design file 3.
-Decisione dell'utente del 2026-12-10: accettata, usare la parola chiave della documentazione Forge (`action`). Test corretto in efe2804; design aggiornato (diagramma, bonus, «I pezzi», file 3, fase 8).
+### D15 · T15 · The Forge module for actions is called `action`, not `rovo:action`   [accepted]
+The design says: four `rovo:action` modules in the manifest (file 3, DI6); T15's frozen tests read them from `modules["rovo:action"]`.
+Reality: `forge lint` rejects `rovo:action` ("invalid value 'rovo:action' in modules") and doesn't recognise the agent's actions. The Forge documentation (Rovo action module) uses the `action` key. With `action` and the same content `forge lint` finds no problems.
+Proposal: manifest with `action:`; in T15's frozen tests (`test_rovo_mcp.py`, function `_rovo_actions`) read `modules["action"]` instead of `modules["rovo:action"]`; update the design (file 3, DI6) with the right name. What the tests check doesn't change.
+Impact: T15 (4 manifest tests), design file 3.
+User's decision of 2026-12-10: accepted, use the keyword of the Forge documentation (`action`). Test fixed in efe2804; design updated (diagram, bonus, "The pieces", file 3, phase 8).
 
-### D16 · T15 · Date della demo relative al giorno del caricamento   [accettata]
-Il design dice: lo scenario demo ha date simulate fisse (D17, DI15), tra il 2 gennaio e il 28 febbraio 2026; la domanda della CUJ 6 è «what changed since October?».
-La realtà: sul demo site, il 2026-12-10, Rovo intende «October» come ottobre 2026 e risponde 0 cambiamenti: con date fisse la domanda non funziona mai, e per i giudici la demo sembrerebbe vecchia di un anno.
-Proposta: al caricamento tutte le date dello scenario si spostano dello stesso numero di giorni interi, così l'ultima cade 3 giorni prima del giorno del caricamento (`shifted_to` in `helmuth/demo/scenario.py`, usata da `load_demo`). Ordine, distanze e ora del giorno restano uguali; `scenario.yaml` e la valutazione (`eval/`) restano con le date fisse. Nei test congelati di T6 cambia solo il fixture `scenario` di `tests/integration/demo/conftest.py`, che restituisce lo scenario spostato al giorno del test; cosa verificano i test non cambia.
-Impatto: T6 (fixture), T9 (`test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket`: la finestra 7–8 gennaio 2026 si sposta degli stessi giorni dello scenario), design (D17, file 27), README per i giudici (domanda relativa, es. «what changed in the last two months?»).
-Decisione dell'utente del 2026-12-10: accettata, opzione (a). Implementata con il link alla board nel riepilogo del drift (Rovo ne inventava uno): test nuovi `tests/unit/test_scenario_shift.py`, `tests/integration/rovo/test_rovo_board_link.py`. Suite backend: 296 verdi più il test di T9 corretto (sources 31 verdi).
+### D16 · T15 · Demo dates relative to the day of loading   [accepted]
+The design says: the demo scenario has fixed simulated dates (D17, DI15), between 2 January and 28 February 2026; CUJ 6's question is "what changed since October?".
+Reality: on the demo site, on 2026-12-10, Rovo understands "October" as October 2026 and answers 0 changes: with fixed dates the question never works, and for the judges the demo would look a year old.
+Proposal: on loading all the scenario's dates shift by the same whole number of days, so the last one falls 3 days before the loading day (`shifted_to` in `helmuth/demo/scenario.py`, used by `load_demo`). Order, distances and time of day stay the same; `scenario.yaml` and the evaluation (`eval/`) keep the fixed dates. In T6's frozen tests only the `scenario` fixture of `tests/integration/demo/conftest.py` changes, which returns the scenario shifted to the test's day; what the tests check doesn't change.
+Impact: T6 (fixture), T9 (`test_T9_A4_transition_takes_simulated_date_of_bitbucket_events`: the 7–8 January 2026 window shifts by the same days as the scenario), design (D17, file 27), README for the judges (relative question, e.g. "what changed in the last two months?").
+User's decision of 2026-12-10: accepted, option (a). Implemented with the board link in the drift summary (Rovo invented one): new tests `tests/unit/test_scenario_shift.py`, `tests/integration/rovo/test_rovo_board_link.py`. Backend suite: 296 green plus the fixed T9 test (sources 31 green).
 
-### D17 · T15 · Soglia bassa dell'assegnazione delle tile troppo alta   [accettata]
-Il design dice: `TILE_ASSIGN_LOW=0.35`: sotto quel coseno la decisione va in «Altro» senza chiedere al giudice (file 30); il valore iniziale si tara con `eval/tune.py` (griglia da 0,2).
-La realtà: sul demo site 26 decisioni su 37 erano in «Altro». Con `text-embedding-3-small` i coseni migliori tra decisione e tile stanno tra 0,15 e 0,52 (mediana 0,27). Interrogato a mano, il giudice ha messo in una tile sensata tutte le 22 decisioni provate tra quelle in «Altro» (es. «Python 3.12 and FastAPI» in Technology). `tune.py` non è mai stato eseguito con i modelli veri (T11).
-Proposta: `TILE_ASSIGN_LOW=0.1` in `config.py`, `.env.example`, `.env` e nei segreti Fly; griglia di `tune.py` estesa a 0,1 e 0,15. Costo: circa una chiamata al giudice in più per decisione.
-Impatto: file 30, `.env.example` (file 18), file 41 (griglia), T11 (taratura ancora da eseguire a mano). La board esistente non si riassegna: l'effetto si vede ricaricando la demo.
-Decisione dell'utente del 2026-12-10: accettata.
+### D17 · T15 · Tile assignment low threshold too high   [accepted]
+The design says: `TILE_ASSIGN_LOW=0.35`: below that cosine the decision goes to "Other" without asking the judge (file 30); the initial value is tuned with `eval/tune.py` (grid from 0.2).
+Reality: on the demo site 26 decisions out of 37 were in "Other". With `text-embedding-3-small` the best cosines between decision and tile are between 0.15 and 0.52 (median 0.27). Asked by hand, the judge put all the 22 decisions tried among those in "Other" into a sensible tile (e.g. "Python 3.12 and FastAPI" in Technology). `tune.py` has never been run with the real models (T11).
+Proposal: `TILE_ASSIGN_LOW=0.1` in `config.py`, `.env.example`, `.env` and in the Fly secrets; `tune.py` grid extended to 0.1 and 0.15. Cost: about one more judge call per decision.
+Impact: file 30, `.env.example` (file 18), file 41 (grid), T11 (tuning still to run by hand). The existing board isn't reassigned: the effect shows when reloading the demo.
+User's decision of 2026-12-10: accepted.
 
-### D18 · T22 · Il titolo della spec non arriva alla board   [accettata]
-Il design dice: la risposta di `GET /api/board` porta `board` con `id`, `status`, `is_demo`, `jira_project_key`, `repository`, `time_zero`, `last_refresh_at`, `budget_exceeded` (Piano, «API del backend»); T22-A1 vuole il titolo della spec in testata.
-La realtà: il titolo non è nella risposta. La baseline reale lo salva in `spec_documents.title`, il caricamento demo no.
-Proposta: `board.spec_title` (titolo del primo documento Confluence della spec, nullo se manca) nella risposta; `load_demo` salva il titolo della pagina dello scenario in `spec_documents.title`.
-Impatto: Piano, «API del backend» (`GET /api/board`), file del backend `api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json`, `schema.ts`; T22.
-Decisione dell'utente del 2026-12-11: accettata (prima dei test di T22).
+### D18 · T22 · The spec title doesn't reach the board   [accepted]
+The design says: the `GET /api/board` response carries `board` with `id`, `status`, `is_demo`, `jira_project_key`, `repository`, `time_zero`, `last_refresh_at`, `budget_exceeded` (Plan, "Backend API"); T22-A1 wants the spec title in the header.
+Reality: the title isn't in the response. The real baseline saves it in `spec_documents.title`, demo loading doesn't.
+Proposal: `board.spec_title` (title of the spec's first Confluence document, null if missing) in the response; `load_demo` saves the scenario page's title in `spec_documents.title`.
+Impact: Plan, "Backend API" (`GET /api/board`), backend files `api/board.py`, `services/board_read.py`, `jobs/load_demo.py`, `openapi.json`, `schema.ts`; T22.
+User's decision of 2026-12-11: accepted (before T22's tests).
 
-### D19 · T16 · Le tile cancellate escono dalla risposta della board   [accettata]
-Il design dice: `GET /api/board` restituisce `tiles[]` «con `q`, `r` e `deleted_at`» (Piano, «API del backend»), cioè anche le tile cancellate.
-La realtà: i test congelati di T16 (2338a75, `test_tiles.py`) si aspettano che dopo `DELETE /api/tiles/{id}` la tile non sia più in `tiles` della risposta. Il frontend nasconde già le tile con `deleted_at`, e la timeline mostra quelle passate dai `changed_tiles` dei passi.
-Proposta: `GET /api/board` restituisce solo le tile vive; le tile cancellate restano nei passi della timeline. Effetto collaterale: nel pannello della pedina, il nome della tile d'origine di una rovina non compare più se quella tile è stata cancellata.
-Impatto: Piano, «API del backend» (`GET /api/board`); `services/board_read.py`; T16.
-Decisione dell'utente del 2026-12-11: accettata (durante l'implementazione di T16). Design doc aggiornato alla chiusura di T16 (riga di `GET /api/board`).
+### D19 · T16 · Deleted tiles leave the board response   [accepted]
+The design says: `GET /api/board` returns `tiles[]` "with `q`, `r` and `deleted_at`" (Plan, "Backend API"), i.e. deleted tiles too.
+Reality: T16's frozen tests (2338a75, `test_tiles.py`) expect that after `DELETE /api/tiles/{id}` the tile is no longer in the response's `tiles`. The frontend already hides tiles with `deleted_at`, and the timeline shows past ones from the steps' `changed_tiles`.
+Proposal: `GET /api/board` returns only live tiles; deleted tiles stay in the timeline steps. Side effect: in the pawn panel, the name of a ruin's origin tile no longer appears if that tile was deleted.
+Impact: Plan, "Backend API" (`GET /api/board`); `services/board_read.py`; T16.
+User's decision of 2026-12-11: accepted (during T16's implementation). Design doc updated at T16's closure (`GET /api/board` row).
 
-### D20 · T27 · Le label Jira sono quelle di tutto il sito   [accettata]
-Il design dice: la ricerca e «Browse» delle label mostrano le «label del progetto» (D28; Piano, `GET /api/sources/search`).
-La realtà: Jira non ha un elenco di label per progetto; `GET /rest/api/3/label` restituisce le label di tutto il sito, ed è quello che simula il test congelato di T27 (b7a7c13).
-Proposta: usare le label del sito, lette a pagine da 1000 fino a 10.000.
-Impatto: Piano, riga di `GET /api/sources/search`; `services/sources.py`; T27.
-Decisione dell'utente del 2026-12-11: accettata (nel giro di fix di T27). Design doc aggiornato.
+### D20 · T27 · Jira labels are those of the whole site   [accepted]
+The design says: search and "Browse" for labels show the "project's labels" (D28; Plan, `GET /api/sources/search`).
+Reality: Jira has no per-project label list; `GET /rest/api/3/label` returns the labels of the whole site, and that's what T27's frozen test (b7a7c13) simulates.
+Proposal: use the site's labels, read in pages of 1000 up to 10,000.
+Impact: Plan, `GET /api/sources/search` row; `services/sources.py`; T27.
+User's decision of 2026-12-11: accepted (in T27's fix round). Design doc updated.
 
-### D21 · T19 · Un test congelato di T19 controlla dati che il secondo sito non ha   [accettata]
-Il design dice: la disinstallazione cancella solo i dati del sito che si disinstalla (Non-Functional Requirements, privacy; file 35, `lifecycle.py`).
-La realtà: `test_t19_a1_la_disinstallazione_non_tocca_i_dati_di_un_altro_sito` (524b24c) prima di chiamare il backend controlla che il secondo sito abbia righe in `boards`, `tiles`, `events`, `raw_events` e `decisions`. Il fixture crea il secondo sito solo con il wizard, senza «Aggiorna», quindi `raw_events` e `decisions` sono vuote e il test fallisce su questo controllo iniziale, anche senza il codice di T19. Gli altri 29 test passano.
-Proposta: nel controllo iniziale, togliere `raw_events` e `decisions` dall'elenco (restano `boards`, `tiles`, `events`). Il controllo vero del test, cioè che i dati del secondo sito restino identici dopo la disinstallazione, non cambia.
-Impatto: solo il test congelato `backend/tests/integration/privacy/test_uninstall.py`; T19.
-Decisione dell'utente del 2026-12-12: accettata (prima solo `raw_events`, poi anche `decisions`, dopo aver visto che anche quella tabella è vuota). Il design doc non cambia.
+### D21 · T19 · A T19 frozen test checks data the second site doesn't have   [accepted]
+The design says: uninstallation deletes only the data of the site being uninstalled (Non-Functional Requirements, privacy; file 35, `lifecycle.py`).
+Reality: `test_t19_a1_uninstall_does_not_touch_another_sites_data` (524b24c) before calling the backend checks that the second site has rows in `boards`, `tiles`, `events`, `raw_events` and `decisions`. The fixture creates the second site only with the wizard, without "Refresh", so `raw_events` and `decisions` are empty and the test fails on this initial check, even without T19's code. The other 29 tests pass.
+Proposal: in the initial check, remove `raw_events` and `decisions` from the list (`boards`, `tiles`, `events` remain). The test's real check, i.e. that the second site's data stays identical after uninstallation, doesn't change.
+Impact: only the frozen test `backend/tests/integration/privacy/test_uninstall.py`; T19.
+User's decision of 2026-12-12: accepted (first only `raw_events`, then also `decisions`, after seeing that table is empty too). The design doc doesn't change.
 
-### D22 · Gratuito per chi usa l'app, spesa dell'autore contenuta   [accettata]
-Il design dice: container di produzione sempre acceso (`min_machines_running = 1`, D10); tetti di spesa di 3 USD al giorno per sito e 50 USD in totale (D18); il worker cerca job nel database ogni secondo (file 25, `POLL_SECONDS = 1.0`).
-La realtà: con il worker che interroga il database ogni secondo, Neon non va mai in pausa: 0,25 CU per 730 ore fanno circa 182 CU-ore al mese, contro le 100 del piano Free (per progetto, condivise con il branch di sviluppo). Il database di produzione si fermerebbe dopo circa 17 giorni, oppure costerebbe circa 19 USD al mese sul piano Launch. Spesa misurata dei modelli: circa 0,11 USD per caricamento completo di una board demo (tabella `spend`, 2026-12-10). Una macchina Fly da 512 MB sempre accesa costa circa 3,7 USD al mese.
-Proposta: (1) il worker si sveglia quando l'API crea un job e controlla il database solo ogni 5 minuti come ripiego; (2) produzione Fly con 512 MB senza swap, `auto_stop_machines = "suspend"` e `min_machines_running = 0`; (3) tetti a 0,50 USD al giorno per sito e 2 USD al giorno in totale, mail a metà tetto (1 USD); (4) la pagina spiega che il servizio è gratuito e pagato dall'autore, i due limiti, il reset a mezzanotte UTC e il costo stimato di una board.
-Impatto: D10, D18, file 16, 25 e 31, Non-Functional Requirements (costi, disponibilità), `GET /api/board`; T28, T29, T21. Il rischio residuo è che un abuso esaurisca il tetto globale e fermi i modelli per tutti fino a mezzanotte UTC.
-Decisione dell'utente del 2026-12-12: accettata, con tetti di 2 USD al giorno in totale e 0,50 USD al giorno per sito, e trasparenza verso l'utente. Il design doc (D10, D18) si aggiorna in T28.
+### D22 · Free for users, contained spending for the author   [accepted]
+The design says: an always-on production container (`min_machines_running = 1`, D10); spending caps of 3 USD a day per site and 50 USD in total (D18); the worker looks for jobs in the database every second (file 25, `POLL_SECONDS = 1.0`).
+Reality: with the worker querying the database every second, Neon never pauses: 0.25 CU for 730 hours make about 182 CU-hours a month, against the Free plan's 100 (per project, shared with the development branch). The production database would stop after about 17 days, or cost about 19 USD a month on the Launch plan. Measured model spend: about 0.11 USD per full load of a demo board (`spend` table, 2026-12-10). An always-on 512 MB Fly machine costs about 3.7 USD a month.
+Proposal: (1) the worker wakes up when the API creates a job and checks the database only every 5 minutes as a fallback; (2) Fly production with 512 MB without swap, `auto_stop_machines = "suspend"` and `min_machines_running = 0`; (3) caps at 0.50 USD a day per site and 2 USD a day in total, email at half the cap (1 USD); (4) the page explains that the service is free and paid by the author, the two limits, the reset at midnight UTC and the estimated cost of a board.
+Impact: D10, D18, files 16, 25 and 31, Non-Functional Requirements (costs, availability), `GET /api/board`; T28, T29, T21. The residual risk is that abuse exhausts the global cap and stops the models for everyone until midnight UTC.
+User's decision of 2026-12-12: accepted, with caps of 2 USD a day in total and 0.50 USD a day per site, and transparency toward the user. The design doc (D10, D18) is updated in T28. Update of 2026-12-19: global cap raised to 5 USD in production for the judging period.
 
-### D23 · T13 · Il giudice finto dei test di T13 non riconosce due decisioni uguali   [accettata]
-Il design dice: alla baseline, due decisioni con lo stesso testo in documenti diversi diventano una sola pedina, con le citazioni unite (dedupe, file 9 e 30); «Aggiorna la spec» è disponibile solo per una decisione che viene da una pagina Confluence (DI12).
-La realtà: nei test congelati di T13 (3b48f5c) la board ha la pagina Confluence e, in automatico, anche il README del repository finto, e tutti e due contengono la frase su PostgreSQL. Il giudice finto `RewriteJudge` (`backend/tests/integration/realign/conftest.py`) risponde «non sono la stessa decisione» anche a due frasi identiche, perché riempie ogni campo sì/no con «no». Nascono così due pedine uguali, una dal README e una da Confluence, e a caso è quella del README a essere sostituita: in quel caso «Aggiorna la spec» risponde giustamente «non disponibile» e 6 test su 14 falliscono. Quando tocca alla pedina di Confluence, i test passano tutti.
-Proposta: una riga nel giudice finto: alla domanda «sono la stessa decisione?» rispondere sì, come farebbe un giudice vero con due frasi identiche. Cosa verificano i test non cambia.
-Impatto: solo il file congelato `backend/tests/integration/realign/conftest.py`; T13.
-Decisione dell'utente del 2026-12-12: accettata, opzione (a). Con la correzione 13 test di T13 su 14 passano in modo stabile; resta A5 (D24).
+### D23 · T13 · T13 tests' fake judge doesn't recognise two identical decisions   [accepted]
+The design says: at the baseline, two decisions with the same text in different documents become a single pawn, with the quotes joined (dedupe, files 9 and 30); "Update the spec" is available only for a decision that comes from a Confluence page (DI12).
+Reality: in T13's frozen tests (3b48f5c) the board has the Confluence page and, automatically, also the fake repository's README, and both contain the sentence about PostgreSQL. The fake judge `RewriteJudge` (`backend/tests/integration/realign/conftest.py`) answers "not the same decision" even to two identical sentences, because it fills every yes/no field with "no". So two identical pawns are born, one from the README and one from Confluence, and at random the README one gets replaced: in that case "Update the spec" rightly answers "not available" and 6 tests out of 14 fail. When it's the Confluence pawn's turn, all tests pass.
+Proposal: one line in the fake judge: to the question "are they the same decision?" answer yes, as a real judge would with two identical sentences. What the tests check doesn't change.
+Impact: only the frozen file `backend/tests/integration/realign/conftest.py`; T13.
+User's decision of 2026-12-12: accepted, option (a). With the fix 13 T13 tests out of 14 pass reliably; A5 remains (D24).
 
-### D24 · T13 · Il test A5 usa una issue da cui il finto non estrae nessuna decisione   [accettata]
-Il design dice: il replay estrae le decisioni dal testo del cambiamento e le confronta con quelle della board (file 29–31); T13-A5 vuole che, dopo un secondo cambiamento, «Aggiorna la spec» ritrovi il paragrafo scritto la volta prima.
-La realtà: il test A5 (3b48f5c) crea la issue «Adopt CockroachDB», ma il modello finto estrae decisioni solo da testi che contengono «PostgreSQL as the primary database» o «MongoDB». Dalla issue non esce nessuna decisione, non nasce nessuna transizione e il test si ferma prima di arrivare a «Aggiorna la spec». Facendo la prova, è emerso anche un difetto vero del codice, già corretto: dopo «Accetta» o «Aggiorna la spec», se la decisione cambia di nuovo, restava segnata come accettata e non tornava in drift.
-Proposta: nel test A5 aggiungere una riga che insegna al finto la decisione «CockroachDB is the primary database» (`page_stack.models.extractions.append(...)`), con il relativo import. Provata su una copia del test: passa. Cosa verifica il test non cambia.
-Impatto: solo il file congelato `backend/tests/integration/realign/test_update_spec.py`; T13.
-Decisione dell'utente del 2026-12-12: accettata, opzione (a). Con la riga aggiunta i 30 test di `tests/integration/realign` passano.
+### D24 · T13 · Test A5 uses an issue from which the fake extracts no decision   [accepted]
+The design says: replay extracts the decisions from the change's text and compares them with the board's (files 29–31); T13-A5 wants that, after a second change, "Update the spec" finds the paragraph written the previous time.
+Reality: test A5 (3b48f5c) creates the issue "Adopt CockroachDB", but the fake model extracts decisions only from texts containing "PostgreSQL as the primary database" or "MongoDB". No decision comes out of the issue, no transition is born and the test stops before reaching "Update the spec". Trying it, a real code defect also emerged, already fixed: after "Accept" or "Update the spec", if the decision changed again, it stayed marked as accepted and didn't go back into drift.
+Proposal: in test A5 add a line that teaches the fake the decision "CockroachDB is the primary database" (`page_stack.models.extractions.append(...)`), with the related import. Tried on a copy of the test: it passes. What the test checks doesn't change.
+Impact: only the frozen file `backend/tests/integration/realign/test_update_spec.py`; T13.
+User's decision of 2026-12-12: accepted, option (a). With the line added the 30 tests of `tests/integration/realign` pass.
 
-### D25 · T28 · Controllo di uptime ogni 120 minuti invece che ogni 5   [accettata]
-Il design dice: un servizio esterno di uptime controlla `GET /health` e `GET /health/budget` ogni 5 minuti e manda una mail all'autore (Non-Functional Requirements, disponibilità; D26; fase 11; DI25); Neon di produzione sul piano Launch.
-La realtà: ogni controllo risveglia la macchina Fly e, con `/health/budget`, anche il database. Ogni 5 minuti né Fly né Neon si sospenderebbero mai, contro D22 e T28 (segnalato dal revisore di conformità di T28).
-Proposta: un solo controllo di parola chiave su `GET /health/budget` ogni 120 minuti, che copre sia il backend giù sia la spesa sopra metà tetto; Neon di produzione sul piano gratuito con autosospensione. Limite: l'avviso può arrivare fino a due ore dopo.
-Impatto: design (NFR disponibilità, D26, Neon nel file 16, fase 11, DI25); T21 (configurazione di UptimeRobot).
-Decisione dell'utente del 2026-12-12: accettata, un controllo ogni 120 minuti per restare sicuramente nel piano gratuito. Design doc aggiornato nel giro di fix di T28.
+### D25 · T28 · Uptime check every 120 minutes instead of every 5   [accepted]
+The design says: an external uptime service checks `GET /health` and `GET /health/budget` every 5 minutes and emails the author (Non-Functional Requirements, availability; D26; phase 11; DI25); production Neon on the Launch plan.
+Reality: every check wakes the Fly machine and, with `/health/budget`, the database too. Every 5 minutes neither Fly nor Neon would ever suspend, against D22 and T28 (flagged by T28's compliance reviewer).
+Proposal: a single keyword check on `GET /health/budget` every 120 minutes, which covers both the backend being down and spend above half the cap; production Neon on the free plan with autosuspend. Limit: the alert can arrive up to two hours later.
+Impact: design (availability NFR, D26, Neon in file 16, phase 11, DI25); T21 (UptimeRobot configuration).
+User's decision of 2026-12-12: accepted, one check every 120 minutes to stay safely within the free plan. Design doc updated in T28's fix round.
 
-### D26 · T29 · Il test congelato di T29 non compila con TypeScript   [accettata]
-Il design dice: `npm run build` (che esegue `tsc --noEmit` anche sui test) deve passare (Verification Plan).
-La realtà: `forge-app/static/board/src/pending/T29Trasparenza.test.tsx` (congelato in a5062f2) fissa il fuso orario con `process.env.TZ`; i tipi del frontend non includono Node (`@types/node` non è installato), quindi la build fallisce con TS2591, anche se tutti i test passano.
-Proposta: nello stesso punto del test assegnare `TZ` passando da `globalThis`, senza dipendenze nuove. Cosa verifica il test non cambia.
-Impatto: solo il test congelato di T29.
-Decisione dell'utente del 2026-12-12: accettata, correggere la riga del test.
+### D26 · T29 · T29's frozen test doesn't compile with TypeScript   [accepted]
+The design says: `npm run build` (which runs `tsc --noEmit` on the tests too) must pass (Verification Plan).
+Reality: `forge-app/static/board/src/pending/T29Transparency.test.tsx` (frozen at a5062f2) sets the time zone with `process.env.TZ`; the frontend's types don't include Node (`@types/node` isn't installed), so the build fails with TS2591, even though all tests pass.
+Proposal: at the same point of the test assign `TZ` through `globalThis`, without new dependencies. What the test checks doesn't change.
+Impact: only T29's frozen test.
+User's decision of 2026-12-12: accepted, fix the test's line.
 
-### D27 · T20, T21 · T21 senza T17 e T18, T20 prima di T21   [accettata]
-Il design dice: la prova completa del Verification Plan copre le CUJ 1–9 e la chiamata MCP; T21 dipende dai ticket che la rendono possibile.
-La realtà: T17 (server MCP) e T18 (pannello della issue) sono esclusi dall'implementazione per scelta dell'utente; T20 (wizard completo e Teamwork Graph) era escluso ma serve al percorso con il repository vero.
-Proposta: togliere da T21-A3 la chiamata MCP e la CUJ 9; rimettere T20 tra i ticket da implementare e aggiungerlo alle dipendenze di T21.
-Impatto: T20 (torna da implementare), T21 (dipendenze e A3). T17 e T18 restano esclusi.
-Decisione dell'utente del 2026-12-12: accettata. Ordine: T20, poi T21.
+### D27 · T20, T21 · T21 without T17 and T18, T20 before T21   [accepted]
+The design says: the Verification Plan's full test covers CUJ 1–9 and the MCP call; T21 depends on the tickets that make it possible.
+Reality: T17 (MCP server) and T18 (issue panel) are excluded from the implementation by the user's choice; T20 (full wizard and Teamwork Graph) was excluded but is needed for the real repository path.
+Proposal: remove the MCP call and CUJ 9 from T21-A3; put T20 back among the tickets to implement and add it to T21's dependencies.
+Impact: T20 (back to implement), T21 (dependencies and A3). T17 and T18 stay excluded.
+User's decision of 2026-12-12: accepted. Order: T20, then T21.

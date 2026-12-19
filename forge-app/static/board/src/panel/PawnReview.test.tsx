@@ -151,7 +151,7 @@ describe('PawnPanel review', () => {
     cleanup();
   });
 
-  it('T8-A1 il pannello mostra prove e verdetto della transizione provvisoria', async () => {
+  it('T8-A1 the panel shows evidence and verdict of the provisional transition', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -161,7 +161,7 @@ describe('PawnPanel review', () => {
     expect(within(panel).getByRole('button', { name: 'Correct' })).toBeTruthy();
   });
 
-  it('T8-A1 Conferma invia outcome confirmed con expected_seq visto', async () => {
+  it('T8-A1 Confirm sends outcome confirmed with the expected_seq seen', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -171,7 +171,7 @@ describe('PawnPanel review', () => {
     expect(reviewCalls()[0].body).toEqual({ outcome: 'confirmed', expected_seq: 7 });
   });
 
-  it('T8-A1 dopo la conferma il segno da confermare sparisce e il contatore scende', async () => {
+  it('T8-A1 after confirming the to-confirm mark disappears and the counter goes down', async () => {
     install();
     render(<App />);
     expect(await screen.findByText(/1 to confirm/)).toBeTruthy();
@@ -183,7 +183,7 @@ describe('PawnPanel review', () => {
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
   });
 
-  it('T8-A2 Correggi invia stato, testo e tile scelti dall utente', async () => {
+  it('T8-A2 Correct sends the state, text and tile chosen by the user', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -209,7 +209,7 @@ describe('PawnPanel review', () => {
     });
   });
 
-  it('T8-A2 dopo la correzione la pedina mostra la versione dell utente nella nuova tile', async () => {
+  it('T8-A2 after the correction the pawn shows the user\'s version in the new tile', async () => {
     install();
     render(<App />);
     const panel = await openPanel();
@@ -232,7 +232,7 @@ describe('PawnPanel review', () => {
     expect(screen.queryByText('To confirm')).toBeNull();
   });
 
-  it('T8-A3 con stale_seq il pannello sostituisce la transizione e chiede di rivederla', async () => {
+  it('T8-A3 with stale_seq the panel replaces the transition and asks to review it', async () => {
     install({
       reviewStatus: 409,
       reviewBody: {
@@ -252,7 +252,7 @@ describe('PawnPanel review', () => {
     expect(within(panel).getByRole('button', { name: 'Confirm' })).toBeTruthy();
   });
 
-  it('T8-A3 dopo stale_seq una nuova conferma usa il seq della versione nuova', async () => {
+  it('T8-A3 after stale_seq a new confirm uses the seq of the new version', async () => {
     install({
       reviewStatus: 409,
       reviewBody: {

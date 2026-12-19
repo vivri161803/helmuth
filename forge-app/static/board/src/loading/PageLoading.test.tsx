@@ -22,7 +22,7 @@ async function flush() {
   });
 }
 
-describe('Barra di caricamento all apertura della board', () => {
+describe('Loading bar when the board opens', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
     setReducedMotion(false);
@@ -33,7 +33,7 @@ describe('Barra di caricamento all apertura della board', () => {
     vi.useRealTimers();
   });
 
-  it('T23-A2 mostra in ordine le tre fasi con etichetta e contatore, senza percentuale', async () => {
+  it('T23-A2 shows the three phases in order with label and counter, without percentage', async () => {
     const context = deferred<unknown>();
     const health = deferred<{ status: number; body: unknown }>();
     const board = deferred<{ status: number; body: unknown }>();
@@ -71,7 +71,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(filled()).toBe(12);
   });
 
-  it('T23-A2 un errore di health non ferma il caricamento e passa alla terza fase', async () => {
+  it('T23-A2 a health error does not stop loading and moves to the third phase', async () => {
     const board = deferred<{ status: number; body: unknown }>();
     installWithHealth(null);
     const base = invokeRemote.getMockImplementation()!;
@@ -87,7 +87,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(screen.getByText('3/3')).toBeTruthy();
   });
 
-  it('T23-A3 dopo 2 secondi nella fase Reaching the backend l etichetta diventa Still waking the backend', async () => {
+  it('T23-A3 after 2 seconds in the Reaching the backend phase the label becomes Still waking the backend', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
     vi.mocked(view.getContext).mockResolvedValue(CONTEXT as never);
@@ -108,7 +108,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(screen.getByText('2/3')).toBeTruthy();
   });
 
-  it('T23-A3 se la risposta arriva prima di 2 secondi l etichetta non cambia', async () => {
+  it('T23-A3 if the response arrives within 2 seconds the label does not change', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     const board = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
@@ -132,7 +132,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(screen.getByRole('progressbar', { name: 'Reading the board' })).toBeTruthy();
   });
 
-  it('T23-A5 la pedina sta sopra l ultimo blocco pieno della fase corrente', async () => {
+  it('T23-A5 the pawn sits above the last full block of the current phase', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
     vi.mocked(view.getContext).mockResolvedValue(CONTEXT as never);
@@ -141,7 +141,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(screen.getByTestId('progress-pawn').getAttribute('data-block')).toBe('7');
   });
 
-  it('T23-A5 con movimento ridotto la barra lo dichiara e la pedina non ha transizione', async () => {
+  it('T23-A5 with reduced motion the bar declares it and the pawn has no transition', async () => {
     setReducedMotion(true);
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
@@ -154,7 +154,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(transition === '' || transition === 'none').toBe(true);
   });
 
-  it('T23-A5 con movimento normale la barra dichiara data-motion full', async () => {
+  it('T23-A5 with normal motion the bar declares data-motion full', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
     vi.mocked(view.getContext).mockResolvedValue(CONTEXT as never);
@@ -163,7 +163,7 @@ describe('Barra di caricamento all apertura della board', () => {
     expect(screen.getByRole('progressbar').getAttribute('data-motion')).toBe('full');
   });
 
-  it('T23-A5 i blocchi sono pieni o vuoti e non usano transizioni', async () => {
+  it('T23-A5 blocks are full or empty and use no transitions', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
     vi.mocked(view.getContext).mockResolvedValue(CONTEXT as never);
@@ -177,7 +177,7 @@ describe('Barra di caricamento all apertura della board', () => {
     }
   });
 
-  it('T23-A6 la barra ha role progressbar, nome accessibile della fase e nessun aria-valuenow', async () => {
+  it('T23-A6 the bar has role progressbar, the phase as accessible name and no aria-valuenow', async () => {
     const health = deferred<{ status: number; body: unknown }>();
     installWithHealth(health.promise);
     vi.mocked(view.getContext).mockResolvedValue(CONTEXT as never);

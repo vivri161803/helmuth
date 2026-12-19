@@ -7,7 +7,7 @@ PAGE = (
 )
 
 
-def test_T13_il_blocco_con_link_e_segnalato_come_formattato():
+def test_T13_block_with_link_is_flagged_as_formatted():
     block = find_block(PAGE, "We use PostgreSQL as the primary database")
 
     assert block is not None
@@ -16,7 +16,7 @@ def test_T13_il_blocco_con_link_e_segnalato_come_formattato():
     assert block.text == "We use PostgreSQL as the primary database."
 
 
-def test_T13_il_blocco_piu_interno_vince_e_senza_markup_non_e_segnalato():
+def test_T13_innermost_block_wins_and_without_markup_is_not_flagged():
     block = find_block(PAGE, "Plain item about caching")
 
     assert block is not None
@@ -24,7 +24,7 @@ def test_T13_il_blocco_piu_interno_vince_e_senza_markup_non_e_segnalato():
     assert block.has_markup is False
 
 
-def test_T13_la_sostituzione_tocca_solo_il_blocco_e_fa_l_escape():
+def test_T13_replacement_touches_only_the_block_and_escapes():
     block = find_block(PAGE, "We use PostgreSQL as the primary database")
     assert block is not None
 
@@ -35,7 +35,7 @@ def test_T13_la_sostituzione_tocca_solo_il_blocco_e_fa_l_escape():
     assert updated.endswith("<ul><li><p>Plain item about caching.</p></li></ul>")
 
 
-def test_T13_l_aggiunta_dopo_un_paragrafo_crea_un_nuovo_paragrafo():
+def test_T13_insertion_after_paragraph_creates_new_paragraph():
     block = find_block(PAGE, "Intro")
     assert block is not None
 

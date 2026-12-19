@@ -48,7 +48,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-it('nel wizard la ricerca delle fonti di una tile funziona prima che la board esista', async () => {
+it('in the wizard the tile source search works before the board exists', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: /repository/i }));
   fireEvent.change(await screen.findByLabelText(/repository url/i), { target: { value: REPO_URL } });

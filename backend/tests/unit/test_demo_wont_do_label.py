@@ -50,7 +50,7 @@ def team_managed_jira(monkeypatch: pytest.MonkeyPatch) -> TeamManagedJira:
     return fake
 
 
-async def test_wont_do_senza_risoluzione_chiude_la_issue_e_aggiunge_l_etichetta_a_parte(
+async def test_wont_do_without_resolution_closes_issue_and_adds_label_separately(
     team_managed_jira: TeamManagedJira,
 ) -> None:
     loader = DemoLoader.__new__(DemoLoader)

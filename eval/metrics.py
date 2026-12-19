@@ -126,7 +126,7 @@ def check_goals(values: Mapping[str, float | int]) -> dict[str, dict[str, Any]]:
             "threshold": threshold,
             "operator": operator,
             "reached": reached,
-            "status": "raggiunto" if reached else "non raggiunto",
+            "status": "reached" if reached else "not reached",
         }
     return results
 

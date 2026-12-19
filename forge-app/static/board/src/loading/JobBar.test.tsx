@@ -23,7 +23,7 @@ function filledCount() {
   return blocks().filter((b) => b.getAttribute('data-filled') === 'true').length;
 }
 
-describe('Barra di un job', () => {
+describe('Job bar', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
     setReducedMotion(false);
@@ -34,7 +34,7 @@ describe('Barra di un job', () => {
     vi.useRealTimers();
   });
 
-  it('T23-A4 riempie blocchi proporzionali a progress e mostra la percentuale', async () => {
+  it('T23-A4 fills blocks proportional to progress and shows the percentage', async () => {
     installJob(50);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -43,7 +43,7 @@ describe('Barra di un job', () => {
     expect(screen.getByText(/50\s*%/)).toBeTruthy();
   });
 
-  it('T23-A4 arrotonda i blocchi con Math.round(progress * 12 / 100)', async () => {
+  it('T23-A4 rounds blocks with Math.round(progress * 12 / 100)', async () => {
     installJob(40);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -51,7 +51,7 @@ describe('Barra di un job', () => {
     expect(screen.getByText(/40\s*%/)).toBeTruthy();
   });
 
-  it('T23-A4 senza progress la barra e in attesa senza numero', async () => {
+  it('T23-A4 without progress the bar is waiting with no number', async () => {
     installJob(null);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -60,7 +60,7 @@ describe('Barra di un job', () => {
     expect(screen.getByRole('progressbar').hasAttribute('aria-valuenow')).toBe(false);
   });
 
-  it('T23-A4 prima della prima risposta la barra e in attesa senza numero', async () => {
+  it('T23-A4 before the first response the bar is waiting with no number', async () => {
     invokeRemote.mockImplementation(() => new Promise(() => {}));
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -68,14 +68,14 @@ describe('Barra di un job', () => {
     expect(document.body.textContent).not.toMatch(/\d\s*%/);
   });
 
-  it('T23-A5 la pedina sta sopra l ultimo blocco pieno', async () => {
+  it('T23-A5 the pawn sits above the last full block', async () => {
     installJob(50);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
     expect(screen.getByTestId('progress-pawn').getAttribute('data-block')).toBe('5');
   });
 
-  it('T23-A5 senza blocchi pieni la pedina non e su nessun blocco', async () => {
+  it('T23-A5 without full blocks the pawn is on no block', async () => {
     installJob(null);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -83,7 +83,7 @@ describe('Barra di un job', () => {
     expect(pawn === null || [null, '-1'].includes(pawn.getAttribute('data-block'))).toBe(true);
   });
 
-  it('T23-A5 i blocchi riempiti restano interi: ogni blocco e pieno o vuoto, senza transizioni', async () => {
+  it('T23-A5 filled blocks stay whole: every block is full or empty, without transitions', async () => {
     installJob(75);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -93,7 +93,7 @@ describe('Barra di un job', () => {
     }
   });
 
-  it('T23-A5 con movimento ridotto pedina senza transizione e data-motion reduced', async () => {
+  it('T23-A5 with reduced motion the pawn has no transition and data-motion is reduced', async () => {
     setReducedMotion(true);
     installJob(50);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
@@ -104,7 +104,7 @@ describe('Barra di un job', () => {
     expect(style.animation === '' || style.animation === 'none').toBe(true);
   });
 
-  it('T23-A6 il job ha role progressbar, nome dell etichetta e aria-valuenow', async () => {
+  it('T23-A6 the job has role progressbar, the label as name and aria-valuenow', async () => {
     installJob(50);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);
@@ -114,7 +114,7 @@ describe('Barra di un job', () => {
     expect(bar.getAttribute('aria-valuenow')).toBe('50');
   });
 
-  it('T23-A6 il job in attesa non ha aria-valuenow', async () => {
+  it('T23-A6 a waiting job has no aria-valuenow', async () => {
     installJob(null);
     render(<JobProgress job={JOB} label="Loading the demo project…" onFinished={vi.fn()} />);
     await advance(0);

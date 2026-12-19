@@ -46,7 +46,7 @@ def _search(client: Any, headers: dict[str, str], kind: str, q: str = "", **extr
     return client.post("/api/setup/sources/search", json=body, headers=headers)
 
 
-def test_T20_wizard_cerca_le_pagine_confluence_senza_board(client, browsable, wizard_headers):
+def test_T20_wizard_searches_confluence_pages_without_board(client, browsable, wizard_headers):
     response = _search(client, wizard_headers, "confluence_pages", "payments")
 
     assert response.status_code == 200, response.text
@@ -55,7 +55,7 @@ def test_T20_wizard_cerca_le_pagine_confluence_senza_board(client, browsable, wi
     assert "Payments runbook" in items[0]["label"]
 
 
-def test_T20_wizard_cerca_le_epiche_del_progetto_senza_board(client, browsable, wizard_headers):
+def test_T20_wizard_searches_project_epics_without_board(client, browsable, wizard_headers):
     response = _search(client, wizard_headers, "jira_epics")
 
     assert response.status_code == 200, response.text
@@ -63,9 +63,7 @@ def test_T20_wizard_cerca_le_epiche_del_progetto_senza_board(client, browsable, 
     assert all(item["group"] == "jira_epics" for item in response.json()["items"])
 
 
-def test_T20_wizard_cerca_i_percorsi_con_il_token_appena_verificato(
-    client, browsable, wizard_headers
-):
+def test_T20_wizard_searches_paths_with_just_verified_token(client, browsable, wizard_headers):
     response = _search(client, wizard_headers, "repo_paths", "payments")
 
     assert response.status_code == 200, response.text
@@ -73,18 +71,14 @@ def test_T20_wizard_cerca_i_percorsi_con_il_token_appena_verificato(
     assert "src/payments" in values
 
 
-def test_T20_wizard_con_un_token_del_repository_sbagliato_la_ricerca_fallisce(
-    client, browsable, wizard_headers
-):
+def test_T20_wizard_with_wrong_repository_token_search_fails(client, browsable, wizard_headers):
     response = _search(client, wizard_headers, "repo_paths", "payments", token="wrong")
 
     assert response.status_code == 502
     assert response.json()["error"] == "upstream_error"
 
 
-def test_T20_wizard_un_progetto_che_l_utente_non_vede_e_rifiutato(
-    client, browsable, wizard_headers
-):
+def test_T20_wizard_project_the_user_cannot_see_is_rejected(client, browsable, wizard_headers):
     browsable["browse"] = False
 
     response = _search(client, wizard_headers, "confluence_pages", "payments")
@@ -93,7 +87,7 @@ def test_T20_wizard_un_progetto_che_l_utente_non_vede_e_rifiutato(
     assert response.json()["error"] == "forbidden"
 
 
-def test_T20_wizard_senza_token_dell_utente_e_rifiutato(client, browsable, headers_a):
+def test_T20_wizard_without_user_token_is_rejected(client, browsable, headers_a):
     headers = {**headers_a, "x-forge-oauth-system": SYSTEM_TOKEN}
 
     response = _search(client, headers, "confluence_pages", "payments")
@@ -101,7 +95,7 @@ def test_T20_wizard_senza_token_dell_utente_e_rifiutato(client, browsable, heade
     assert response.status_code == 403
 
 
-def test_T20_wizard_url_del_repository_non_valido_risponde_422(client, browsable, wizard_headers):
+def test_T20_wizard_invalid_repository_url_returns_422(client, browsable, wizard_headers):
     response = _search(client, wizard_headers, "repo_paths", repository_url="https://example.com/x")
 
     assert response.status_code == 422

@@ -37,7 +37,7 @@ def _tiles(baseline):
     return {t["id"]: (t["q"], t["r"]) for t in baseline.board()["tiles"]}
 
 
-def test_T26_A2_spostare_su_punto_libero_risponde_il_passo_tile_moved(baseline):
+def test_T26_A2_move_to_free_spot_returns_tile_moved_step(baseline):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     q, r = _free_point(board)
@@ -48,7 +48,7 @@ def test_T26_A2_spostare_su_punto_libero_risponde_il_passo_tile_moved(baseline):
     assert [(t["id"], t["q"], t["r"]) for t in step["changed_tiles"]] == [(tile["id"], q, r)]
 
 
-def test_T26_A2_la_board_restituisce_la_tile_nel_nuovo_punto_e_l_ultimo_passo(baseline):
+def test_T26_A2_board_returns_tile_at_new_spot_and_last_step(baseline):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     q, r = _free_point(board)
@@ -59,7 +59,7 @@ def test_T26_A2_la_board_restituisce_la_tile_nel_nuovo_punto_e_l_ultimo_passo(ba
         assert after["steps"][-1]["type"] == "tile_moved"
 
 
-def test_T26_A2_scrive_un_solo_fatto_tile_moved_con_una_mossa(baseline, pg):
+def test_T26_A2_writes_one_tile_moved_fact_with_one_move(baseline, pg):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     q, r = _free_point(board)
@@ -70,7 +70,7 @@ def test_T26_A2_scrive_un_solo_fatto_tile_moved_con_una_mossa(baseline, pg):
     assert [(str(m["tile_id"]), m["q"], m["r"]) for m in moves] == [(tile["id"], q, r)]
 
 
-def test_T26_A2_le_pedine_restano_nella_loro_tile(baseline):
+def test_T26_A2_pawns_stay_in_their_tile(baseline):
     board = _confirm(baseline)
     before = {d["id"]: (d["tile_id"], d["slot"]) for d in board["decisions"]}
     assert before
@@ -81,7 +81,7 @@ def test_T26_A2_le_pedine_restano_nella_loro_tile(baseline):
     assert after == before
 
 
-def test_T26_A3_scambio_scrive_un_solo_fatto_con_due_mosse(baseline, pg):
+def test_T26_A3_swap_writes_one_fact_with_two_moves(baseline, pg):
     board = _confirm(baseline)
     a, b = board["tiles"][0], board["tiles"][1]
     response = _move(baseline, a["id"], b["q"], b["r"])
@@ -92,7 +92,7 @@ def test_T26_A3_scambio_scrive_un_solo_fatto_con_due_mosse(baseline, pg):
     assert moves == {a["id"]: (b["q"], b["r"]), b["id"]: (a["q"], a["r"])}
 
 
-def test_T26_A3_scambio_risponde_un_passo_con_due_tile_cambiate(baseline):
+def test_T26_A3_swap_returns_one_step_with_two_changed_tiles(baseline):
     board = _confirm(baseline)
     a, b = board["tiles"][0], board["tiles"][1]
     step = _move(baseline, a["id"], b["q"], b["r"]).json()
@@ -103,7 +103,7 @@ def test_T26_A3_scambio_risponde_un_passo_con_due_tile_cambiate(baseline):
     }
 
 
-def test_T26_A3_la_timeline_ha_un_solo_passo_per_lo_scambio(baseline):
+def test_T26_A3_timeline_has_one_step_for_the_swap(baseline):
     board = _confirm(baseline)
     a, b = board["tiles"][0], board["tiles"][1]
     _move(baseline, a["id"], b["q"], b["r"])
@@ -114,7 +114,7 @@ def test_T26_A3_la_timeline_ha_un_solo_passo_per_lo_scambio(baseline):
     assert _tiles(baseline)[b["id"]] == (a["q"], a["r"])
 
 
-def test_T26_A5_fuori_dal_piano_risponde_422_validation_error_e_non_scrive(baseline, pg):
+def test_T26_A5_off_the_plane_returns_422_validation_error_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     events = pg.count("events")
@@ -128,7 +128,7 @@ def test_T26_A5_fuori_dal_piano_risponde_422_validation_error_e_non_scrive(basel
     assert _tiles(baseline)[tile["id"]] == (tile["q"], tile["r"])
 
 
-def test_T26_A5_somma_oltre_il_raggio_risponde_422(baseline, pg):
+def test_T26_A5_sum_beyond_radius_returns_422(baseline, pg):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     events = pg.count("events")
@@ -138,7 +138,7 @@ def test_T26_A5_somma_oltre_il_raggio_risponde_422(baseline, pg):
     assert pg.count("events") == events
 
 
-def test_T26_A5_verso_il_proprio_punto_risponde_422_e_non_scrive(baseline, pg):
+def test_T26_A5_to_own_spot_returns_422_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     events = pg.count("events")
@@ -148,7 +148,7 @@ def test_T26_A5_verso_il_proprio_punto_risponde_422_e_non_scrive(baseline, pg):
     assert pg.count("events") == events
 
 
-def test_T26_A5_tile_inesistente_risponde_404_not_found_e_non_scrive(baseline, pg):
+def test_T26_A5_missing_tile_returns_404_not_found_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     q, r = _free_point(board)
     events = pg.count("events")
@@ -160,7 +160,7 @@ def test_T26_A5_tile_inesistente_risponde_404_not_found_e_non_scrive(baseline, p
     assert pg.count("events") == events
 
 
-def test_T26_A5_tile_cancellata_risponde_404_not_found_e_non_scrive(baseline, pg):
+def test_T26_A5_deleted_tile_returns_404_not_found_and_does_not_write(baseline, pg):
     board = _confirm(baseline)
     tile = board["tiles"][0]
     q, r = _free_point(board)
@@ -175,7 +175,7 @@ def test_T26_A5_tile_cancellata_risponde_404_not_found_e_non_scrive(baseline, pg
     assert pg.count("events") == events
 
 
-def test_T26_A5_decisione_resta_dov_era_dopo_un_rifiuto(baseline):
+def test_T26_A5_decision_stays_where_it_was_after_rejection(baseline):
     board = _confirm(baseline)
     before = {d["id"]: d["tile_id"] for d in board["decisions"]}
     _move(baseline, board["tiles"][0]["id"], 99, 99)

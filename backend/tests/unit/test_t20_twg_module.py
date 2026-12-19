@@ -42,7 +42,7 @@ def _urls(*urls: str) -> dict[str, Any]:
     }
 
 
-def test_T20_A4_pr_issues_legge_le_pr_del_repository_della_board(monkeypatch):
+def test_T20_A4_pr_issues_reads_prs_of_board_repository(monkeypatch):
     def answer(body: dict[str, Any]) -> httpx.Response:
         if body["variables"]["id"].endswith("/10001"):
             return httpx.Response(
@@ -67,7 +67,7 @@ def test_T20_A4_pr_issues_legge_le_pr_del_repository_della_board(monkeypatch):
     assert json.loads(seen[0].content)["variables"]["id"] == f"ari:cloud:jira:{CLOUD}:issue/10001"
 
 
-def test_T20_A4_issue_dev_links_legge_pr_e_commit(monkeypatch):
+def test_T20_A4_issue_dev_links_reads_prs_and_commits(monkeypatch):
     sha = "9f2c1d7a5b3e4c6d8a0b1c2d3e4f5a6b7c8d9e0f"
     _serve(
         monkeypatch,
@@ -88,7 +88,7 @@ def test_T20_A4_issue_dev_links_legge_pr_e_commit(monkeypatch):
     }
 
 
-def test_T20_A4_una_issue_che_fallisce_non_toglie_gli_archi_delle_altre(monkeypatch):
+def test_T20_A4_failing_issue_does_not_remove_other_edges(monkeypatch):
     def answer(body: dict[str, Any]) -> httpx.Response:
         if body["variables"]["id"].endswith("/10001"):
             return httpx.Response(500, json={})
@@ -101,14 +101,14 @@ def test_T20_A4_una_issue_che_fallisce_non_toglie_gli_archi_delle_altre(monkeypa
     assert [(a, b) for a, b, _, _ in edges] == [("jira:issue:HELM-2", "bitbucket:pr:8")]
 
 
-def test_T20_A4_se_tutte_le_issue_falliscono_il_teamwork_graph_non_risponde(monkeypatch):
+def test_T20_A4_when_all_issues_fail_teamwork_graph_is_unavailable(monkeypatch):
     _serve(monkeypatch, lambda body: httpx.Response(403, json={}))
 
     with pytest.raises(twg.TeamworkGraphUnavailable):
         asyncio.run(twg.pr_issues(GRAPH, ISSUES))
 
 
-def test_T20_A4_errori_graphql_senza_dati_sono_teamwork_graph_non_disponibile(monkeypatch):
+def test_T20_A4_graphql_errors_without_data_mean_teamwork_graph_unavailable(monkeypatch):
     _serve(monkeypatch, lambda body: httpx.Response(200, json={"errors": [{"message": "no"}]}))
 
     with pytest.raises(twg.TeamworkGraphUnavailable):
@@ -138,7 +138,7 @@ def _remote_link_row(key: str, issue_id: str, url: str) -> dict[str, Any]:
     }
 
 
-def test_T20_A1_issue_pages_legge_i_link_remoti_verso_confluence(monkeypatch):
+def test_T20_A1_issue_pages_reads_remote_links_to_confluence(monkeypatch):
     monkeypatch.setattr(twg, "get_settings", lambda: Settings(twg_issue_pages_query="key-pages"))
     rows = [
         _remote_link_row(
@@ -165,7 +165,7 @@ def test_T20_A1_issue_pages_legge_i_link_remoti_verso_confluence(monkeypatch):
     }
 
 
-def test_T20_A1_senza_chiave_della_query_persistita_non_chiama_il_teamwork_graph(monkeypatch):
+def test_T20_A1_without_persisted_query_key_does_not_call_teamwork_graph(monkeypatch):
     monkeypatch.setattr(twg, "get_settings", lambda: Settings(twg_issue_pages_query=""))
     seen = _serve(monkeypatch, lambda body: httpx.Response(500, json={}))
 
@@ -173,7 +173,7 @@ def test_T20_A1_senza_chiave_della_query_persistita_non_chiama_il_teamwork_graph
     assert seen == []
 
 
-def test_T20_A4_al_primo_timeout_il_teamwork_graph_smette_di_chiamare(monkeypatch):
+def test_T20_A4_on_first_timeout_teamwork_graph_stops_calling(monkeypatch):
     def answer(body: dict[str, Any]) -> httpx.Response:
         raise httpx.ReadTimeout("slow")
 
@@ -185,7 +185,7 @@ def test_T20_A4_al_primo_timeout_il_teamwork_graph_smette_di_chiamare(monkeypatc
     assert len(seen) == 1
 
 
-def test_T20_A4_dopo_tre_errori_di_fila_il_teamwork_graph_smette_di_chiamare(monkeypatch):
+def test_T20_A4_after_three_errors_in_a_row_teamwork_graph_stops_calling(monkeypatch):
     seen = _serve(monkeypatch, lambda body: httpx.Response(502, json={}))
     many = {f"HELM-{n}": str(10000 + n) for n in range(1, 20)}
 
@@ -194,7 +194,7 @@ def test_T20_A4_dopo_tre_errori_di_fila_il_teamwork_graph_smette_di_chiamare(mon
     assert len(seen) == 3
 
 
-def test_T20_A4_riconosce_le_pr_con_gli_identificativi_interni_di_bitbucket(monkeypatch):
+def test_T20_A4_recognises_prs_with_internal_bitbucket_ids(monkeypatch):
     repo = "{d750eab8-c7ec-4457-aff6-f104a15e6d51}"
     workspace = "{b968ca2c-bf7d-4ced-abd8-9420d15d53d1}"
     graph = twg.Graph("user-token", CLOUD, "gr161803", "ledgerly", repository_uuid=repo)
@@ -214,7 +214,7 @@ def test_T20_A4_riconosce_le_pr_con_gli_identificativi_interni_di_bitbucket(monk
     assert [(a, b) for a, b, _, _ in edges] == [("jira:issue:LEDG-5", "bitbucket:pr:2")]
 
 
-def test_T20_A4_le_query_curate_chiedono_al_massimo_25_elementi_senza_campi_inesistenti():
+def test_T20_A4_curated_queries_ask_at_most_25_items_without_missing_fields():
     for query in (twg.ISSUE_PULL_REQUESTS, twg.ISSUE_DEVELOPMENT):
         assert " id " not in query.replace("(id:", "")
         assert "data {" not in query

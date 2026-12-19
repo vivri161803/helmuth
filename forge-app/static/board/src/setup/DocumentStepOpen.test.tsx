@@ -8,7 +8,7 @@ import { DocumentStep } from './WizardSteps';
 
 afterEach(cleanup);
 
-it('«Open» di una pagina proposta la apre con il router di Forge', () => {
+it('«Open» on a proposed page opens it with the Forge router', () => {
   const url = 'https://site.atlassian.net/wiki/pages/viewpage.action?pageId=42';
   render(
     <DocumentStep

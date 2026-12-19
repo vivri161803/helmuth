@@ -128,7 +128,7 @@ async function addTile(fields: { title: string; description: string }) {
   return dialog;
 }
 
-describe('SetupWizard, tile e documenti (T20)', () => {
+describe('SetupWizard, tiles and documents (T20)', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -136,7 +136,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     cleanup();
   });
 
-  it('T20-A2 il passo delle tile mostra le 7 proposte', async () => {
+  it('T20-A2 the tiles step shows the 7 proposals', async () => {
     install({ status: 200, body: { pages: [] } });
     await toTiles();
     for (const title of DEFAULT_TITLES) {
@@ -145,14 +145,14 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(calls('/api/setup/board')).toHaveLength(0);
   });
 
-  it('T20-A2 senza modifiche la board nasce con le 7 tile proposte', async () => {
+  it('T20-A2 without changes the board starts with the 7 proposed tiles', async () => {
     install({ status: 200, body: { pages: [] } });
     await toDocuments();
     const body = await createBoard();
     expect(body.tiles.map((tile) => tile.title)).toEqual(DEFAULT_TITLES);
   });
 
-  it('T20-A2 una tile proposta tolta non entra nella board', async () => {
+  it('T20-A2 a removed proposed tile does not enter the board', async () => {
     install({ status: 200, body: { pages: [] } });
     await toTiles();
     fireEvent.click(await screen.findByRole('button', { name: /remove.*architecture/i }));
@@ -164,7 +164,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.tiles.map((tile) => tile.title)).toContain('Data model');
   });
 
-  it('T20-A2 una tile aggiunta con titolo descrizione bioma set colore e fonti entra nella board', async () => {
+  it('T20-A2 a tile added with title description biome set colour and sources enters the board', async () => {
     install({ status: 200, body: { pages: [] } });
     await toTiles();
     const dialog = await addTile({ title: 'Payments', description: 'Gateway and fraud checks' });
@@ -194,7 +194,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(new Set(positions).size).toBe(positions.length);
   });
 
-  it('T20-A2 senza descrizione la tile non si può creare', async () => {
+  it('T20-A2 without a description the tile cannot be created', async () => {
     install({ status: 200, body: { pages: [] } });
     await toTiles();
     const dialog = await addTile({ title: 'Payments', description: '' });
@@ -202,7 +202,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(create.disabled).toBe(true);
   });
 
-  it('T20-A2 si può togliere una tile proposta e aggiungerne una nuova nella stessa creazione', async () => {
+  it('T20-A2 you can remove a proposed tile and add a new one in the same creation', async () => {
     install({ status: 200, body: { pages: [] } });
     await toTiles();
     fireEvent.click(await screen.findByRole('button', { name: /remove.*technology/i }));
@@ -217,7 +217,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(titles).not.toContain('Technology');
   });
 
-  it('T20-A1 al passo dei documenti compaiono le pagine collegate dal Teamwork Graph', async () => {
+  it('T20-A1 the documents step shows the pages linked from the Teamwork Graph', async () => {
     install({ status: 200, body: { pages: PROPOSED } });
     await toDocuments();
     expect(await screen.findByText('Payments runbook')).toBeTruthy();
@@ -225,7 +225,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(calls('/api/setup/suggested-docs').length).toBeGreaterThan(0);
   });
 
-  it('T20-A1 una pagina proposta e scelta entra in spec_documents come pagina Confluence con il suo id', async () => {
+  it('T20-A1 a proposed and chosen page enters spec_documents as a Confluence page with its id', async () => {
     install({ status: 200, body: { pages: PROPOSED } });
     await toDocuments();
     await setChecked(/payments runbook/i, true);
@@ -234,7 +234,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toEqual([{ kind: 'confluence', ref: '9001' }]);
   });
 
-  it('T20-A1 una pagina proposta e tolta non entra in spec_documents', async () => {
+  it('T20-A1 a proposed and removed page does not enter spec_documents', async () => {
     install({ status: 200, body: { pages: PROPOSED } });
     await toDocuments();
     await setChecked(/payments runbook/i, false);
@@ -243,7 +243,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toEqual([]);
   });
 
-  it('T20-A1 l URL di una pagina Confluence aggiunta a mano entra come pagina con il suo id', async () => {
+  it('T20-A1 the URL of a Confluence page added by hand enters as a page with its id', async () => {
     install({ status: 200, body: { pages: [] } });
     await toDocuments();
     fireEvent.change(await screen.findByLabelText(/page url/i), { target: { value: SITE_PAGE_URL } });
@@ -253,7 +253,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toEqual([{ kind: 'confluence', ref: '777' }]);
   });
 
-  it('T20-A1 il percorso del repository aggiunto a mano entra come file del repository', async () => {
+  it('T20-A1 the repository path added by hand enters as a repository file', async () => {
     install({ status: 200, body: { pages: [] } });
     await toDocuments();
     fireEvent.change(await screen.findByLabelText(/repository path/i), {
@@ -265,7 +265,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toEqual([{ kind: 'repo_file', ref: 'docs/architecture.md' }]);
   });
 
-  it('T20-A1 pagine proposte, URL e percorsi si sommano', async () => {
+  it('T20-A1 proposed pages, URLs and paths add up', async () => {
     install({ status: 200, body: { pages: PROPOSED } });
     await toDocuments();
     await setChecked(/payments runbook/i, true);
@@ -287,7 +287,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toHaveLength(3);
   });
 
-  it('T20-A1 se il Teamwork Graph risponde con un errore l elenco e vuoto e il wizard continua', async () => {
+  it('T20-A1 if the Teamwork Graph answers with an error the list is empty and the wizard continues', async () => {
     install({
       status: 502,
       body: { error: 'upstream_error', message: 'The graph did not answer', detail: null },
@@ -300,7 +300,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.tiles).toHaveLength(7);
   });
 
-  it('T20-A1 se la chiamata ai suggerimenti non arriva l elenco e vuoto e il wizard continua', async () => {
+  it('T20-A1 if the suggestions call does not arrive the list is empty and the wizard continues', async () => {
     install('reject');
     await toDocuments();
     expect(screen.queryByRole('checkbox')).toBeNull();
@@ -308,7 +308,7 @@ describe('SetupWizard, tile e documenti (T20)', () => {
     expect(body.spec_documents).toEqual([]);
   });
 
-  it('T20-A1 con pages vuoto il wizard continua e crea la board senza documenti', async () => {
+  it('T20-A1 with empty pages the wizard continues and creates the board without documents', async () => {
     install({ status: 200, body: { pages: [] } });
     await toDocuments();
     const body = await createBoard();

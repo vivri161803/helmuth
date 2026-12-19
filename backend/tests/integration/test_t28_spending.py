@@ -136,9 +136,7 @@ def test_T28_A1_without_jobs_worker_polls_database_at_most_every_5_minutes(pg):
 
 
 @pytest.mark.parametrize("job_type", ["load_demo", "build_baseline", "replay", "reassign_tiles"])
-def test_T28_A2_request_creating_a_job_wakes_worker_within_2_seconds(
-    pg, monkeypatch, job_type
-):
+def test_T28_A2_request_creating_a_job_wakes_worker_within_2_seconds(pg, monkeypatch, job_type):
     tenant = uuid.UUID(_tenant(pg))
     started_at: list[float] = []
     times: list[float] = []
@@ -223,9 +221,7 @@ def test_T28_A3_half_done_job_resumes_on_restart_without_new_requests(pg, monkey
     assert row["status"] == "done", row
 
 
-def test_T28_A3_job_interrupted_during_download_closes_with_error_on_restart(
-    pg, monkeypatch
-):
+def test_T28_A3_job_interrupted_during_download_closes_with_error_on_restart(pg, monkeypatch):
     orphan = _insert_running(pg, "download")
 
     with _restart_backend(monkeypatch):
@@ -258,9 +254,7 @@ def _run_budgeted_job(pg: Any, monkeypatch: pytest.MonkeyPatch, tenant: str) -> 
     return pg.rows("SELECT status, error FROM jobs WHERE id = :i", i=job_id)[0]
 
 
-def test_T28_A4_site_that_spent_50_cents_stops_with_budget_exceeded(
-    pg, monkeypatch, tmp_path
-):
+def test_T28_A4_site_that_spent_50_cents_stops_with_budget_exceeded(pg, monkeypatch, tmp_path):
     _default_budget(monkeypatch, tmp_path)
     tenant = _tenant(pg)
     _spend(pg, tenant, "0.50", _today())
@@ -281,9 +275,7 @@ def test_T28_A4_site_under_cap_continues(pg, monkeypatch, tmp_path):
     assert row["status"] == "done", row
 
 
-def test_T28_A4_all_sites_together_at_2_dollars_stop_next_job(
-    pg, monkeypatch, tmp_path
-):
+def test_T28_A4_all_sites_together_at_2_dollars_stop_next_job(pg, monkeypatch, tmp_path):
     _default_budget(monkeypatch, tmp_path)
     for _ in range(4):
         _spend(pg, _tenant(pg), "0.50", _today())

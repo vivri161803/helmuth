@@ -63,7 +63,7 @@ def _counted(node):
     return isinstance(node, dict) and {"value", "hits", "total"} <= set(node)
 
 
-def test_T11_A2_il_report_contiene_tutte_le_metriche_con_i_conteggi(run_eval):
+def test_T11_A2_report_contains_all_metrics_with_counts(run_eval):
     report = run_eval.build_report(_measured(), split="test")
     assert report["split"] == "test"
     assert report["extraction"]["precision"] == {"value": 0.8, "hits": 4, "total": 5}
@@ -83,7 +83,7 @@ def test_T11_A2_il_report_contiene_tutte_le_metriche_con_i_conteggi(run_eval):
     assert report["duration"]["events"] == 80
 
 
-def test_T11_A2_write_report_scrive_json_e_markdown(run_eval, tmp_path):
+def test_T11_A2_write_report_writes_json_and_markdown(run_eval, tmp_path):
     report = run_eval.build_report(_measured(), split="test")
     out_dir = tmp_path / "results"
     run_eval.write_report(report, out_dir)
@@ -100,7 +100,7 @@ def test_T11_A2_run_eval_accetta_split_test(run_eval):
     assert args.split == "test"
 
 
-def test_T11_A3_il_report_segnala_i_valori_sotto_soglia(run_eval, tmp_path):
+def test_T11_A3_report_flags_values_below_threshold(run_eval, tmp_path):
     measured = _measured(cost=2.5, duration=700.0, false_drifts=5)
     report = run_eval.build_report(measured, split="test")
     goals = report["goals"]
@@ -112,12 +112,12 @@ def test_T11_A3_il_report_segnala_i_valori_sotto_soglia(run_eval, tmp_path):
     assert goals["drift_recall"]["reached"] is True
     run_eval.write_report(report, tmp_path)
     markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert markdown.count("non raggiunto") == 3
+    assert markdown.count("not reached") == 3
 
 
-def test_T11_A3_il_report_non_segnala_nulla_se_tutto_e_raggiunto(run_eval, tmp_path):
+def test_T11_A3_report_flags_nothing_when_all_reached(run_eval, tmp_path):
     report = run_eval.build_report(_measured(), split="test")
     assert all(goal["reached"] for goal in report["goals"].values())
     run_eval.write_report(report, tmp_path)
     markdown = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert "non raggiunto" not in markdown
+    assert "not reached" not in markdown

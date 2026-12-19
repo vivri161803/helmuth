@@ -23,7 +23,7 @@ describe('Pawn', () => {
     cleanup();
   });
 
-  it('T4-A2 confermata: sprite senza accento e non provvisoria', async () => {
+  it('T4-A2 confirmed: sprite without accent and not provisional', async () => {
     install({ decisions: [makeDecision('d1', { state: 'confirmed' })] });
     render(<App />);
     const el = await pawn('d1');
@@ -33,7 +33,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('data-ruin')).toBe('false');
   });
 
-  it('T4-A2 in discussione: accento con pixel lampeggiante', async () => {
+  it('T4-A2 under discussion: accent with blinking pixel', async () => {
     install({ decisions: [makeDecision('d1', { state: 'challenged' })] });
     render(<App />);
     const el = await pawn('d1');
@@ -42,7 +42,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('data-ruin')).toBe('false');
   });
 
-  it('T4-A2 sostituita: bordo d accento e testo nuovo nell aria-label', async () => {
+  it('T4-A2 superseded: accent border and new text in the aria-label', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -60,7 +60,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('aria-label')).toContain('Events go through RabbitMQ');
   });
 
-  it('T4-A2 abbandonata: rovina grigia cliccabile', async () => {
+  it('T4-A2 abandoned: clickable grey ruin', async () => {
     install({
       decisions: [makeDecision('d1', { state: 'abandoned', accepted_at: null })],
     });
@@ -71,7 +71,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('role')).toBe('button');
   });
 
-  it('T4-A2 abbandonata accettata: rovina senza accento', async () => {
+  it('T4-A2 abandoned and accepted: ruin without accent', async () => {
     install({
       decisions: [makeDecision('d1', { state: 'abandoned', accepted_at: '2026-03-01T00:00:00Z' })],
     });
@@ -81,7 +81,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('data-accent')).toBe('false');
   });
 
-  it('T4-A2 nuova: bordo d accento e pixel lampeggiante', async () => {
+  it('T4-A2 new: accent border and blinking pixel', async () => {
     install({
       decisions: [makeDecision('d1', { state: 'new', origin: 'emerged', accepted_at: null })],
     });
@@ -92,7 +92,7 @@ describe('Pawn', () => {
     expect(el.getAttribute('data-ruin')).toBe('false');
   });
 
-  it('T4-A2 provvisoria: stesso stato piu riquadro tratteggiato da confermare', async () => {
+  it('T4-A2 provisional: same state plus dashed to-confirm frame', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -110,7 +110,7 @@ describe('Pawn', () => {
     expect((await pawn('d2')).getAttribute('data-provisional')).toBe('false');
   });
 
-  it('T4-A2 sostituita che ha cambiato tile: rovina nello slot d origine', async () => {
+  it('T4-A2 superseded and moved to another tile: ruin in the origin slot', async () => {
     install({
       decisions: [
         makeDecision('d1', {
@@ -131,7 +131,7 @@ describe('Pawn', () => {
     expect((await pawn('d1')).getAttribute('data-tile-id')).toBe('t-data');
   });
 
-  it('T4-A2 senza rovina d origine non compare nessun elemento ruin', async () => {
+  it('T4-A2 without an origin ruin no ruin element appears', async () => {
     install({ decisions: [makeDecision('d1', { state: 'superseded' })] });
     render(<App />);
     await pawn('d1');

@@ -39,23 +39,23 @@ function expectValid(regions: Record<string, Hex[]>, needed: Record<string, numb
 }
 
 describe('hexesNeeded', () => {
-  it('T24-A1 una tile con slot fino a 4 occupa un esagono', () => {
+  it('T24-A1 a tile with slots up to 4 takes one hexagon', () => {
     const ds = [0, 1, 4].map((s) => makeDecision(`d${s}`, { slot: s }));
     expect(hexesNeeded(ds as never, 't-arch')).toBe(1);
   });
 
-  it('T24-A1 lo slot 5 porta la tile a due esagoni e lo slot 10 a tre', () => {
+  it('T24-A1 slot 5 brings the tile to two hexagons and slot 10 to three', () => {
     const two = [0, 5].map((s) => makeDecision(`d${s}`, { slot: s }));
     const three = [0, 10].map((s) => makeDecision(`d${s}`, { slot: s }));
     expect(hexesNeeded(two as never, 't-arch')).toBe(2);
     expect(hexesNeeded(three as never, 't-arch')).toBe(3);
   });
 
-  it('T24-A1 una tile senza decisioni occupa comunque un esagono', () => {
+  it('T24-A1 a tile without decisions still takes one hexagon', () => {
     expect(hexesNeeded([], 't-arch')).toBe(1);
   });
 
-  it('T24-A1 le rovine d\'origine occupano slot', () => {
+  it('T24-A1 origin ruins take slots', () => {
     const ds = [
       makeDecision('d1', { tile_id: 't-api', slot: 0 }),
       makeDecision('d2', { tile_id: 't-arch', slot: 1, ruin_tile_id: 't-api', ruin_slot: 7 }),
@@ -63,19 +63,19 @@ describe('hexesNeeded', () => {
     expect(hexesNeeded(ds as never, 't-api')).toBe(2);
   });
 
-  it('T24-A1 senza slot si contano le pedine a gruppi di 5', () => {
+  it('T24-A1 without slots pawns are counted in groups of 5', () => {
     const ds = Array.from({ length: 6 }, (_, i) => makeDecision(`d${i}`, { slot: null }));
     expect(hexesNeeded(ds as never, 't-arch')).toBe(2);
   });
 
-  it('T24-A1 le decisioni di altre tile non contano', () => {
+  it('T24-A1 decisions of other tiles do not count', () => {
     const ds = [makeDecision('d1', { tile_id: 't-api', slot: 12 })];
     expect(hexesNeeded(ds as never, 't-arch')).toBe(1);
   });
 });
 
 describe('layoutTiles', () => {
-  it('T24-A1 con un esagono a testa ogni regione e il punto d\'origine', () => {
+  it('T24-A1 with one hexagon each every region is its origin', () => {
     const tiles = [
       { id: 'a', q: 0, r: 0 },
       { id: 'b', q: 1, r: -1 },
@@ -85,13 +85,13 @@ describe('layoutTiles', () => {
     expect(regions.b).toEqual([[1, -1]]);
   });
 
-  it('T24-A1 una tile cresce con esagoni contigui partendo dall\'origine', () => {
+  it('T24-A1 a tile grows with contiguous hexagons starting from the origin', () => {
     const { regions } = layoutTiles([{ id: 'a', q: 0, r: 0 }], { a: 4 });
     expect(regions.a[0]).toEqual([0, 0]);
     expectValid(regions, { a: 4 });
   });
 
-  it('T24-A2 senza spazio libero le tile vicine si spostano e nulla si sovrappone', () => {
+  it('T24-A2 without free space neighbouring tiles move and nothing overlaps', () => {
     const ring: Hex[] = [
       [1, 0],
       [1, -1],
@@ -115,7 +115,7 @@ describe('layoutTiles', () => {
     expect(moved).toBe(true);
   });
 
-  it('T24-A2 la funzione non modifica i punti d\'origine ricevuti', () => {
+  it('T24-A2 the function does not change the origins it receives', () => {
     const tiles = [
       { id: 'a', q: 0, r: 0 },
       { id: 'b', q: 1, r: 0 },
@@ -126,7 +126,7 @@ describe('layoutTiles', () => {
     expect(tiles).toEqual(copy);
   });
 
-  it('T24-A2 con molte tile che crescono il risultato e valido', () => {
+  it('T24-A2 with many growing tiles the result is valid', () => {
     const tiles = [
       { id: 'a', q: 0, r: 0 },
       { id: 'b', q: 1, r: 0 },

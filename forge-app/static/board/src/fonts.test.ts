@@ -31,21 +31,21 @@ function fontFaceBlocks(css: string): string[] {
   return css.match(/@font-face\s*{[^}]*}/g) ?? [];
 }
 
-describe('Caratteri nel pacchetto dell app', () => {
-  it('T22-A5 la board carica un foglio di stile dal pacchetto', () => {
+describe('Fonts in the app package', () => {
+  it('T22-A5 the board loads a stylesheet from the package', () => {
     const linked = /<link[^>]+rel=["']stylesheet["'][^>]*href=["']\.?\.?\/?[^"']+\.css["']/.test(indexHtml);
     const imported = /import\s+['"][^'"]+\.css['"]/.test(mainSource);
     expect(Object.keys(cssFiles).length).toBeGreaterThan(0);
     expect(linked || imported).toBe(true);
   });
 
-  it('T22-A5 sono dichiarati i caratteri Inter e JetBrains Mono con @font-face', () => {
+  it('T22-A5 the Inter and JetBrains Mono fonts are declared with @font-face', () => {
     const blocks = fontFaceBlocks(allCss).join('\n');
     expect(blocks).toMatch(/font-family:\s*["']?Inter["']?\s*;/);
     expect(blocks).toMatch(/font-family:\s*["']?JetBrains Mono["']?\s*;/);
   });
 
-  it('T22-A5 ogni @font-face punta a un file locale presente nel pacchetto', () => {
+  it('T22-A5 every @font-face points to a local file in the package', () => {
     const entries: [string, string][] = [];
     for (const [path, css] of Object.entries(cssFiles)) {
       for (const block of fontFaceBlocks(css)) {
@@ -61,14 +61,14 @@ describe('Caratteri nel pacchetto dell app', () => {
     }
   });
 
-  it('T22-A5 nessuna richiesta di stili o caratteri va a domini esterni', () => {
+  it('T22-A5 no style or font request goes to external domains', () => {
     expect(allCss).not.toMatch(/@import\s+(url\()?["']?(https?:)?\/\//);
     expect(allCss).not.toMatch(/url\(\s*["']?(https?:)?\/\//);
     expect(indexHtml).not.toMatch(/<link[^>]+href=["'](https?:)?\/\//);
     expect(allCss + indexHtml).not.toMatch(/fonts\.googleapis|fonts\.gstatic|cdn\./);
   });
 
-  it('T22-A5 i caratteri sono usati per interfaccia e contatori', () => {
+  it('T22-A5 the fonts are used for the interface and the counters', () => {
     expect(allCss).toMatch(/font-family:[^;}]*Inter/);
     expect(allCss).toMatch(/font-family:[^;}]*JetBrains Mono/);
   });

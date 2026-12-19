@@ -1,7 +1,7 @@
 from .data import OTHER_REPO_URL, OTHER_VALID_TOKEN, VALID_TOKEN
 
 
-def test_T1_A5_un_sito_non_vede_la_board_di_un_altro(client, headers_a, headers_b, board_body):
+def test_T1_A5_a_site_does_not_see_another_sites_board(client, headers_a, headers_b, board_body):
     created = client.post("/api/setup/board", json=board_body(), headers=headers_a)
     assert created.status_code in (200, 201)
 
@@ -14,7 +14,7 @@ def test_T1_A5_un_sito_non_vede_la_board_di_un_altro(client, headers_a, headers_
     assert VALID_TOKEN not in response.text
 
 
-def test_T1_A5_due_siti_hanno_ciascuno_la_propria_board_senza_mescolare_dati(
+def test_T1_A5_two_sites_each_have_own_board_without_mixing_data(
     client, pg, headers_a, headers_b, board_body
 ):
     first = client.post("/api/setup/board", json=board_body(), headers=headers_a)

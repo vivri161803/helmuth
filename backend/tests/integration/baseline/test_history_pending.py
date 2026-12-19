@@ -26,7 +26,7 @@ def _insert_preview(pg, decision, kind, status):
     )
 
 
-def test_T4_cronologia_porta_le_anteprime_in_attesa_della_decisione(baseline, pg):
+def test_T4_history_includes_pending_previews_of_the_decision(baseline, pg):
     decision = _confirmed_kafka(baseline, pg)
     _insert_preview(pg, decision, "accept", "pending")
     _insert_preview(pg, decision, "open_ticket", "executed")

@@ -46,7 +46,7 @@ def _plant_drift(pg: Any) -> None:
     )
 
 
-def test_T9_A4_aggiorna_elabora_gli_eventi_bitbucket_preparati_senza_chiamare_bitbucket(
+def test_T9_A4_refresh_processes_prepared_bitbucket_events_without_calling_bitbucket(
     demo, demo_sources, demo_judge, fake_bitbucket, pg, scenario
 ):
     demo.run_all()
@@ -65,7 +65,7 @@ def test_T9_A4_aggiorna_elabora_gli_eventi_bitbucket_preparati_senza_chiamare_bi
     ]
 
 
-def test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket(
+def test_T9_A4_transition_takes_simulated_date_of_bitbucket_events(
     demo, demo_sources, demo_judge, fake_bitbucket, pg
 ):
     demo.run_all()
@@ -90,7 +90,7 @@ def test_T9_A4_la_transizione_prende_la_data_simulata_degli_eventi_bitbucket(
     assert fake_bitbucket.calls == []
 
 
-def test_T9_A4_la_board_demo_non_scarica_bitbucket_nemmeno_al_secondo_aggiorna(
+def test_T9_A4_demo_board_does_not_download_bitbucket_even_on_second_refresh(
     demo, demo_sources, demo_judge, fake_bitbucket, pg
 ):
     demo.run_all()

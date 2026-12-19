@@ -59,7 +59,7 @@ def _pull_request_with_key(activity: Any) -> None:
     )
 
 
-def test_T20_A4_gli_archi_issue_pr_del_teamwork_graph_entrano_in_link_map_con_source_twg(
+def test_T20_A4_teamwork_graph_issue_pr_edges_enter_link_map_with_source_twg(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()
@@ -74,7 +74,7 @@ def test_T20_A4_gli_archi_issue_pr_del_teamwork_graph_entrano_in_link_map_con_so
     assert ("bitbucket:repo:acme/widgets", "bitbucket:pr:7", "repo_pr", "twg") in edges
 
 
-def test_T20_A4_gli_archi_issue_pagina_del_teamwork_graph_entrano_in_link_map_con_source_twg(
+def test_T20_A4_teamwork_graph_issue_page_edges_enter_link_map_with_source_twg(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()
@@ -87,7 +87,7 @@ def test_T20_A4_gli_archi_issue_pagina_del_teamwork_graph_entrano_in_link_map_co
     assert ("jira:issue:HELM-1", "confluence:page:555", "issue_page", "twg") in _edges(pg)
 
 
-def test_T20_A4_gli_archi_dagli_identificativi_restano_con_source_payload_accanto_a_quelli_twg(
+def test_T20_A4_identifier_edges_stay_with_source_payload_beside_twg_ones(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()
@@ -103,7 +103,7 @@ def test_T20_A4_gli_archi_dagli_identificativi_restano_con_source_payload_accant
     assert ("jira:issue:HELM-1", "bitbucket:pr:7", "issue_pr", "twg") in edges
 
 
-def test_T20_A4_il_teamwork_graph_senza_archi_lascia_intatti_quelli_dagli_identificativi(
+def test_T20_A4_teamwork_graph_without_edges_leaves_identifier_edges_intact(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()
@@ -119,7 +119,7 @@ def test_T20_A4_il_teamwork_graph_senza_archi_lascia_intatti_quelli_dagli_identi
     assert {edge[3] for edge in edges} == {"payload"}
 
 
-def test_T20_A4_il_teamwork_graph_che_non_risponde_non_ferma_il_replay_e_lascia_gli_archi_payload(
+def test_T20_A4_unresponsive_teamwork_graph_does_not_stop_replay_and_keeps_payload_edges(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()
@@ -141,7 +141,7 @@ def test_T20_A4_il_teamwork_graph_che_non_risponde_non_ferma_il_replay_e_lascia_
     assert ("jira:issue:HELM-2", "bitbucket:pr:9", "issue_pr", "payload") in _edges(pg)
 
 
-def test_T20_A4_un_secondo_aggiorna_non_duplica_gli_archi_del_teamwork_graph(
+def test_T20_A4_second_refresh_does_not_duplicate_teamwork_graph_edges(
     stack, activity, pg, monkeypatch
 ):
     stack.activate()

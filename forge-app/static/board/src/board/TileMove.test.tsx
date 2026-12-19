@@ -73,7 +73,7 @@ function install(world: World) {
       if (world.moveStatus !== 200) {
         return {
           status: world.moveStatus,
-          body: { error: 'validation_error', message: 'Fuori dal piano', detail: null },
+          body: { error: 'validation_error', message: 'Off the plane', detail: null },
         };
       }
       const { q, r } = call.body as { q: number; r: number };
@@ -157,7 +157,7 @@ async function renderBoard(world: World) {
   await screen.findAllByTestId('tile-hex');
 }
 
-describe('Spostare le tile (T26)', () => {
+describe('Moving tiles (T26)', () => {
   beforeEach(() => {
     invokeRemote.mockReset();
   });
@@ -166,7 +166,7 @@ describe('Spostare le tile (T26)', () => {
     cleanup();
   });
 
-  it('T26-A1 senza pressione lunga non c e modalita modifica', async () => {
+  it('T26-A1 without a long press there is no edit mode', async () => {
     await renderBoard(newWorld());
     expect(screen.queryByTestId('edit-mode-bar')).toBeNull();
     document.querySelectorAll('.hex-tile').forEach((el) => {
@@ -174,7 +174,7 @@ describe('Spostare le tile (T26)', () => {
     });
   });
 
-  it('T26-A1 la pressione lunga su una tile apre la barra con Done e fa oscillare le tile', async () => {
+  it('T26-A1 a long press on a tile opens the bar with Done and makes the tiles wiggle', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     const bar = screen.getByTestId('edit-mode-bar');
@@ -185,7 +185,7 @@ describe('Spostare le tile (T26)', () => {
     tiles.forEach((el) => expect(el.getAttribute('data-editing')).toBe('true'));
   });
 
-  it('T26-A1 una pressione breve non apre la modalita', async () => {
+  it('T26-A1 a short press does not open the mode', async () => {
     await renderBoard(newWorld());
     vi.useFakeTimers();
     const hex = hexOf('t-arch');
@@ -201,7 +201,7 @@ describe('Spostare le tile (T26)', () => {
     expect(screen.queryByTestId('edit-mode-bar')).toBeNull();
   });
 
-  it('T26-A1 muovere il puntatore di oltre 8 px annulla la pressione', async () => {
+  it('T26-A1 moving the pointer more than 8 px cancels the press', async () => {
     await renderBoard(newWorld());
     vi.useFakeTimers();
     const hex = hexOf('t-arch');
@@ -214,7 +214,7 @@ describe('Spostare le tile (T26)', () => {
     expect(screen.queryByTestId('edit-mode-bar')).toBeNull();
   });
 
-  it('T26-A1 Done esce dalla modalita modifica', async () => {
+  it('T26-A1 Done leaves edit mode', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     fireEvent.click(within(screen.getByTestId('edit-mode-bar')).getByRole('button', { name: /done/i }));
@@ -224,7 +224,7 @@ describe('Spostare le tile (T26)', () => {
     });
   });
 
-  it('T26-A2 trascinando una tile la tile ha data-dragging', async () => {
+  it('T26-A2 while dragging a tile the tile has data-dragging', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     const hex = hexOf('t-arch');
@@ -233,7 +233,7 @@ describe('Spostare le tile (T26)', () => {
     expect(tileEl('t-arch').getAttribute('data-dragging')).toBe('true');
   });
 
-  it('T26-A2 rilasciando su uno spazio libero chiama il backend con q e r di quello spazio', async () => {
+  it('T26-A2 dropping on a free space calls the backend with that space\'s q and r', async () => {
     const world = newWorld();
     await renderBoard(world);
     await enterEditMode();
@@ -247,7 +247,7 @@ describe('Spostare le tile (T26)', () => {
     });
   });
 
-  it('T26-A2 dopo lo spostamento la board si ricarica e la tile e nel nuovo punto con le sue pedine', async () => {
+  it('T26-A2 after the move the board reloads and the tile is at the new spot with its pawns', async () => {
     const world = newWorld();
     await renderBoard(world);
     await enterEditMode();
@@ -260,7 +260,7 @@ describe('Spostare le tile (T26)', () => {
     expect(pawns.map((p) => p.getAttribute('data-decision-id')).sort()).toEqual(['d-1', 'd-2']);
   });
 
-  it('T26-A2 ricaricando la pagina la tile e ancora nel nuovo punto', async () => {
+  it('T26-A2 after reloading the page the tile is still at the new spot', async () => {
     const world = newWorld();
     await renderBoard(world);
     await enterEditMode();
@@ -274,7 +274,7 @@ describe('Spostare le tile (T26)', () => {
     expect(pos('t-arch')).toBe(expected);
   });
 
-  it('T26-A2 rilasciando sulla stessa tile non chiama il backend', async () => {
+  it('T26-A2 dropping on the same tile does not call the backend', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     drag(hexOf('t-arch'), hexOf('t-arch'));
@@ -283,7 +283,7 @@ describe('Spostare le tile (T26)', () => {
     expect(pos('t-arch')).toBe('0,0');
   });
 
-  it('T26-A2 se il backend rifiuta la tile resta dov era', async () => {
+  it('T26-A2 if the backend rejects the tile stays where it was', async () => {
     const world = newWorld();
     world.moveStatus = 422;
     await renderBoard(world);
@@ -294,7 +294,7 @@ describe('Spostare le tile (T26)', () => {
     expect(pos('t-arch')).toBe('0,0');
   });
 
-  it('T26-A3 rilasciando su un altra tile si chiama il backend con il punto d origine dell altra', async () => {
+  it('T26-A3 dropping on another tile calls the backend with the other tile\'s origin', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     drag(hexOf('t-arch'), hexOf('t-data'));
@@ -303,7 +303,7 @@ describe('Spostare le tile (T26)', () => {
     expect(tileCalls()[0].body).toEqual({ q: 1, r: 0 });
   });
 
-  it('T26-A3 dopo lo scambio le due tile hanno i punti invertiti e le pedine restano nelle loro tile', async () => {
+  it('T26-A3 after the swap the two tiles have swapped spots and the pawns stay in their tiles', async () => {
     await renderBoard(newWorld());
     await enterEditMode();
     drag(hexOf('t-arch'), hexOf('t-data'));
@@ -313,7 +313,7 @@ describe('Spostare le tile (T26)', () => {
     expect(pawns.map((p) => p.getAttribute('data-decision-id')).sort()).toEqual(['d-1', 'd-2']);
   });
 
-  it('T26-A3 la timeline mostra lo scambio come un solo passo', async () => {
+  it('T26-A3 the timeline shows the swap as a single step', async () => {
     await renderBoard(newWorld());
     const slider = screen.getByRole('slider') as HTMLInputElement;
     const before = Number(slider.max);
@@ -323,7 +323,7 @@ describe('Spostare le tile (T26)', () => {
     expect(tileCalls()).toHaveLength(1);
   });
 
-  it('T26-A4 sulla timeline al passato la pressione lunga non apre la modalita e le tile stanno dove erano', async () => {
+  it('T26-A4 on a past timeline step a long press does not open the mode and tiles stay where they were', async () => {
     const world = newWorld(true);
     await renderBoard(world);
     expect(pos('t-arch')).toBe('-2,1');
@@ -340,7 +340,7 @@ describe('Spostare le tile (T26)', () => {
     expect(tileCalls()).toHaveLength(0);
   });
 
-  it('T26-A4 tornando all ultimo passo la tile e dove e stata spostata', async () => {
+  it('T26-A4 going back to the last step the tile is where it was moved', async () => {
     const world = newWorld(true);
     await renderBoard(world);
     const last = (screen.getByRole('slider') as HTMLInputElement).max;

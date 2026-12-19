@@ -43,7 +43,7 @@ def confluence_at_version_3(monkeypatch: pytest.MonkeyPatch) -> ConfluenceWithAu
     return fake
 
 
-async def test_update_page_usa_la_versione_successiva_a_quella_attuale_della_pagina(
+async def test_update_page_uses_version_after_current_page_version(
     confluence_at_version_3: ConfluenceWithAutoVersions,
 ) -> None:
     client = ConfluenceClient("cloud", "token")

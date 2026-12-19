@@ -17,11 +17,11 @@ def _run_without_credentials() -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_T20_A3_seed_py_esiste_in_demo():
+def test_T20_A3_seed_py_exists_in_demo():
     assert SEED.is_file()
 
 
-def test_T20_A3_seed_py_senza_credenziali_nell_ambiente_esce_con_errore_senza_chiamare_la_rete():
+def test_T20_A3_seed_py_without_credentials_exits_with_error_without_network():
     assert SEED.is_file()
 
     result = _run_without_credentials()
@@ -32,7 +32,7 @@ def test_T20_A3_seed_py_senza_credenziali_nell_ambiente_esce_con_errore_senza_ch
     assert result.stderr.strip() != ""
 
 
-def test_T20_A3_seed_py_importa_il_pacchetto_helmuth_e_riusa_la_creazione_di_load_demo():
+def test_T20_A3_seed_py_imports_helmuth_and_reuses_load_demo_creation():
     text = SEED.read_text()
     assert "helmuth" in text
     assert "load_demo" in text

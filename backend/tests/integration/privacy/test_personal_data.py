@@ -70,9 +70,7 @@ def _assert_anonymized(pg, populated):
     assert refs[OPEN_ID] is None
 
 
-def test_t19_a3_il_replay_sostituisce_l_account_chiuso_con_deleted_account(
-    populated, pg, reporting
-):
+def test_t19_a3_replay_replaces_closed_account_with_deleted_account(populated, pg, reporting):
     seed_accounts(pg, populated.tenant_a)
     reporting.closed = {CLOSED_ID}
     _set_reported(pg, populated.tenant_a, None)
@@ -84,7 +82,7 @@ def test_t19_a3_il_replay_sostituisce_l_account_chiuso_con_deleted_account(
     _assert_anonymized(pg, populated)
 
 
-def test_t19_a3_report_anonimizza_fatti_prove_eventi_e_collegamenti(populated, pg, reporting):
+def test_t19_a3_report_anonymises_facts_evidence_events_and_links(populated, pg, reporting):
     seed_accounts(pg, populated.tenant_a)
     reporting.closed = {CLOSED_ID}
 
@@ -93,7 +91,7 @@ def test_t19_a3_report_anonimizza_fatti_prove_eventi_e_collegamenti(populated, p
     _assert_anonymized(pg, populated)
 
 
-def test_t19_a3_report_non_tocca_i_dati_degli_altri_siti(populated, pg, reporting):
+def test_t19_a3_report_does_not_touch_other_sites_data(populated, pg, reporting):
     seed_accounts(pg, populated.tenant_a)
     before = pg.rows(
         "SELECT actor, payload::text AS p FROM events WHERE tenant_id = :t ORDER BY seq, id",
@@ -111,9 +109,7 @@ def test_t19_a3_report_non_tocca_i_dati_degli_altri_siti(populated, pg, reportin
     assert reporting.reported_ids().count(CLOSED_ID) >= 1
 
 
-def test_t19_a3_report_usa_il_token_dell_utente_e_l_endpoint_dei_dati_personali(
-    populated, pg, reporting
-):
+def test_t19_a3_report_uses_user_token_and_personal_data_endpoint(populated, pg, reporting):
     seed_accounts(pg, populated.tenant_a)
 
     _report(pg, populated.tenant_a)
@@ -129,7 +125,7 @@ def test_t19_a3_report_usa_il_token_dell_utente_e_l_endpoint_dei_dati_personali(
         assert all(item["accountId"] and item["updatedAt"] for item in body["accounts"])
 
 
-def test_t19_a3_report_senza_account_chiusi_non_cambia_i_dati(populated, pg, reporting):
+def test_t19_a3_report_without_closed_accounts_does_not_change_data(populated, pg, reporting):
     seed_accounts(pg, populated.tenant_a)
     before = pg.rows(
         "SELECT actor, payload::text AS p FROM events WHERE tenant_id = :t ORDER BY seq",
@@ -150,7 +146,7 @@ def test_t19_a3_report_senza_account_chiusi_non_cambia_i_dati(populated, pg, rep
     assert closed[0]["n"] == 0
 
 
-def test_t19_a3_report_invia_gli_account_a_blocchi_da_90(populated, pg, reporting):
+def test_t19_a3_report_sends_accounts_in_batches_of_90(populated, pg, reporting):
     for number in range(200):
         pg.rows(
             "INSERT INTO account_refs (tenant_id, account_id, last_seen_at) "
@@ -172,7 +168,7 @@ def test_t19_a3_report_invia_gli_account_a_blocchi_da_90(populated, pg, reportin
     assert {f"bulk-{n}" for n in range(200)} <= set(sent)
 
 
-def test_t19_a3_report_aggiorna_la_data_dell_ultima_segnalazione(populated, pg, reporting):
+def test_t19_a3_report_updates_last_report_date(populated, pg, reporting):
     _set_reported(pg, populated.tenant_a, None)
     started = dt.datetime.now(dt.UTC)
 
@@ -181,7 +177,7 @@ def test_t19_a3_report_aggiorna_la_data_dell_ultima_segnalazione(populated, pg, 
     assert _reported_at(pg, populated.tenant_a) >= started
 
 
-def test_t19_a3_il_replay_segnala_se_la_data_e_nulla(populated, pg, reporting):
+def test_t19_a3_replay_flags_when_date_is_null(populated, pg, reporting):
     _set_reported(pg, populated.tenant_a, None)
 
     job = _refresh(populated, _refresh_headers(populated))
@@ -191,9 +187,7 @@ def test_t19_a3_il_replay_segnala_se_la_data_e_nulla(populated, pg, reporting):
     assert _reported_at(pg, populated.tenant_a) is not None
 
 
-def test_t19_a3_il_replay_segnala_se_l_ultima_data_e_piu_vecchia_di_7_giorni(
-    populated, pg, reporting
-):
+def test_t19_a3_replay_flags_when_last_date_older_than_7_days(populated, pg, reporting):
     old = dt.datetime.now(dt.UTC) - dt.timedelta(days=8)
     _set_reported(pg, populated.tenant_a, old)
 
@@ -204,7 +198,7 @@ def test_t19_a3_il_replay_segnala_se_l_ultima_data_e_piu_vecchia_di_7_giorni(
     assert _reported_at(pg, populated.tenant_a) > old + dt.timedelta(days=7)
 
 
-def test_t19_a3_il_replay_non_segnala_se_l_ultima_data_e_recente(populated, pg, reporting):
+def test_t19_a3_replay_does_not_flag_when_last_date_is_recent(populated, pg, reporting):
     recent = dt.datetime.now(dt.UTC) - dt.timedelta(days=2)
     _set_reported(pg, populated.tenant_a, recent)
 
@@ -215,7 +209,7 @@ def test_t19_a3_il_replay_non_segnala_se_l_ultima_data_e_recente(populated, pg, 
     assert _reported_at(pg, populated.tenant_a) == recent
 
 
-def test_t19_a3_il_replay_segnala_una_sola_volta_per_esecuzione(populated, pg, reporting):
+def test_t19_a3_replay_flags_once_per_run(populated, pg, reporting):
     _set_reported(pg, populated.tenant_a, None)
     _refresh(populated, _refresh_headers(populated))
     first = len(reporting.calls)

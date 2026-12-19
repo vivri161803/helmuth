@@ -30,7 +30,7 @@ def test_T0_A2_fit_valido_accettato(fit_keys):
     assert ctx is not None
 
 
-def test_T0_A2_fit_estrae_installazione_cloud_id_e_api_base_url(fit_keys):
+def test_T0_A2_fit_extracts_installation_cloud_id_and_api_base_url(fit_keys):
     token = fit_keys.make_token()
     ctx = _verify(f"Bearer {token}")
     dump = repr(vars(ctx)) if hasattr(ctx, "__dict__") else repr(ctx)
@@ -60,12 +60,12 @@ def test_T0_A2_fit_scaduto_rifiutato(fit_keys):
     _rejected(f"Bearer {token}")
 
 
-def test_T0_A2_fit_header_assente_o_malformato_rifiutato(fit_keys):
+def test_T0_A2_fit_header_missing_or_malformed_rejected(fit_keys):
     for header in ("", "Bearer", "Bearer non-un-jwt", None):
         _rejected(header)
 
 
-def test_T0_A2_audience_e_forge_app_id(fit_keys):
+def test_T0_A2_audience_is_forge_app_id(fit_keys):
     assert APP_ARI.startswith("ari:cloud:ecosystem::app/")
     token = fit_keys.make_token(aud=APP_ARI)
     assert _verify(f"Bearer {token}") is not None

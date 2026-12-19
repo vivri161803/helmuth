@@ -54,7 +54,7 @@ describe('HexBoard', () => {
     cleanup();
   });
 
-  it('T4-A1 tutte le pedine sono nel DOM, ciascuna nella sua tile e in uno slot senza sovrapposizioni', async () => {
+  it('T4-A1 all pawns are in the DOM, each in its tile and in a slot without overlaps', async () => {
     install({
       decisions: [
         makeDecision('d1', { tile_id: 't-arch', slot: 0 }),
@@ -78,7 +78,7 @@ describe('HexBoard', () => {
     expect(tileEl('t-api').contains(pawnOf('d3'))).toBe(true);
   });
 
-  it('T4-A1 le decisioni senza tile stanno nella panchina Other e non in una tile', async () => {
+  it('T4-A1 decisions without a tile sit on the Other bench and not in a tile', async () => {
     install({
       decisions: [
         makeDecision('d1', { tile_id: 't-arch', slot: 0 }),
@@ -94,14 +94,14 @@ describe('HexBoard', () => {
     expect(document.querySelectorAll('.hex-tile [data-testid="pawn"][data-decision-id="d2"]')).toHaveLength(0);
   });
 
-  it('T4-A1 la board mostra ancora tutte le tile come esagoni', async () => {
+  it('T4-A1 the board still shows all tiles as hexagons', async () => {
     install({ decisions: [makeDecision('d1')] });
     render(<App />);
     await screen.findAllByTestId('pawn');
     expect(document.querySelectorAll('.hex-tile')).toHaveLength(3);
   });
 
-  it('T4-A3 trascinando una pedina su un altra tile chiama move con la tile di destinazione', async () => {
+  it('T4-A3 dragging a pawn onto another tile calls move with the target tile', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -111,7 +111,7 @@ describe('HexBoard', () => {
     expect(moveCalls()[0].body).toEqual({ tile_id: 't-data' });
   });
 
-  it('T4-A3 dopo lo spostamento la pedina compare nella nuova tile', async () => {
+  it('T4-A3 after the move the pawn appears in the new tile', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -120,7 +120,7 @@ describe('HexBoard', () => {
     expect(tileEl('t-arch').contains(pawnOf('d1'))).toBe(false);
   });
 
-  it('T4-A3 trascinare sulla panchina Other chiama move con tile_id nullo', async () => {
+  it('T4-A3 dragging onto the Other bench calls move with a null tile_id', async () => {
     install({ decisions: [makeDecision('d1', { tile_id: 't-arch', slot: 0 })] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -129,14 +129,14 @@ describe('HexBoard', () => {
     expect(moveCalls()[0].body).toEqual({ tile_id: null });
   });
 
-  it('T4-A3 le pedine sono trascinabili', async () => {
+  it('T4-A3 pawns are draggable', async () => {
     install({ decisions: [makeDecision('d1')] });
     render(<App />);
     await screen.findAllByTestId('pawn');
     expect(pawnOf('d1').getAttribute('draggable')).toBe('true');
   });
 
-  it('T4-A4 una tile con 6 pedine ha 10 slot e le prime 5 restano dove sono', async () => {
+  it('T4-A4 a tile with 6 pawns has 10 slots and the first 5 stay where they are', async () => {
     install({
       decisions: [0, 1, 2, 3, 4, 5].map((slot) =>
         makeDecision(`d${slot}`, { tile_id: 't-arch', slot }),
@@ -150,7 +150,7 @@ describe('HexBoard', () => {
     }
   });
 
-  it('T4-A4 una tile con 5 pedine resta a 5 slot', async () => {
+  it('T4-A4 a tile with 5 pawns stays at 5 slots', async () => {
     install({
       decisions: [0, 1, 2, 3, 4].map((slot) => makeDecision(`d${slot}`, { tile_id: 't-arch', slot })),
     });

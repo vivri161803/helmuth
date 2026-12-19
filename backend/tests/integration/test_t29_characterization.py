@@ -30,7 +30,7 @@ def _budget_flag(client: Any, headers_a: dict[str, str]) -> bool:
     return bool(response.json()["board"]["budget_exceeded"])
 
 
-def test_caratterizzazione_la_board_segnala_il_tetto_del_sito_raggiunto(
+def test_characterization_board_reports_site_cap_reached(
     client, headers_a, board_body, pg, monkeypatch
 ):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "1")
@@ -43,7 +43,7 @@ def test_caratterizzazione_la_board_segnala_il_tetto_del_sito_raggiunto(
     assert _budget_flag(client, headers_a) is True
 
 
-def test_caratterizzazione_la_board_segnala_il_tetto_globale_raggiunto(
+def test_characterization_board_reports_global_cap_reached(
     client, headers_a, board_body, pg, monkeypatch
 ):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "100")

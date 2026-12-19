@@ -64,9 +64,7 @@ def _review_pending(stack: Any) -> dict[str, Any]:
     return item
 
 
-def test_T13_A1_anteprima_mostra_il_diff_del_paragrafo_marcato_come_generato(
-    page_stack, wiki, user_headers
-):
+def test_T13_A1_preview_shows_paragraph_diff_marked_as_generated(page_stack, wiki, user_headers):
     item = _reviewed_superseded(page_stack)
 
     response = _preview(page_stack, user_headers, "update_spec", item)
@@ -87,7 +85,7 @@ def test_T13_A1_anteprima_mostra_il_diff_del_paragrafo_marcato_come_generato(
     assert {"delete", "insert"} <= ops
 
 
-def test_T13_A1_l_anteprima_non_scrive_su_confluence(page_stack, wiki, user_headers, pg):
+def test_T13_A1_preview_does_not_write_to_confluence(page_stack, wiki, user_headers, pg):
     item = _reviewed_superseded(page_stack)
 
     _update_preview(page_stack, user_headers, item)
@@ -98,7 +96,7 @@ def test_T13_A1_l_anteprima_non_scrive_su_confluence(page_stack, wiki, user_head
     assert _events(pg, "realignment_executed") == []
 
 
-def test_T13_A1_dopo_la_conferma_la_pagina_ha_una_nuova_versione_con_il_paragrafo_aggiornato(
+def test_T13_A1_after_confirm_page_has_new_version_with_updated_paragraph(
     page_stack, wiki, user_headers
 ):
     item = _reviewed_superseded(page_stack)
@@ -125,7 +123,7 @@ def test_T13_A1_dopo_la_conferma_la_pagina_ha_una_nuova_versione_con_il_paragraf
     assert TAIL_BLOCK in latest
 
 
-def test_T13_A1_la_decisione_torna_confermata_con_testo_nella_spec_uguale_al_testo_attuale(
+def test_T13_A1_decision_back_to_confirmed_with_spec_text_equal_to_current_text(
     page_stack, wiki, user_headers, pg
 ):
     item = _reviewed_superseded(page_stack)
@@ -146,7 +144,7 @@ def test_T13_A1_la_decisione_torna_confermata_con_testo_nella_spec_uguale_al_tes
     assert row["source"]["version"] == 2
 
 
-def test_T13_A1_registra_baseline_updated_e_realignment_executed(
+def test_T13_A1_records_baseline_updated_and_realignment_executed(
     page_stack, wiki, user_headers, pg
 ):
     item = _reviewed_superseded(page_stack)
@@ -166,7 +164,7 @@ def test_T13_A1_registra_baseline_updated_e_realignment_executed(
     assert len(_facts(page_stack, item["decision_id"], "realignment_executed")) == 1
 
 
-def test_T13_A1_il_replay_successivo_non_crea_drift_da_quella_modifica(
+def test_T13_A1_next_replay_creates_no_drift_from_that_edit(
     page_stack, wiki, page_jira, user_headers, pg
 ):
     item = _reviewed_superseded(page_stack)
@@ -186,7 +184,7 @@ def test_T13_A1_il_replay_successivo_non_crea_drift_da_quella_modifica(
     assert reads == []
 
 
-def test_T13_A2_pagina_modificata_dopo_l_anteprima_risponde_409_e_non_scrive(
+def test_T13_A2_page_edited_after_preview_returns_409_and_does_not_write(
     page_stack, wiki, user_headers, pg
 ):
     item = _reviewed_superseded(page_stack)
@@ -204,7 +202,7 @@ def test_T13_A2_pagina_modificata_dopo_l_anteprima_risponde_409_e_non_scrive(
     assert _in_drift(_decision(page_stack, item["decision_id"]))
 
 
-def test_T13_A2_la_nuova_anteprima_parte_dalla_versione_attuale_e_conserva_la_modifica(
+def test_T13_A2_new_preview_starts_from_current_version_and_keeps_the_edit(
     page_stack, wiki, user_headers
 ):
     item = _reviewed_superseded(page_stack)
@@ -226,7 +224,7 @@ def test_T13_A2_la_nuova_anteprima_parte_dalla_versione_attuale_e_conserva_la_mo
     assert _decision(page_stack, item["decision_id"])["state"] == "confirmed"
 
 
-def test_T13_A3_decisione_da_file_del_repository_risponde_409_action_unavailable(
+def test_T13_A3_decision_from_repository_file_returns_409_action_unavailable(
     stack, user_headers, pg
 ):
     item = _reviewed_superseded(stack)
@@ -239,7 +237,7 @@ def test_T13_A3_decisione_da_file_del_repository_risponde_409_action_unavailable
     assert _events(pg, "realignment_previewed") == []
 
 
-def test_T13_A3_per_un_file_del_repository_restano_ticket_e_accetta(stack, user_headers):
+def test_T13_A3_for_repository_file_ticket_and_accept_remain(stack, user_headers):
     item = _reviewed_superseded(stack)
 
     ticket = _preview(stack, user_headers, "open_ticket", item)
@@ -250,7 +248,7 @@ def test_T13_A3_per_un_file_del_repository_restano_ticket_e_accetta(stack, user_
     assert ticket.json()["suggested"] is False
 
 
-def test_T13_A3_con_confluence_in_sola_lettura_risponde_409_action_unavailable(
+def test_T13_A3_with_read_only_confluence_returns_409_action_unavailable(
     page_stack, wiki, judge, user_headers, pg, monkeypatch
 ):
     item = _reviewed_superseded(page_stack)
@@ -266,7 +264,7 @@ def test_T13_A3_con_confluence_in_sola_lettura_risponde_409_action_unavailable(
     assert _events(pg, "realignment_previewed") == []
 
 
-def test_T13_A3_con_confluence_in_sola_lettura_restano_ticket_e_accetta(
+def test_T13_A3_with_read_only_confluence_ticket_and_accept_remain(
     page_stack, user_headers, monkeypatch
 ):
     item = _reviewed_superseded(page_stack)
@@ -279,7 +277,7 @@ def test_T13_A3_con_confluence_in_sola_lettura_restano_ticket_e_accetta(
     assert accept.status_code == 200, accept.text
 
 
-def test_T13_A4_dopo_la_scrittura_riuscita_e_l_errore_del_backend_il_nuovo_tentativo_non_riscrive(
+def test_T13_A4_after_successful_write_and_backend_error_retry_does_not_rewrite(
     page_stack, wiki, user_headers, pg, monkeypatch
 ):
     item = _reviewed_superseded(page_stack)
@@ -321,7 +319,7 @@ def test_T13_A4_dopo_la_scrittura_riuscita_e_l_errore_del_backend_il_nuovo_tenta
     assert row["spec_statement"] == row["statement"]
 
 
-def test_T13_A5_dopo_un_secondo_cambiamento_l_app_ritrova_il_paragrafo_scritto_la_volta_prima(
+def test_T13_A5_after_second_change_app_finds_paragraph_written_before(
     page_stack, wiki, judge, page_jira, user_headers, pg
 ):
     item = _reviewed_superseded(page_stack)

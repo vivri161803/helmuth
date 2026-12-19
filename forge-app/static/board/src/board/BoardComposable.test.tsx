@@ -106,7 +106,7 @@ describe('Board componibile (T24)', () => {
     cleanup();
   });
 
-  it('T24-A1 una tile con 12 decisioni occupa tre esagoni', async () => {
+  it('T24-A1 a tile with 12 decisions takes three hexagons', async () => {
     install({ decisions: many('t-arch', 12) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -114,7 +114,7 @@ describe('Board componibile (T24)', () => {
     expect(own.length).toBe(3);
   });
 
-  it('T24-A1 una tile con 5 decisioni o meno occupa un solo esagono', async () => {
+  it('T24-A1 a tile with 5 decisions or fewer takes a single hexagon', async () => {
     install({ decisions: [...many('t-arch', 5), makeDecision('x', { tile_id: 't-api', slot: 0 })] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -123,7 +123,7 @@ describe('Board componibile (T24)', () => {
     }
   });
 
-  it('T24-A1 nessun esagono mostra piu di 5 pedine e nessuna si sovrappone', async () => {
+  it('T24-A1 no hexagon shows more than 5 pawns and none overlap', async () => {
     install({ decisions: [...many('t-arch', 14), ...many('t-api', 7)] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -144,7 +144,7 @@ describe('Board componibile (T24)', () => {
     for (const n of counts.values()) expect(n).toBeLessThanOrEqual(5);
   });
 
-  it('T24-A1 ogni pedina sta in un esagono della propria tile', async () => {
+  it('T24-A1 every pawn sits in a hexagon of its own tile', async () => {
     install({ decisions: many('t-arch', 12) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -156,14 +156,14 @@ describe('Board componibile (T24)', () => {
     }
   });
 
-  it('T24-A1 le pedine di una tile stanno dentro il suo elemento hex-tile', async () => {
+  it('T24-A1 the pawns of a tile sit inside its hex-tile element', async () => {
     install({ decisions: many('t-arch', 12) });
     render(<App />);
     await screen.findAllByTestId('pawn');
     expect(within(tileEl('t-arch')).getAllByTestId('pawn').length).toBe(12);
   });
 
-  it('T24-A2 con 30 decisioni in una tile nessun esagono e condiviso fra tile', async () => {
+  it('T24-A2 with 30 decisions in one tile no hexagon is shared between tiles', async () => {
     install({ decisions: [...many('t-arch', 30), ...many('t-api', 6), ...many('t-data', 6)] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -174,7 +174,7 @@ describe('Board componibile (T24)', () => {
     expect(hexes().filter((h) => h.getAttribute('data-tile-id') === 't-data').length).toBe(2);
   });
 
-  it('T24-A2 la crescita non scrive nulla sul backend', async () => {
+  it('T24-A2 growing writes nothing to the backend', async () => {
     install({ decisions: [...many('t-arch', 30), ...many('t-api', 6)] });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -184,7 +184,7 @@ describe('Board componibile (T24)', () => {
     expect(writes).toEqual([]);
   });
 
-  it('T24-A3 trascinare lo sfondo sposta la vista della distanza percorsa', async () => {
+  it('T24-A3 dragging the background pans the view by the distance moved', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -199,7 +199,7 @@ describe('Board componibile (T24)', () => {
     expect(after.zoom).toBeCloseTo(before.zoom);
   });
 
-  it('T24-A3 Zoom in e Zoom out cambiano la scala con un fattore costante', async () => {
+  it('T24-A3 Zoom in and Zoom out change the scale by a constant factor', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -214,7 +214,7 @@ describe('Board componibile (T24)', () => {
     expect(view().zoom).toBeCloseTo(z1);
   });
 
-  it('T24-A3 la scala resta fra 0.3 e 2', async () => {
+  it('T24-A3 the scale stays between 0.3 and 2', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -226,7 +226,7 @@ describe('Board componibile (T24)', () => {
     expect(view().zoom).toBeLessThan(1);
   });
 
-  it('T24-A3 Fit riporta la vista iniziale che inquadra tutte le tile', async () => {
+  it('T24-A3 Fit restores the initial view that frames all the tiles', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -246,7 +246,7 @@ describe('Board componibile (T24)', () => {
     expect(fitted.zoom).toBeCloseTo(initial.zoom);
   });
 
-  it('T24-A3 trascinare una pedina non sposta la vista', async () => {
+  it('T24-A3 dragging a pawn does not pan the view', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     const pawns = await screen.findAllByTestId('pawn');
@@ -270,7 +270,7 @@ describe('Board componibile (T24)', () => {
     expect(view()).toEqual(before);
   });
 
-  it('T24-A3 gli spazi vuoti sono esagoni liberi adiacenti alle tile', async () => {
+  it('T24-A3 empty spaces are free hexagons adjacent to the tiles', async () => {
     install({ decisions: many('t-arch', 3) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -293,7 +293,7 @@ describe('Board componibile (T24)', () => {
     }
   });
 
-  it('T24-A4 ogni tile ha etichetta con titolo e drift/totale', async () => {
+  it('T24-A4 every tile has a label with title and drift/total', async () => {
     install({
       decisions: [
         makeDecision('a', { tile_id: 't-data', slot: 0 }),
@@ -310,7 +310,7 @@ describe('Board componibile (T24)', () => {
     expect(within(tileEl('t-arch')).getByText('0/0')).toBeTruthy();
   });
 
-  it('T24-A4 la testata dice decisioni, in drift e da confermare', async () => {
+  it('T24-A4 the header shows decisions, in drift and to confirm', async () => {
     install({
       decisions: [
         makeDecision('a'),
@@ -327,7 +327,7 @@ describe('Board componibile (T24)', () => {
     expect(text).toMatch(/1 to confirm/);
   });
 
-  it('T24-A4 il meteo della tile segue la quota di decisioni in drift', async () => {
+  it('T24-A4 the tile weather follows the share of decisions in drift', async () => {
     install({
       decisions: [
         ...many('t-arch', 4),
@@ -346,7 +346,7 @@ describe('Board componibile (T24)', () => {
     expect(tileEl('t-data').getAttribute('data-weather')).toBe('rain');
   });
 
-  it('T24-A4 la legenda mostra le pedine dei cinque stati e il meteo', async () => {
+  it('T24-A4 the legend shows the pawns of the five states and the weather', async () => {
     install({ decisions: many('t-arch', 2) });
     render(<App />);
     await screen.findAllByTestId('pawn');
@@ -358,14 +358,14 @@ describe('Board componibile (T24)', () => {
     expect(legend.textContent).toMatch(/Clouds and rain/);
   });
 
-  it('T24-A4 senza selezione a destra c\'e la guida Your board', async () => {
+  it('T24-A4 with no selection the Your board guide is on the right', async () => {
     install({ decisions: many('t-arch', 2) });
     render(<App />);
     await screen.findAllByTestId('pawn');
     expect(screen.getByRole('region', { name: 'Your board' })).toBeTruthy();
   });
 
-  it('T24-A4 la guida elenca le modifiche alla board di oggi', async () => {
+  it('T24-A4 the guide lists the changes to today\'s board', async () => {
     const ds = many('t-arch', 2);
     installWithSteps(ds, stepsOf(ds, ['tile_created', 'tile_moved', 'decision_moved', 'decision_created']));
     render(<App />);
@@ -375,7 +375,7 @@ describe('Board componibile (T24)', () => {
     expect(within(guide).getAllByRole('listitem').length).toBe(3);
   });
 
-  it('T24-A4 senza passi di oggi l\'elenco Board changes non compare', async () => {
+  it('T24-A4 without steps today the Board changes list does not appear', async () => {
     const ds = many('t-arch', 2);
     installWithSteps(ds, stepsOf(ds, []));
     render(<App />);
@@ -384,7 +384,7 @@ describe('Board componibile (T24)', () => {
     expect(within(guide).queryByText('Board changes')).toBeNull();
   });
 
-  it('T24-A4 la timeline dice che si modifica solo oggi sull\'ultimo passo', async () => {
+  it('T24-A4 the timeline says you can only edit today on the last step', async () => {
     const ds = many('t-arch', 2);
     installWithSteps(ds, stepsOf(ds, ['tile_moved']));
     render(<App />);
@@ -394,7 +394,7 @@ describe('Board componibile (T24)', () => {
     ).toBeTruthy();
   });
 
-  it('T24-A4 la timeline avvisa che si guarda il passato su un passo passato', async () => {
+  it('T24-A4 the timeline warns that you are looking at the past on a past step', async () => {
     const ds = many('t-arch', 2);
     installWithSteps(ds, stepsOf(ds, ['tile_moved']));
     render(<App />);

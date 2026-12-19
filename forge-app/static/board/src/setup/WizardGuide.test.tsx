@@ -7,8 +7,8 @@ import { accessTokensUrl, DocumentsGuide, RepositoryGuide, TilesGuide } from './
 
 afterEach(cleanup);
 
-describe('guida del wizard', () => {
-  it('il passo del repository spiega come creare il token, aperta di default', () => {
+describe('wizard guide', () => {
+  it('the repository step explains how to create the token, open by default', () => {
     render(<RepositoryGuide repositoryUrl="" />);
     const guide = screen.getByText('How to fill this step').closest('details');
     expect(guide?.open).toBe(true);
@@ -17,7 +17,7 @@ describe('guida del wizard', () => {
     expect(screen.queryByText('open it for this repository')).toBeNull();
   });
 
-  it('con un URL del repository porta alla pagina dei token di quel repository', () => {
+  it('with a repository URL links to that repository\'s token page', () => {
     render(<RepositoryGuide repositoryUrl="https://bitbucket.org/gr161803/ledgerly" />);
     const link = screen.getByText('open it for this repository').closest('a');
     expect(link?.getAttribute('href')).toBe(
@@ -25,7 +25,7 @@ describe('guida del wizard', () => {
     );
   });
 
-  it('riconosce solo gli URL di Bitbucket e toglie .git', () => {
+  it('recognises only Bitbucket URLs and strips .git', () => {
     expect(accessTokensUrl('https://bitbucket.org/w/r.git')).toBe(
       'https://bitbucket.org/w/r/admin/access-tokens',
     );
@@ -33,7 +33,7 @@ describe('guida del wizard', () => {
     expect(accessTokensUrl('not a url')).toBeNull();
   });
 
-  it('i passi delle tile e dei documenti hanno la loro guida, chiusa di default', () => {
+  it('the tiles and documents steps have their own guide, closed by default', () => {
     render(
       <>
         <TilesGuide />

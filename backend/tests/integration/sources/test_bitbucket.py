@@ -81,7 +81,7 @@ def _prompts(stack: Any, since: int) -> str:
     return "\n".join(stack.models.judge_calls[since:])
 
 
-def test_T9_A3_pr_mergiata_e_issue_formano_un_solo_cambiamento_impegnato(stack, activity, pg):
+def test_T9_A3_merged_pr_and_issue_form_one_committed_change(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, "MERGED")
@@ -105,7 +105,7 @@ def test_T9_A3_pr_mergiata_e_issue_formano_un_solo_cambiamento_impegnato(stack, 
     assert all(row["processed_at"] is not None for row in by_id.values())
 
 
-def test_T9_A3_la_prova_riporta_solo_i_nomi_dei_pacchetti_e_mai_valori_o_diff(stack, activity, pg):
+def test_T9_A3_evidence_has_only_package_names_never_values_or_diff(stack, activity, pg):
     stack.activate()
     calls = len(stack.models.judge_calls)
     _discussed_issue(stack)
@@ -123,9 +123,7 @@ def test_T9_A3_la_prova_riporta_solo_i_nomi_dei_pacchetti_e_mai_valori_o_diff(st
         assert text not in stored, text
 
 
-def test_T9_A3_il_diff_grezzo_resta_solo_in_raw_events_e_solo_per_i_file_della_lista(
-    stack, activity, pg
-):
+def test_T9_A3_raw_diff_stays_only_in_raw_events_and_only_for_listed_files(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, "MERGED")
@@ -142,7 +140,7 @@ def test_T9_A3_il_diff_grezzo_resta_solo_in_raw_events_e_solo_per_i_file_della_l
     assert sorted(requested) == [".env.example", "package.json"]
 
 
-def test_T9_A3_pr_rifiutata_conta_come_proposta(stack, activity, pg):
+def test_T9_A3_declined_pr_counts_as_proposal(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, "DECLINED")
@@ -158,7 +156,7 @@ def test_T9_A3_pr_rifiutata_conta_come_proposta(stack, activity, pg):
 
 
 @pytest.mark.parametrize("state", ["OPEN", "SUPERSEDED"])
-def test_T9_A3_pr_aperta_o_sostituita_conta_come_proposta(stack, activity, pg, state):
+def test_T9_A3_open_or_superseded_pr_counts_as_proposal(stack, activity, pg, state):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, state)
@@ -170,7 +168,7 @@ def test_T9_A3_pr_aperta_o_sostituita_conta_come_proposta(stack, activity, pg, s
     assert payload["evidence"][0]["committed"] is False
 
 
-def test_T9_A3_il_commento_della_pr_entra_nel_cambiamento_della_issue(stack, activity, pg):
+def test_T9_A3_pr_comment_joins_the_issue_change(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(
@@ -188,7 +186,7 @@ def test_T9_A3_il_commento_della_pr_entra_nel_cambiamento_della_issue(stack, act
     assert "move to MongoDB" in comments[0]["text"]
 
 
-def test_T9_A3_gli_endpoint_bitbucket_usati_dal_replay(stack, activity, pg):
+def test_T9_A3_bitbucket_endpoints_used_by_replay(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, "MERGED")
@@ -214,7 +212,7 @@ def test_T9_A3_gli_endpoint_bitbucket_usati_dal_replay(stack, activity, pg):
     assert listing.url.params.get("sort") == "updated_on"
 
 
-def test_T9_A3_pr_e_commit_si_leggono_pagina_dopo_pagina(stack, activity, pg):
+def test_T9_A3_prs_and_commits_read_page_by_page(stack, activity, pg):
     stack.activate()
     activity.page_size = 1
     activity.add_commit(OTHER_SHA, "Tidy the readme wording", {"README.md": "+ typo fix\n"})
@@ -231,7 +229,7 @@ def test_T9_A3_pr_e_commit_si_leggono_pagina_dopo_pagina(stack, activity, pg):
     assert all(row["processed_at"] is not None for row in rows)
 
 
-def test_T9_A3_un_secondo_aggiorna_non_ripete_la_transizione(stack, activity, pg):
+def test_T9_A3_second_refresh_does_not_repeat_transition(stack, activity, pg):
     stack.activate()
     _discussed_issue(stack)
     _dependency_pull_request(activity, "MERGED")
@@ -247,7 +245,7 @@ def test_T9_A3_un_secondo_aggiorna_non_ripete_la_transizione(stack, activity, pg
     assert len(_events(pg, "transition_proposed")) == 1
 
 
-def test_T9_A3_la_chiave_nel_titolo_nel_ramo_e_nel_commit_crea_archi_payload(stack, activity, pg):
+def test_T9_A3_key_in_title_branch_and_commit_creates_payload_edges(stack, activity, pg):
     stack.activate()
     stack.jira.add_issue("HELM-1", "Database driver")
     stack.jira.add_issue("HELM-2", "Cleanup")
@@ -276,7 +274,7 @@ def test_T9_A3_la_chiave_nel_titolo_nel_ramo_e_nel_commit_crea_archi_payload(sta
     assert ("jira:issue:HELM-1", f"bitbucket:commit:{SHA}", "issue_commit", "payload") in edges
 
 
-def test_T9_A3_la_riga_demo_date_diventa_la_data_e_si_toglie_dal_testo(stack, activity, pg):
+def test_T9_A3_demo_date_line_becomes_the_date_and_is_removed_from_text(stack, activity, pg):
     stack.activate()
     stamp = "demo_date: 2025-03-10T09:00:00Z"
     activity.add_commit(SHA, f"HELM-1 swap the driver\n{stamp}", {"package.json": PACKAGE_DIFF})

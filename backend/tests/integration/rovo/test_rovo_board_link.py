@@ -1,7 +1,7 @@
 from .test_rovo_mcp import SINCE, _call, _drifted
 
 
-def test_il_riepilogo_del_drift_porta_il_link_della_board(stack):
+def test_drift_summary_includes_board_link(stack):
     _drifted(stack)
 
     response = _call(stack, "get_drift_summary", since=SINCE)

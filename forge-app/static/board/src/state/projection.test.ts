@@ -17,7 +17,7 @@ function byId<T extends { id: string }>(items: T[], id: string): T {
 }
 
 describe('stateAt', () => {
-  it('T14-A1 il passo 0 contiene la baseline con la tile poi cancellata e senza le pedine nate dopo', () => {
+  it('T14-A1 step 0 contains the baseline with the later deleted tile and without the pawns born later', () => {
     const state = stateAt(board, 0);
     expect(ids(state.tiles)).toEqual(['t-api', 't-arch', 't-cache', 't-data']);
     expect(byId(state.tiles, 't-cache').deleted_at ?? null).toBeNull();
@@ -26,7 +26,7 @@ describe('stateAt', () => {
     expect(byId(state.decisions, 'd-db').state).toBe('confirmed');
   });
 
-  it('T14-A1 un passo intermedio applica solo i fatti fino a quel passo', () => {
+  it('T14-A1 an intermediate step applies only the facts up to that step', () => {
     const state = stateAt(board, 2);
     expect(byId(state.decisions, 'd-db').state).toBe('challenged');
     expect(ids(state.decisions)).toEqual(['d-cache', 'd-db', 'd-queue', 'd-rest']);
@@ -34,32 +34,32 @@ describe('stateAt', () => {
     expect(byId(state.decisions, 'd-cache').tile_id).toBe('t-cache');
   });
 
-  it('T14-A1 la pedina nata dopo e assente nei passi precedenti', () => {
+  it('T14-A1 the pawn born later is absent from earlier steps', () => {
     expect(ids(stateAt(board, 1).decisions)).not.toContain('d-queue');
     expect(ids(stateAt(board, 2).decisions)).toContain('d-queue');
   });
 
-  it('T14-A1 la cancellazione della tile compare solo dal passo che la contiene', () => {
+  it('T14-A1 the tile deletion appears only from the step that contains it', () => {
     expect(byId(stateAt(board, 2).tiles, 't-cache').deleted_at ?? null).toBeNull();
     expect(byId(stateAt(board, 3).tiles, 't-cache').deleted_at ?? null).not.toBeNull();
     expect(byId(stateAt(board, 3).decisions, 'd-cache').tile_id ?? null).toBeNull();
   });
 
-  it('T14-A1 tornare indietro dopo essere andati avanti restituisce lo stato di prima', () => {
+  it('T14-A1 going back after going forward returns the earlier state', () => {
     const before = JSON.parse(JSON.stringify(stateAt(board, 1)));
     stateAt(board, LAST);
     stateAt(board, 3);
     expect(stateAt(board, 1)).toEqual(before);
   });
 
-  it('T14-A1 stateAt non modifica la risposta della board', () => {
+  it('T14-A1 stateAt does not change the board response', () => {
     const snapshot = JSON.parse(JSON.stringify(board));
     stateAt(board, 0);
     stateAt(board, LAST);
     expect(board).toEqual(snapshot);
   });
 
-  it('T14-A4 l ultimo passo coincide con la board di oggi', () => {
+  it('T14-A4 the last step matches today\'s board', () => {
     const state = stateAt(board, LAST);
     const sorted = <T extends { id: string }>(items: T[]) =>
       [...items].sort((a, b) => a.id.localeCompare(b.id));

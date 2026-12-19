@@ -88,7 +88,7 @@ def _in_drift(decision: dict[str, Any]) -> bool:
     return decision["state"] != "confirmed" and decision["accepted_at"] is None
 
 
-def test_T12_A1_accetta_senza_motivo_risponde_422_e_non_scrive(stack, user_headers, pg):
+def test_T12_A1_accept_without_reason_returns_422_and_does_not_write(stack, user_headers, pg):
     item = _reviewed_superseded(stack)
 
     missing = _preview(stack, user_headers, "accept", item)
@@ -103,7 +103,7 @@ def test_T12_A1_accetta_senza_motivo_risponde_422_e_non_scrive(stack, user_heade
     assert _in_drift(_decision(stack, item["decision_id"]))
 
 
-def test_T12_A1_anteprima_di_accetta_riporta_il_motivo(stack, user_headers):
+def test_T12_A1_accept_preview_includes_the_reason(stack, user_headers):
     item = _reviewed_superseded(stack)
 
     response = _preview(stack, user_headers, "accept", item, reason=REASON)
@@ -116,7 +116,7 @@ def test_T12_A1_anteprima_di_accetta_riporta_il_motivo(stack, user_headers):
     assert preview["preview_id"]
 
 
-def test_T12_A1_accetta_riporta_la_decisione_confermata_con_il_testo_nuovo(stack, user_headers):
+def test_T12_A1_accept_returns_decision_confirmed_with_new_text(stack, user_headers):
     item = _reviewed_superseded(stack)
     before = _decision(stack, item["decision_id"])
     assert before["state"] == "superseded"
@@ -139,7 +139,7 @@ def test_T12_A1_accetta_riporta_la_decisione_confermata_con_il_testo_nuovo(stack
     assert not _in_drift(after)
 
 
-def test_T12_A1_accetta_non_scrive_su_jira_ne_su_confluence(stack, user_headers):
+def test_T12_A1_accept_writes_neither_to_jira_nor_confluence(stack, user_headers):
     item = _reviewed_superseded(stack)
     preview_id = _preview(stack, user_headers, "accept", item, reason=REASON).json()["preview_id"]
 
@@ -151,7 +151,7 @@ def test_T12_A1_accetta_non_scrive_su_jira_ne_su_confluence(stack, user_headers)
     assert all(request.method == "GET" for request in jira.requests)
 
 
-def test_T12_A1_accetta_registra_i_fatti_con_il_motivo(stack, user_headers, pg):
+def test_T12_A1_accept_records_facts_with_reason(stack, user_headers, pg):
     item = _reviewed_superseded(stack)
     preview_id = _preview(stack, user_headers, "accept", item, reason=REASON).json()["preview_id"]
     assert _execute(stack, user_headers, preview_id).status_code == 200
@@ -170,7 +170,7 @@ def test_T12_A1_accetta_registra_i_fatti_con_il_motivo(stack, user_headers, pg):
     assert str(executed[0]["decision_id"]) == item["decision_id"]
 
 
-def test_T12_A1_la_cronologia_mostra_l_azione_con_il_motivo(stack, user_headers):
+def test_T12_A1_history_shows_action_with_reason(stack, user_headers):
     item = _reviewed_superseded(stack)
     preview_id = _preview(stack, user_headers, "accept", item, reason=REASON).json()["preview_id"]
     assert _execute(stack, user_headers, preview_id).status_code == 200
@@ -182,9 +182,7 @@ def test_T12_A1_la_cronologia_mostra_l_azione_con_il_motivo(stack, user_headers)
     assert _history(stack, item["decision_id"])["pending"] == []
 
 
-def test_T12_A1_la_decisione_accettata_esce_dall_elenco_delle_transizioni_e_resta_confermata(
-    stack, user_headers
-):
+def test_T12_A1_accepted_decision_leaves_transition_list_and_stays_confirmed(stack, user_headers):
     item = _reviewed_superseded(stack)
     preview_id = _preview(stack, user_headers, "accept", item, reason=REASON).json()["preview_id"]
     assert _execute(stack, user_headers, preview_id).status_code == 200
@@ -197,9 +195,7 @@ def test_T12_A1_la_decisione_accettata_esce_dall_elenco_delle_transizioni_e_rest
     assert stack.board()["pending_count"] == 0
 
 
-def test_T12_A2_anteprima_di_apri_ticket_mostra_titolo_descrizione_e_assegnatario(
-    stack, user_headers
-):
+def test_T12_A2_open_ticket_preview_shows_title_description_and_assignee(stack, user_headers):
     item = _reviewed_superseded(stack)
 
     response = _preview(stack, user_headers, "open_ticket", item)
@@ -225,7 +221,7 @@ def test_T12_A2_anteprima_di_apri_ticket_mostra_titolo_descrizione_e_assegnatari
         assert body["assignee_account_id"] == "acc-1"
 
 
-def test_T12_A2_l_anteprima_non_crea_la_issue_e_si_rilegge(stack, user_headers):
+def test_T12_A2_preview_does_not_create_issue_and_can_be_reread(stack, user_headers):
     item = _reviewed_superseded(stack)
     preview = _preview(stack, user_headers, "open_ticket", item).json()
 
@@ -242,9 +238,7 @@ def test_T12_A2_l_anteprima_non_crea_la_issue_e_si_rilegge(stack, user_headers):
     assert pending[0]["status"] == "pending"
 
 
-def test_T12_A2_dopo_la_conferma_la_issue_nasce_con_il_marcatore_e_il_token_dell_utente(
-    stack, user_headers
-):
+def test_T12_A2_after_confirm_issue_created_with_marker_and_user_token(stack, user_headers):
     item = _reviewed_superseded(stack)
     preview = _preview(stack, user_headers, "open_ticket", item).json()
 
@@ -268,7 +262,7 @@ def test_T12_A2_dopo_la_conferma_la_issue_nasce_con_il_marcatore_e_il_token_dell
     assert all(r.method == "GET" for r in jira.requests)
 
 
-def test_T12_A2_la_decisione_resta_in_drift_con_il_ticket_nella_cronologia(stack, user_headers, pg):
+def test_T12_A2_decision_stays_in_drift_with_ticket_in_history(stack, user_headers, pg):
     item = _reviewed_superseded(stack)
     preview = _preview(stack, user_headers, "open_ticket", item).json()
     assert _execute(stack, user_headers, preview["preview_id"]).status_code == 200
@@ -289,7 +283,7 @@ def test_T12_A2_la_decisione_resta_in_drift_con_il_ticket_nella_cronologia(stack
     assert _history(stack, item["decision_id"])["pending"] == []
 
 
-def test_T12_A3_senza_permesso_jira_rifiuta_e_l_api_risponde_403_forbidden(stack, user_headers, pg):
+def test_T12_A3_without_permission_jira_rejects_and_api_returns_403(stack, user_headers, pg):
     item = _reviewed_superseded(stack)
     stack.jira.deny_create = True
     preview = _preview(stack, user_headers, "open_ticket", item)
@@ -303,9 +297,7 @@ def test_T12_A3_senza_permesso_jira_rifiuta_e_l_api_risponde_403_forbidden(stack
     assert stack.jira.created == []
 
 
-def test_T12_A3_il_rifiuto_non_registra_l_azione_e_lascia_la_decisione_com_e(
-    stack, user_headers, pg
-):
+def test_T12_A3_rejection_does_not_record_action_and_leaves_decision_as_is(stack, user_headers, pg):
     item = _reviewed_superseded(stack)
     stack.jira.deny_create = True
     preview_id = _preview(stack, user_headers, "open_ticket", item).json()["preview_id"]
@@ -321,7 +313,7 @@ def test_T12_A3_il_rifiuto_non_registra_l_azione_e_lascia_la_decisione_com_e(
     assert reread.json()["status"] == "pending"
 
 
-def test_T12_A4_rivedere_una_transizione_con_azione_eseguita_scrive_realignment_stale(
+def test_T12_A4_reviewing_transition_with_executed_action_writes_realignment_stale(
     stack, user_headers, pg
 ):
     item = _reviewed_superseded(stack)
@@ -346,7 +338,7 @@ def test_T12_A4_rivedere_una_transizione_con_azione_eseguita_scrive_realignment_
     assert stack.jira.created[0]["key"] in json.dumps(facts[0])
 
 
-def test_T12_A4_senza_azione_eseguita_la_revisione_non_scrive_realignment_stale(
+def test_T12_A4_without_executed_action_review_does_not_write_realignment_stale(
     stack, user_headers, pg
 ):
     item = _reviewed_superseded(stack)
@@ -362,7 +354,7 @@ def test_T12_A4_senza_azione_eseguita_la_revisione_non_scrive_realignment_stale(
     assert _events(pg, "realignment_stale") == []
 
 
-def test_T12_A5_con_una_transizione_provvisoria_l_anteprima_risponde_409_invalid_state(
+def test_T12_A5_with_provisional_transition_preview_returns_409_invalid_state(
     stack, user_headers, pg
 ):
     item = _provisional_challenge(stack)

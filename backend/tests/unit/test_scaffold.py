@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.mark.parametrize("folder", ["forge-app", "backend", "demo", "eval", "fixtures"])
-def test_T0_A1_cartelle_del_monorepo(folder):
+def test_T0_A1_monorepo_folders(folder):
     assert (ROOT / folder).is_dir()
 
 
@@ -28,17 +28,17 @@ def test_T0_A1_cartelle_del_monorepo(folder):
         "forge-app/static/space-link/index.html",
     ],
 )
-def test_T0_A1_file_di_build_presenti(path):
+def test_T0_A1_build_files_present(path):
     assert (ROOT / path).is_file()
 
 
-def test_T0_A1_script_npm_di_forge_app():
+def test_T0_A1_forge_app_npm_scripts():
     scripts = json.loads((ROOT / "forge-app/package.json").read_text())["scripts"]
     for name in ("build", "deploy", "lint", "test"):
         assert name in scripts
 
 
-def test_T0_A1_script_npm_della_board():
+def test_T0_A1_board_npm_scripts():
     scripts = json.loads((ROOT / "forge-app/static/board/package.json").read_text())["scripts"]
     for name in ("test", "lint", "gen:api", "check:api"):
         assert name in scripts
@@ -50,7 +50,7 @@ def test_T0_A1_gitignore_esclude_artefatti():
         assert entry in lines
 
 
-def test_T0_A1_env_example_ha_gli_interruttori():
+def test_T0_A1_env_example_has_the_switches():
     text = (ROOT / "backend/.env.example").read_text()
     assert "PURGE_INACTIVE_ENABLED=" in text
     assert "CONFLUENCE_WRITE_ENABLED=" in text

@@ -80,7 +80,7 @@ def _spec_text(s):
     return _norm(s["spec"]["page"]["body"]) + " " + _norm(s["spec"]["readme"]["body"])
 
 
-def test_T5_A1_citazioni_presenti_nel_testo_della_spec(scenario):
+def test_T5_A1_quotes_present_in_spec_text(scenario):
     text = _spec_text(scenario)
     assert scenario["decisions"]
     for decision in scenario["decisions"]:
@@ -88,7 +88,7 @@ def test_T5_A1_citazioni_presenti_nel_testo_della_spec(scenario):
         assert _norm(decision["quote"]) in text, decision["id"]
 
 
-def test_T5_A1_decisioni_con_id_unici_enunciato_e_tile_valida(scenario):
+def test_T5_A1_decisions_with_unique_ids_statement_and_valid_tile(scenario):
     ids = [d["id"] for d in scenario["decisions"]]
     assert len(ids) == len(set(ids))
     for decision in scenario["decisions"]:
@@ -97,7 +97,7 @@ def test_T5_A1_decisioni_con_id_unici_enunciato_e_tile_valida(scenario):
         assert decision["split"] in {"tune", "test"}
 
 
-def test_T5_A1_eventi_con_id_unici_e_riferimenti_ben_formati(scenario):
+def test_T5_A1_events_with_unique_ids_and_well_formed_references(scenario):
     keys = [i["key"] for i in scenario["issues"]]
     assert len(keys) == len(set(keys))
     assert all(re.fullmatch(r"I\d+", k) for k in keys)
@@ -115,7 +115,7 @@ def test_T5_A1_eventi_con_id_unici_e_riferimenti_ben_formati(scenario):
         assert len(ids) == len(set(ids))
 
 
-def test_T5_A1_ogni_drift_rimanda_a_eventi_esistenti(scenario):
+def test_T5_A1_every_drift_points_to_existing_events(scenario):
     events = _events(scenario)
     decisions = {d["id"] for d in scenario["decisions"]}
     assert scenario["drifts"]
@@ -131,7 +131,7 @@ def test_T5_A1_ogni_drift_rimanda_a_eventi_esistenti(scenario):
             assert drift["decision"] in decisions, drift["id"]
 
 
-def test_T5_A1_drift_con_id_unici_e_decisione_nuova_con_enunciato_e_tile(scenario):
+def test_T5_A1_drifts_with_unique_ids_and_new_decision_with_statement_and_tile(scenario):
     ids = [d["id"] for d in scenario["drifts"]]
     assert len(ids) == len(set(ids))
     decisions = {d["id"]: d for d in scenario["decisions"]}
@@ -145,7 +145,7 @@ def test_T5_A1_drift_con_id_unici_e_decisione_nuova_con_enunciato_e_tile(scenari
             assert drift["split"] == decisions[drift["decision"]]["split"]
 
 
-def test_T5_A1_rumore_rimanda_a_eventi_esistenti_e_non_prova_drift(scenario):
+def test_T5_A1_noise_points_to_existing_events_and_proves_no_drift(scenario):
     events = _events(scenario)
     noise = scenario["noise"]
     assert len(noise) == len(set(noise))
@@ -155,7 +155,7 @@ def test_T5_A1_rumore_rimanda_a_eventi_esistenti_e_non_prova_drift(scenario):
     assert not (set(noise) & evidence)
 
 
-def test_T5_A1_ogni_segnaposto_corrisponde_a_una_issue(scenario):
+def test_T5_A1_every_placeholder_matches_an_issue(scenario):
     keys = {i["key"] for i in scenario["issues"]}
     found = set()
     for text in _strings(scenario):
@@ -164,21 +164,21 @@ def test_T5_A1_ogni_segnaposto_corrisponde_a_una_issue(scenario):
     assert found <= keys, found - keys
 
 
-def test_T5_A1_ogni_pr_cita_una_issue_nel_titolo_con_segnaposto(scenario):
+def test_T5_A1_every_pr_cites_an_issue_in_title_with_placeholder(scenario):
     keys = {i["key"] for i in scenario["issues"]}
     for pr in scenario["pull_requests"]:
         cited = {m.strip() for m in PLACEHOLDER.findall(pr["title"])}
         assert cited and cited <= keys, pr["id"]
 
 
-def test_T5_A1_pagine_di_lavoro_collegate_a_issue_esistenti(scenario):
+def test_T5_A1_work_pages_linked_to_existing_issues(scenario):
     keys = {i["key"] for i in scenario["issues"]}
     for page in scenario["pages"]:
         assert page["issue"] in keys
         assert page["title"].strip()
 
 
-def test_T5_A2_quantita_negli_intervalli_del_piano(scenario):
+def test_T5_A2_quantities_within_planned_ranges(scenario):
     assert 25 <= len(scenario["decisions"]) <= 35
     assert 30 <= len(scenario["issues"]) <= 40
     assert 3 <= len(scenario["pages"]) <= 5
@@ -186,7 +186,7 @@ def test_T5_A2_quantita_negli_intervalli_del_piano(scenario):
     assert 10 <= len(scenario["drifts"]) <= 15
 
 
-def test_T5_A2_ogni_issue_ha_commenti_e_cambi_di_stato_validi(scenario):
+def test_T5_A2_every_issue_has_valid_comments_and_status_changes(scenario):
     assert sum(len(i.get("comments", [])) for i in scenario["issues"]) >= len(scenario["issues"])
     assert all(i.get("status_changes") for i in scenario["issues"])
     for issue in scenario["issues"]:
@@ -196,14 +196,14 @@ def test_T5_A2_ogni_issue_ha_commenti_e_cambi_di_stato_validi(scenario):
             assert comment["body"].strip()
 
 
-def test_T5_A2_pagine_con_due_o_tre_versioni(scenario):
+def test_T5_A2_pages_with_two_or_three_versions(scenario):
     for page in scenario["pages"]:
         assert 2 <= len(page["versions"]) <= 3
         for version in page["versions"]:
             assert version["body"].strip()
 
 
-def test_T5_A2_pr_con_commit_diff_e_stato(scenario):
+def test_T5_A2_prs_with_commits_diff_and_state(scenario):
     for pr in scenario["pull_requests"]:
         assert pr["state"] in PR_STATES
         assert pr["description"].strip()
@@ -214,14 +214,14 @@ def test_T5_A2_pr_con_commit_diff_e_stato(scenario):
         assert all(isinstance(d, str) and d.strip() for d in pr["diffs"])
 
 
-def test_T5_A2_ogni_tipo_di_drift_in_taratura_e_in_misura(scenario):
+def test_T5_A2_every_drift_kind_in_tune_and_test_splits(scenario):
     seen = {(d["label"], d["split"]) for d in scenario["drifts"]}
     for label in LABELS:
         for split in ("tune", "test"):
             assert (label, split) in seen, (label, split)
 
 
-def test_T5_A2_divisione_due_terzi_taratura_un_terzo_misura(scenario):
+def test_T5_A2_split_two_thirds_tune_one_third_test(scenario):
     for items in (scenario["drifts"], scenario["decisions"]):
         counts = Counter(i["split"] for i in items)
         assert set(counts) == {"tune", "test"}
@@ -229,33 +229,33 @@ def test_T5_A2_divisione_due_terzi_taratura_un_terzo_misura(scenario):
         assert 0.55 <= share <= 0.75, counts
 
 
-def test_T5_A2_almeno_un_drift_si_prova_solo_con_una_pagina_di_lavoro(scenario):
+def test_T5_A2_at_least_one_drift_proven_only_by_a_work_page(scenario):
     assert any(
         d["evidence"] and all(ref.startswith("page:") for ref in d["evidence"])
         for d in scenario["drifts"]
     )
 
 
-def test_T5_A2_rumore_circa_il_30_percento_degli_eventi(scenario):
+def test_T5_A2_noise_about_30_percent_of_events(scenario):
     total = len(_events(scenario))
     ratio = len(scenario["noise"]) / total
     assert 0.25 <= ratio <= 0.35, ratio
 
 
-def test_T5_A3_tutti_gli_eventi_nelle_otto_settimane_dopo_la_spec(scenario):
+def test_T5_A3_all_events_within_eight_weeks_after_spec(scenario):
     start = _dt(scenario["spec"]["page"]["date"])
     end = start + dt.timedelta(weeks=8)
     for ref, at in _events(scenario).items():
         assert start < at <= end, ref
 
 
-def test_T5_A3_eventi_distribuiti_su_tutte_le_otto_settimane(scenario):
+def test_T5_A3_events_spread_over_all_eight_weeks(scenario):
     start = _dt(scenario["spec"]["page"]["date"])
     weeks = {int((at - start) / dt.timedelta(weeks=1)) for at in _events(scenario).values()}
     assert set(range(8)) <= weeks
 
 
-def test_T5_A3_ordine_della_storia_issue_e_pagine(scenario):
+def test_T5_A3_story_order_issues_and_pages(scenario):
     for issue in scenario["issues"]:
         created = _dt(issue["created_at"])
         changes = [_dt(c["at"]) for c in issue["status_changes"]]
@@ -267,7 +267,7 @@ def test_T5_A3_ordine_della_storia_issue_e_pagine(scenario):
         assert versions == sorted(versions) and len(set(versions)) == len(versions), page["id"]
 
 
-def test_T5_A3_ordine_della_storia_pull_request(scenario):
+def test_T5_A3_story_order_pull_requests(scenario):
     for pr in scenario["pull_requests"]:
         created = _dt(pr["created_at"])
         commits = [_dt(c["at"]) for c in pr["commits"]]
@@ -275,17 +275,17 @@ def test_T5_A3_ordine_della_storia_pull_request(scenario):
         assert all(created <= _dt(c["at"]) for c in pr.get("comments", [])), pr["id"]
 
 
-def test_T5_A3_la_pagina_di_lavoro_non_precede_la_issue_collegata(scenario):
+def test_T5_A3_work_page_does_not_precede_linked_issue(scenario):
     created = {i["key"]: _dt(i["created_at"]) for i in scenario["issues"]}
     for page in scenario["pages"]:
         assert _dt(page["versions"][0]["at"]) >= created[page["issue"]], page["id"]
 
 
-def test_T5_A3_il_readme_ha_una_data_non_dopo_la_spec(scenario):
+def test_T5_A3_readme_date_not_after_spec(scenario):
     assert _dt(scenario["spec"]["readme"]["date"]) <= _dt(scenario["spec"]["page"]["date"])
 
 
-def test_T5_A3_le_prove_di_un_drift_sono_dopo_la_spec(scenario):
+def test_T5_A3_drift_evidence_is_after_spec(scenario):
     events = _events(scenario)
     start = _dt(scenario["spec"]["page"]["date"])
     for drift in scenario["drifts"]:

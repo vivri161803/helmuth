@@ -7,7 +7,7 @@ APP = "5c0757b0-719c-4ec6-a5cb-ce59e4f7b53b"
 ENVIRONMENT = "32d67464-268e-44c0-a70d-a932b3eed170"
 
 
-def test_board_url_usa_solo_l_id_dell_ambiente_quando_il_fit_porta_l_ari() -> None:
+def test_board_url_uses_only_environment_id_when_fit_has_ari() -> None:
     url = _board_url(
         "https://one-atlas-mpru.atlassian.net",
         "HD2",
@@ -22,7 +22,7 @@ def test_board_url_usa_solo_l_id_dell_ambiente_quando_il_fit_porta_l_ari() -> No
     )
 
 
-def test_board_url_lascia_invariato_un_id_dell_ambiente_semplice() -> None:
+def test_board_url_keeps_plain_environment_id() -> None:
     url = _board_url("https://site.example.net", "HD2", APP, ENVIRONMENT, DECISION)
 
     assert url == (

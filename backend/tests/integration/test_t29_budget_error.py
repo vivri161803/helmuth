@@ -60,7 +60,7 @@ def _response_body(error: budget.BudgetExceeded) -> dict[str, Any]:
     return json.loads(response.body)
 
 
-def test_T29_A3_il_429_dice_che_e_finito_il_limite_del_sito(pg, monkeypatch):
+def test_T29_A3_429_says_site_limit_is_used_up(pg, monkeypatch):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "1")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "100")
     tenant = _tenant(pg)
@@ -72,7 +72,7 @@ def test_T29_A3_il_429_dice_che_e_finito_il_limite_del_sito(pg, monkeypatch):
     assert body["detail"] == {"limit": "tenant"}
 
 
-def test_T29_A3_il_429_dice_che_e_finito_il_limite_di_tutti_i_siti(pg, monkeypatch):
+def test_T29_A3_429_says_all_sites_limit_is_used_up(pg, monkeypatch):
     monkeypatch.setenv("TENANT_DAILY_BUDGET_USD", "100")
     monkeypatch.setenv("GLOBAL_DAILY_BUDGET_USD", "1")
     tenant = _tenant(pg)

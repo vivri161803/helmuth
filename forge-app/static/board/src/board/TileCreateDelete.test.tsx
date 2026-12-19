@@ -191,7 +191,7 @@ describe('Creare e cancellare tile (T16)', () => {
     cleanup();
   });
 
-  it('T16-A1 il plus apre l editor con titolo, descrizione, bioma, set, colore e anteprima', async () => {
+  it('T16-A1 the plus opens the editor with title, description, biome, set, colour and preview', async () => {
     await renderBoard(newWorld());
     const dialog = await openEditor();
     expect(within(dialog).getByLabelText(/^title$/i)).toBeDefined();
@@ -202,7 +202,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDefined();
   });
 
-  it('T16-A1 finché titolo o descrizione sono vuoti Create the tile resta disabilitato', async () => {
+  it('T16-A1 while title or description are empty Create the tile stays disabled', async () => {
     await renderBoard(newWorld());
     const dialog = await openEditor();
     const create = within(dialog).getByRole('button', { name: 'Create the tile' }) as HTMLButtonElement;
@@ -218,7 +218,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(createCalls()).toHaveLength(0);
   });
 
-  it('T16-A1 Create the tile invia titolo, descrizione, bioma, set, colore e il punto del plus', async () => {
+  it('T16-A1 Create the tile sends title, description, biome, set, colour and the plus position', async () => {
     await renderBoard(newWorld());
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText(/^title$/i), { target: { value: 'Payments' } });
@@ -243,7 +243,7 @@ describe('Creare e cancellare tile (T16)', () => {
     });
   });
 
-  it('T16-A1 la tile compare in quel punto con titolo, bioma, set e colore scelti', async () => {
+  it('T16-A1 the tile appears at that spot with the chosen title, biome, set and colour', async () => {
     await renderBoard(newWorld());
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText(/^title$/i), { target: { value: 'Payments' } });
@@ -264,7 +264,7 @@ describe('Creare e cancellare tile (T16)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Create the tile' })).toBeNull());
   });
 
-  it('T16-A1 Cancel chiude l editor senza creare nulla', async () => {
+  it('T16-A1 Cancel closes the editor without creating anything', async () => {
     await renderBoard(newWorld());
     const dialog = await openEditor();
     fireEvent.change(within(dialog).getByLabelText(/^title$/i), { target: { value: 'Payments' } });
@@ -275,7 +275,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(document.querySelectorAll('.hex-tile')).toHaveLength(3);
   });
 
-  it('T16-A2 la X apre il riquadro con il numero di pedine che passano in Other, senza cancellare', async () => {
+  it('T16-A2 the X opens the box with the number of pawns that move to Other, without deleting', async () => {
     await renderBoard(newWorld());
     hoverTile('t-arch');
     fireEvent.click(deleteButton('Architecture')!);
@@ -285,7 +285,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(deleteCalls()).toHaveLength(0);
   });
 
-  it('T16-A2 Cancel nel riquadro non cambia nulla', async () => {
+  it('T16-A2 Cancel in the box changes nothing', async () => {
     await renderBoard(newWorld());
     hoverTile('t-arch');
     fireEvent.click(deleteButton('Architecture')!);
@@ -297,7 +297,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(within(screen.getByTestId('bench')).queryAllByTestId('pawn')).toHaveLength(0);
   });
 
-  it('T16-A2 Delete chiama DELETE sulla tile e le pedine passano in Other', async () => {
+  it('T16-A2 Delete calls DELETE on the tile and the pawns move to Other', async () => {
     const world = newWorld();
     await renderBoard(world);
     hoverTile('t-arch');
@@ -319,7 +319,7 @@ describe('Creare e cancellare tile (T16)', () => {
     );
   });
 
-  it('T16-A2 dopo il job di riassegnazione la pedina mostra la tile proposta e le altre restano in Other', async () => {
+  it('T16-A2 after the reassignment job the pawn shows the proposed tile and the others stay in Other', async () => {
     const world = newWorld();
     world.proposals = { 'd-1': 't-data' };
     await renderBoard(world);
@@ -346,7 +346,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(document.querySelectorAll('.hex-tile')).toHaveLength(2);
   });
 
-  it('T16-A3 la rotellina apre a destra la scheda in sola lettura con la spiegazione', async () => {
+  it('T16-A3 the gear opens the read-only card with the explanation on the right', async () => {
     await renderBoard(newWorld());
     hoverTile('t-api');
     fireEvent.click(gearButton('API & contracts')!);
@@ -362,7 +362,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(createCalls()).toHaveLength(0);
   });
 
-  it('T16-A3 la scheda ha il pulsante per cancellare la tile che porta al riquadro di conferma', async () => {
+  it('T16-A3 the card has the button to delete the tile that leads to the confirmation box', async () => {
     await renderBoard(newWorld());
     hoverTile('t-api');
     fireEvent.click(gearButton('API & contracts')!);
@@ -374,7 +374,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(deleteCalls()[0].path).toBe('/api/tiles/t-api');
   });
 
-  it('T16-A4 se il backend rifiuta la creazione l editor mostra il messaggio e la tile non compare', async () => {
+  it('T16-A4 if the backend rejects the creation the editor shows the message and the tile does not appear', async () => {
     const world = newWorld();
     world.createStatus = 409;
     await renderBoard(world);
@@ -387,7 +387,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(document.querySelectorAll('.hex-tile')).toHaveLength(3);
   });
 
-  it('T16-A4 sulla timeline al passato plus, X e rotellina non sono disponibili', async () => {
+  it('T16-A4 on a past timeline step plus, X and gear are not available', async () => {
     const world = newWorld(true);
     await renderBoard(world);
     hoverTile('t-arch');
@@ -403,7 +403,7 @@ describe('Creare e cancellare tile (T16)', () => {
     expect(deleteCalls()).toHaveLength(0);
   });
 
-  it('T16-A4 sulla board di oggi il plus è disponibile su ogni spazio libero', async () => {
+  it('T16-A4 on today\'s board the plus is available on every free space', async () => {
     await renderBoard(newWorld());
     expect(screen.getAllByRole('button', { name: /create a new tile here/i }).length).toBeGreaterThan(0);
   });

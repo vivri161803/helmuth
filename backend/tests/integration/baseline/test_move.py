@@ -26,7 +26,7 @@ def _move(baseline, decision_id, tile_id):
     )
 
 
-def test_T4_A3_move_su_board_attiva_risponde_il_passo_nuovo(baseline, pg):
+def test_T4_A3_move_on_active_board_returns_new_step(baseline, pg):
     decisions = _confirm(baseline)
     kafka = decisions[KAFKA_STATEMENT]
     target = _tile_id(pg, "API & contracts")
@@ -37,7 +37,7 @@ def test_T4_A3_move_su_board_attiva_risponde_il_passo_nuovo(baseline, pg):
     assert [d["tile_id"] for d in step["changed_decisions"]] == [target]
 
 
-def test_T4_A3_la_pedina_resta_nella_nuova_tile_anche_rileggendo_senza_rovine(baseline, pg):
+def test_T4_A3_pawn_stays_in_new_tile_on_reread_without_ruins(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     target = _tile_id(pg, "API & contracts")
     assert _move(baseline, kafka["id"], target).status_code == 200
@@ -51,7 +51,7 @@ def test_T4_A3_la_pedina_resta_nella_nuova_tile_anche_rileggendo_senza_rovine(ba
     assert row["ruin_tile_id"] is None
 
 
-def test_T4_A3_scrive_un_fatto_decision_moved_manuale(baseline, pg):
+def test_T4_A3_writes_a_manual_decision_moved_fact(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     target = _tile_id(pg, "API & contracts")
     _move(baseline, kafka["id"], target)
@@ -63,7 +63,7 @@ def test_T4_A3_scrive_un_fatto_decision_moved_manuale(baseline, pg):
     assert str(payload["to_tile"]) == target
 
 
-def test_T4_A3_salva_un_esempio_etichettato_di_tipo_tile(baseline, pg):
+def test_T4_A3_saves_a_labelled_example_of_kind_tile(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     before = pg.count("labeled_examples")
     _move(baseline, kafka["id"], _tile_id(pg, "API & contracts"))
@@ -72,7 +72,7 @@ def test_T4_A3_salva_un_esempio_etichettato_di_tipo_tile(baseline, pg):
     assert rows[-1]["kind"] == "tile"
 
 
-def test_T4_A3_lo_spostamento_compare_nella_cronologia(baseline, pg):
+def test_T4_A3_move_appears_in_history(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     _move(baseline, kafka["id"], _tile_id(pg, "API & contracts"))
     response = baseline.client.get(
@@ -84,7 +84,7 @@ def test_T4_A3_lo_spostamento_compare_nella_cronologia(baseline, pg):
     assert "decision_moved" in types
 
 
-def test_T4_A3_spostare_in_altro_con_tile_nulla_mette_la_pedina_in_panchina(baseline, pg):
+def test_T4_A3_moving_to_other_with_null_tile_puts_pawn_on_bench(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     response = _move(baseline, kafka["id"], None)
     assert response.status_code == 200, response.text
@@ -94,15 +94,13 @@ def test_T4_A3_spostare_in_altro_con_tile_nulla_mette_la_pedina_in_panchina(base
     assert moved["ruin_tile_id"] is None
 
 
-def test_T4_A3_decisione_inesistente_risponde_404(baseline, pg):
+def test_T4_A3_missing_decision_returns_404(baseline, pg):
     _confirm(baseline)
     response = _move(baseline, str(uuid4()), _tile_id(pg, "API & contracts"))
     assert response.status_code == 404
 
 
-def test_T4_A4_la_pedina_spostata_in_una_tile_con_cinque_pedine_prende_lo_slot_5_e_le_altre_restano(
-    baseline, pg
-):
+def test_T4_A4_pawn_moved_into_tile_with_five_pawns_takes_slot_5_and_others_stay(baseline, pg):
     kafka = _confirm(baseline)[KAFKA_STATEMENT]
     target = _tile_id(pg, "API & contracts")
     ctx = pg.rows("SELECT tenant_id, board_id FROM decisions LIMIT 1")[0]

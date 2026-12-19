@@ -38,7 +38,7 @@ def _review(stack: Stack, transition_id: str, body: dict[str, Any]) -> Any:
     )
 
 
-def test_T8_correzione_senza_tile_id_risponde_422_e_non_sposta_la_pedina(stack, pg):
+def test_T8_correction_without_tile_id_returns_422_and_does_not_move_pawn(stack, pg):
     item = _challenged(stack)
     original_tile = stack.postgres()["tile_id"]
     before_events = pg.count("events")
@@ -63,7 +63,7 @@ def test_T8_correzione_senza_tile_id_risponde_422_e_non_sposta_la_pedina(stack, 
     assert stack.postgres()["tile_id"] == original_tile
 
 
-def test_T8_correzione_senza_state_o_statement_risponde_422(stack, pg):
+def test_T8_correction_without_state_or_statement_returns_422(stack, pg):
     item = _challenged(stack)
     tile_id = stack.postgres()["tile_id"]
 
@@ -97,7 +97,7 @@ def test_T8_correzione_senza_state_o_statement_risponde_422(stack, pg):
     assert pg.count("labeled_examples") == 0
 
 
-def test_T8_correzione_con_tile_id_null_sposta_in_altro(stack, pg):
+def test_T8_correction_with_null_tile_id_moves_to_other(stack, pg):
     item = _challenged(stack)
 
     response = _review(
@@ -119,7 +119,7 @@ def test_T8_correzione_con_tile_id_null_sposta_in_altro(stack, pg):
     assert pg.count("labeled_examples") == 2
 
 
-def test_T8_nuova_revisione_dopo_conferma_usa_last_seq_da_409(stack, pg):
+def test_T8_new_review_after_confirm_uses_last_seq_from_409(stack, pg):
     item = _superseded(stack)
     original_tile = stack.postgres()["tile_id"]
 
@@ -169,7 +169,7 @@ def test_T8_nuova_revisione_dopo_conferma_usa_last_seq_da_409(stack, pg):
     assert reviewed[0]["seq"] == updated_seq
 
 
-def test_T8_nuova_revisione_dopo_conferma_usa_seq_dalla_cronologia(stack):
+def test_T8_new_review_after_confirm_uses_seq_from_history(stack):
     item = _challenged(stack)
     tile_id = stack.postgres()["tile_id"]
 

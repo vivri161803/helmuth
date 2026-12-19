@@ -3,7 +3,7 @@ from .data import DEFAULT_TILES, OTHER_VALID_TOKEN, REPO_URL, VALID_TOKEN
 INVALID_TOKEN = "bb-token-rejected"
 
 
-def test_T1_A1_sito_senza_board_risponde_none(client, headers_a):
+def test_T1_A1_site_without_board_returns_none(client, headers_a):
     response = client.get("/api/board", params={"projectKey": "HELM"}, headers=headers_a)
     assert response.status_code == 200
     body = response.json()
@@ -12,7 +12,7 @@ def test_T1_A1_sito_senza_board_risponde_none(client, headers_a):
     assert body["job"] is None
 
 
-def test_T1_A2_token_non_valido_verify_risponde_400_e_non_salva_nulla(client, pg, headers_a):
+def test_T1_A2_invalid_token_verify_returns_400_and_saves_nothing(client, pg, headers_a):
     response = client.post(
         "/api/setup/repository/verify",
         json={"repository_url": REPO_URL, "token": INVALID_TOKEN},
@@ -29,7 +29,7 @@ def test_T1_A2_token_non_valido_verify_risponde_400_e_non_salva_nulla(client, pg
     assert INVALID_TOKEN not in pg.dump_text()
 
 
-def test_T1_A2_token_non_valido_setup_board_rifiutato_senza_scrivere(
+def test_T1_A2_invalid_token_setup_board_rejected_without_writing(
     client, pg, headers_a, board_body
 ):
     response = client.post(
@@ -42,7 +42,7 @@ def test_T1_A2_token_non_valido_setup_board_rifiutato_senza_scrivere(
     assert INVALID_TOKEN not in pg.dump_text()
 
 
-def test_T1_A2_verify_valido_restituisce_repository_e_non_salva_nulla(
+def test_T1_A2_valid_verify_returns_repository_and_saves_nothing(
     client, pg, headers_a, fake_bitbucket
 ):
     response = client.post(
@@ -65,7 +65,7 @@ def test_T1_A2_verify_valido_restituisce_repository_e_non_salva_nulla(
     )
 
 
-def test_T1_A3_crea_board_in_bozza_con_le_7_tile_e_token_cifrato(client, pg, headers_a, board_body):
+def test_T1_A3_creates_draft_board_with_7_tiles_encrypted_token(client, pg, headers_a, board_body):
     created = client.post("/api/setup/board", json=board_body(), headers=headers_a)
     assert created.status_code in (200, 201)
     assert "board_id" in created.json()
@@ -91,7 +91,7 @@ def test_T1_A3_crea_board_in_bozza_con_le_7_tile_e_token_cifrato(client, pg, hea
     )
 
 
-def test_T1_A3_get_board_in_bozza_porta_le_7_tile_nelle_posizioni_senza_token(
+def test_T1_A3_get_draft_board_has_7_tiles_in_positions_without_token(
     client, headers_a, board_body
 ):
     created = client.post("/api/setup/board", json=board_body(), headers=headers_a)
@@ -109,7 +109,7 @@ def test_T1_A3_get_board_in_bozza_porta_le_7_tile_nelle_posizioni_senza_token(
     assert "repo_token_encrypted" not in response.text
 
 
-def test_T1_A4_seconda_board_nello_stesso_sito_rifiutata_con_board_exists(
+def test_T1_A4_second_board_on_same_site_rejected_with_board_exists(
     client, pg, headers_a, board_body
 ):
     first = client.post("/api/setup/board", json=board_body(), headers=headers_a)
@@ -130,9 +130,7 @@ def test_T1_A4_seconda_board_nello_stesso_sito_rifiutata_con_board_exists(
     assert pg.count("events") == 8
 
 
-def test_T1_A4_altro_progetto_riceve_il_rimando_al_progetto_della_board(
-    client, headers_a, board_body
-):
+def test_T1_A4_other_project_gets_pointer_to_board_project(client, headers_a, board_body):
     client.post("/api/setup/board", json=board_body(), headers=headers_a)
     response = client.get("/api/board", params={"projectKey": "OTHER"}, headers=headers_a)
     assert response.status_code == 200
